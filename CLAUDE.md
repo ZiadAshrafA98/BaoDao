@@ -16,6 +16,7 @@ npm run build    # production build to dist/
 - `index.html` page markup (header, hero, menu grid, how-it-works, dish sheet, cart drawer)
 - `src/style.css` all styles. Design tokens at the top in `:root`
 - `src/kit3d.js` the 3D kit: procedural textures, geometry, piling, `RECIPES` (one per dish, each a list of ingredient layers), plate, lighting, renderer
+- `src/motion.js` the interaction kit, ported from the X n O game (github ZiadAshrafA98/X-n-O): window open/close, phone bottom sheets with drag to dismiss, rolling numbers (`tick`), melting words (`blurSwap`), sliding segmented switches (`seg`), stagger, row collapse
 - `src/main.js` everything else:
   - `D` array: the 6 dishes (names, Chinese names, prices, base, meat weight, spice, description, nutrition, allergens, photo)
   - `WHATSAPP` constant: kitchen number, digits only, international format (still empty; ask the owner)
@@ -36,6 +37,14 @@ npm run build    # production build to dist/
 - Type: Onest (UI) + Zhi Mang Xing (Chinese brush names). Self-hosted via @fontsource.
 - Each dish is a live 3D plate. "Take it apart" lifts ingredient layers with labels. Every plate has a "Real photo" toggle.
 - Copy style: plain, short, sentence case. No em dashes in any copy.
+- Interactions follow the X n O game, same rules everywhere:
+  - Easing tokens `--out`, `--spring`, `--spring-soft`. Buttons press to 96%; disabled buttons dim to 40% and never react.
+  - Windows spring open (480ms) and close fast (180ms). The dish sheet becomes a bottom sheet under 820px, the cart under 620px (a right-side drawer above). Sheets have a grab handle and drag down to dismiss (past 120px or 30%, or a flick), otherwise spring back; the backdrop fades with the drag. Esc and backdrop clicks close with the same motion; focus returns to the opener.
+  - Numbers roll (`.tk`, tabular digits): quantity, prices, subtotal, cart count. Words melt in place (`blurSwap`): Add becomes Added, titles, toggles. Content rises in with a stagger when a window opens or the cart switches between order and form (old content fades out first).
+  - Segmented switches slide one highlight; tapping the picked option does nothing.
+  - The dish sheet's quantity and Add stay pinned at the bottom. In the cart, minus turns into a red bin at 1, and a removed row folds shut before the rest moves.
+  - Fields: soft fill, inset hairline, label floats up on focus or when filled. Errors appear after the first send attempt, then re-check as you type and melt away once fixed; the first wrong field gets a small shake. "Remember my details" is an iOS-style switch.
+  - The phone order bar slides up when the first dish is added and away when the order empties.
 - Use the taste skill for visual decisions.
 
 ## 3D rendering notes

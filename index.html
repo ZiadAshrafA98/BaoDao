@@ -12,7 +12,7 @@
 <header><div class="wrap bar">
 <a class="brand" href="#top"><img src="/logo.png" alt="Bao Dao logo">Bao Dao</a>
 <nav aria-label="Main"><a href="#menu">Menu</a><a href="#how">How to order</a></nav>
-<button class="cartbtn" id="openCart" aria-label="Open your order">Order <b id="count">0</b></button>
+<button class="cartbtn" id="openCart" aria-label="Open your order">Order <b id="count" class="tk">0</b></button>
 </div></header>
 
 <main id="top">
@@ -23,7 +23,7 @@
 <div class="stage" id="heroStage"><canvas id="heroCanvas" aria-label="3D model of the selected dish. Drag to turn the plate."></canvas></div>
 <div class="picker" id="picker" role="group" aria-label="Choose a dish to view"></div>
 <p class="pickname" aria-live="polite"><b id="heroName"></b><span class="zh" id="heroZh"></span></p>
-<div class="heroact"><span class="p" id="heroPrice"></span><button class="pill red" id="heroAdd">Add to order</button><button class="pill ghost" id="heroMore">See what's inside</button></div>
+<div class="heroact"><span class="p" id="heroPrice"></span><button class="pill red" id="heroAdd" data-label="Add to order">Add to order</button><button class="pill ghost" id="heroMore">See what's inside</button></div>
 <div class="info"><span>All dishes come with rice</span><span>Swap to noodles for 20 EGP</span><span>Delivery only</span></div>
 </section>
 
@@ -47,18 +47,18 @@
 <span>Your details go only into your WhatsApp message. This site has no server and keeps no records.</span>
 </div></footer>
 
-<div class="mbar" id="mbar" hidden><button class="pill red" id="mbarBtn"><span>View order</span><span id="mbarTot"></span></button></div>
+<div class="mbar" id="mbar" inert><button class="pill red" id="mbarBtn"><span class="mb-l"><span>View order</span><small class="bs" id="mbarN"></small></span><span class="tk" id="mbarTot"></span></button></div>
 
-<dialog id="dish" aria-labelledby="dName"><button class="close" data-close aria-label="Close">✕</button>
-<div class="sheet">
+<dialog id="dish" aria-labelledby="dName" data-bp="820"><div class="grab" aria-hidden="true"></div><button class="close" data-close aria-label="Close">✕</button>
+<div class="sheet" data-scroll>
 <div class="view" id="view"><canvas id="dCanvas" aria-label="3D model of the dish. Drag to turn."></canvas><div class="labels" id="labels"></div><img id="dPhoto" class="dphoto" alt=""><div class="vseg" id="vseg" role="group" aria-label="View"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Real photo</button></div>
-<div class="vbar"><button class="toggle" id="explode">Take it apart</button><span class="hint">Drag to turn the plate</span></div></div>
+<div class="vbar"><button class="toggle bs" id="explode">Take it apart</button><span class="hint">Drag to turn the plate</span></div></div>
 <div class="side" id="side"></div>
 </div></dialog>
 
-<dialog id="cart" aria-labelledby="cTitle"><div class="cin">
-<div class="chead"><h2 id="cTitle">Your order</h2><button class="close" data-close aria-label="Close">✕</button></div>
-<div class="cbody" id="cBody"></div><div class="cft" id="cFoot"></div>
+<dialog id="cart" aria-labelledby="cTitle" data-bp="620" data-side><div class="cin"><div class="grab" aria-hidden="true"></div>
+<div class="chead"><h2 id="cTitle" class="bs">Your order</h2><button class="close" data-close aria-label="Close">✕</button></div>
+<div class="cbody" id="cBody" data-scroll></div><div class="cft" id="cFoot"></div>
 </div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
