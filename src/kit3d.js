@@ -77,7 +77,7 @@ function makeGeos(){const ico=(r,d)=>new THREE.IcosahedronGeometry(r,d);G={
 chunk:[1,2,3].map((s,i)=>displace(ico(.1,6).scale(...[[1.05,.78,.9],[1.2,.72,.85],[.92,.84,1.05]][i]),[[.04,4.5],[.02,11],[.008,30]],s)),
 nug:[4,5,6].map(s=>{const g=new THREE.BoxGeometry(.095,.072,.085,8,8,8);const p=g.attributes.position,v=new THREE.Vector3();
 for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const l=v.length();v.lerp(v.clone().normalize().multiplyScalar(l*.8),.45);p.setXYZ(i,v.x,v.y,v.z)}return displace(g,[[.006,16],[.003,40]],s)}),
-shred:[11,12,13,14,15].map(s=>strand(s,.15+.05*(s%3),.022,{flat:.55,wy:.02,wz:.035,radial:9})),
+shred:[11,12,13,14,15].map(s=>strand(s,.13+.05*(s%3),.021,{flat:.45,wy:.012,wz:.018,radial:9})),
 strip:[1,2,3].map((s,i)=>bend(displace(new THREE.CapsuleGeometry(.036,.22,6,14).rotateZ(Math.PI/2).scale(1,.72,1.25),[[.014,12],[.008,30]],s+9),[1.1,-.8,.5][i])),
 pepSq:[[.15,.12,2.2],[.13,.11,2.6],[.17,.12,1.8]].map(([w,d,k],i)=>slab(w,.016,d,k,i)),
 pepStrip:[[.26,1.4],[.22,-1]].map(([w,k],i)=>slab(w,.014,.03,k,i+5)),
@@ -108,24 +108,44 @@ const veg=(c,o={})=>mat('vg'+c+(o.side||''),{color:c,bumpMap:T.skinB,bumpScale:.
 const soft=(c,r=.5,o={})=>mat('so'+c+r,{color:c,bumpMap:T.skinB,bumpScale:.8,roughness:r,sheen:.4,sheenColor:new THREE.Color('#fff'),...o});
 
 /* ---------- piling ---------- */
-/* every placed piece is remembered as a small ellipsoid; new pieces rest on whatever is below them */
-let R=Math.random,JOBS=[],STACK=[];
+/* A height map of everything already on the plate. Plate, sauce, rice and every placed piece write their real
+   top surface into it. A new piece is lowered until one of its own points touches that surface, then sinks a
+   little into the sauce, so nothing hovers over gaps between thin shreds or over dips in the sauce. */
+let R=Math.random,JOBS=[];
 const bedH=(d,p)=>p.h*(p.bedK??.55)*Math.pow(Math.max(0,1-(d/p.rad)**2),.7);
-function support(x,z,r,t,p){let y=p.y+bedH(Math.hypot(x-p.x,z-p.z),p)+t*.7;
-for(const s of STACK){const dx=x-s.x,dz=z-s.z,Q=(s.r+r)*.78,dd=dx*dx+dz*dz;if(dd<Q*Q){const h=s.y+(s.t+t)*.9*Math.sqrt(1-dd/(Q*Q));if(h>y)y=h}}return y}
+const HG=.02,HW=200,HO=-2;const HF=new Float32Array(HW*HW);let HF0;
+const hk=(x,z)=>{const i=Math.round((x-HO)/HG),j=Math.round((z-HO)/HG);return i<0||j<0||i>=HW||j>=HW?-1:j*HW+i};
+const hAt=(x,z)=>{const k=hk(x,z);return k<0?0:HF[k]};
+function hPut(x,z,y,r=0){const i0=Math.round((x-HO)/HG),j0=Math.round((z-HO)/HG);for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){const i=i0+di,j=j0+dj;if(i<0||j<0||i>=HW||j>=HW)continue;const k=j*HW+i;if(HF[k]<y)HF[k]=y}}
+const _v=new THREE.Vector3(),_m=new THREE.Matrix4();
+function hMesh(geo,x,y,z,r=1,lift=0){const p=geo.attributes.position;for(let i=0;i<p.count;i++)hPut(p.getX(i)+x,p.getZ(i)+z,p.getY(i)+y+lift,r)}
+function hPlate(prof){for(let j=0;j<HW;j++)for(let i=0;i<HW;i++){const r=Math.hypot(HO+i*HG,HO+j*HG);let y=prof[prof.length-1][1];
+for(let k=1;k<prof.length;k++)if(r<=prof[k][0]){const [x0,y0]=prof[k-1],[x1,y1]=prof[k];y=y0+(y1-y0)*(r-x0)/(x1-x0);break}HF[j*HW+i]=y}}
+/* up to 260 surface points per shape, used for contact tests */
+function samp(geo){if(geo.userData.s)return geo.userData.s;const p=geo.attributes.position,st=Math.max(1,Math.floor(p.count/260)),a=[];
+for(let i=0;i<p.count;i+=st)a.push(p.getX(i),p.getY(i),p.getZ(i));return geo.userData.s=new Float32Array(a)}
+/* angle of repose: a piece landing on a slope steeper than ~35 degrees rolls downhill before it settles */
+const DIRS=[...Array(8)].map((_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
+function slide(x,z,p){const st=.04,lim=st*.7;for(let it=0;it<12;it++){const h=hAt(x,z);let bx=0,bz=0,bd=lim;
+for(const [dx,dz] of DIRS){const nx=x+dx*st,nz=z+dz*st;if(Math.hypot(nx-p.x,nz-p.z)>p.rad*1.02)continue;const d=h-hAt(nx,nz);if(d>bd){bd=d;bx=nx;bz=nz}}
+if(!bx&&!bz)break;x=bx;z=bz}return[x,z]}
 function pieces(geos,material,count,p,o={}){const grp=new THREE.Group();const per=Math.ceil(count/geos.length);
 for(const geo of geos){const m=new THREE.InstancedMesh(geo,material,per);m.castShadow=m.receiveShadow=true;grp.add(m);
 for(let i=0;i<per;i++)JOBS.push({m,i,geo,p,o,late:o.top?1:0,key:R()})}return grp}
-const dummy=new THREE.Object3D(),tmpC=new THREE.Color(),_b=new THREE.Box3(),_q=new THREE.Quaternion(),_n=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
-function placeAll(){JOBS.sort((a,b)=>a.late-b.late||a.key-b.key);const placed=[];
-for(const j of JOBS){const {p,o,geo}=j;const [s0,s1]=o.s||[.85,1.15],s=s0+(s1-s0)*R();
-const fl=o.flat??.35;
-dummy.position.set(0,0,0);dummy.rotation.set((R()-.5)*Math.PI*fl,R()*6.283,(R()-.5)*Math.PI*fl);dummy.scale.setScalar(s);dummy.updateMatrix();
-_b.copy(geo.boundingBox).applyMatrix4(dummy.matrix);const bb=geo.boundingBox,r=Math.max(_b.max.x-_b.min.x,_b.max.z-_b.min.z)*.42,t=Math.min(bb.max.x-bb.min.x,bb.max.y-bb.min.y,bb.max.z-bb.min.z)*s*.5;
-/* gravity: try a few spots and keep the one where the piece settles lowest above the mound */
-let x,z,y,best=1e9;for(let c=0;c<(o.top?2:4);c++){const rr=p.rad*(o.spread??.92)*Math.pow(R(),o.center??.5),a=R()*6.283,cx=p.x+rr*Math.cos(a),cz=p.z+rr*Math.sin(a),cy=support(cx,cz,r,t,p),
-rise=cy-p.y-bedH(Math.hypot(cx-p.x,cz-p.z),p);if(rise<best){best=rise;x=cx;z=cz;y=cy}}dummy.position.set(x,y-(_b.min.y+_b.max.y)/2,z);dummy.updateMatrix();j.m.setMatrixAt(j.i,dummy.matrix);
-const e={x,z,y,r,t,j};STACK.push(e);placed.push(e)}
+const dummy=new THREE.Object3D(),tmpC=new THREE.Color(),_q=new THREE.Quaternion(),_n=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+function placeAll(){JOBS.sort((a,b)=>a.late-b.late||a.key-b.key);const placed=[];HF0=HF.slice();
+for(const j of JOBS){const {p,o,geo}=j;const [s0,s1]=o.s||[.85,1.15],sc=s0+(s1-s0)*R(),fl=o.flat??.35;
+dummy.position.set(0,0,0);dummy.rotation.set((R()-.5)*Math.PI*fl,R()*6.283,(R()-.5)*Math.PI*fl);dummy.scale.setScalar(sc);dummy.updateMatrix();
+const S=samp(geo),n=S.length/3,T3=new Float32Array(S.length);let lo=1e9,hi=-1e9,rad=0;
+for(let k=0;k<n;k++){_v.set(S[k*3],S[k*3+1],S[k*3+2]).applyMatrix4(dummy.matrix);T3[k*3]=_v.x;T3[k*3+1]=_v.y;T3[k*3+2]=_v.z;if(_v.y<lo)lo=_v.y;if(_v.y>hi)hi=_v.y;rad=Math.max(rad,Math.hypot(_v.x,_v.z))}
+/* gravity: try a few spots, keep the one where the piece comes to rest lowest relative to the mound */
+let x,z,rest,best=1e9;for(let c=0,ok=0;c<16&&ok<(o.top?2:4);c++){const rr=p.rad*(o.spread??.92)*Math.pow(R(),o.center??.5),a=R()*6.283;let cx=p.x+rr*Math.cos(a),cz=p.z+rr*Math.sin(a);[cx,cz]=slide(cx,cz,p);
+const av=p.avoid;if(av&&Math.hypot(cx-av.x,cz-av.z)<av.rad+.1)continue;ok++;
+let touch=-1e9;for(let k=0;k<n;k++){const h=hAt(cx+T3[k*3],cz+T3[k*3+2])-(T3[k*3+1]-lo);if(h>touch)touch=h}
+const k0=hk(cx,cz),rise=touch-(k0<0?0:HF0[k0]);if(rise<best){best=rise;x=cx;z=cz;rest=touch}}
+const sink=Math.min((o.sink??.3)*(hi-lo),.035),py=rest-lo-sink;dummy.position.set(x,py,z);dummy.updateMatrix();j.m.setMatrixAt(j.i,dummy.matrix);
+for(let k=0;k<n;k++)hPut(x+T3[k*3],z+T3[k*3+2],py+T3[k*3+1]);
+placed.push({x,z,y:py+(lo+hi)/2,r:rad*.8,t:(hi-lo)/2,j})}
 /* baked contact shading: pieces with others resting on them get darker */
 for(const a of placed){let occ=0;for(const b of placed){if(b===a||b.y<=a.y+a.t*.4)continue;const d=Math.hypot(a.x-b.x,a.z-b.z),Q=(a.r+b.r)*.95;if(d<Q)occ+=1-d/Q}
 const o=a.j.o,ao=.5+.5/(1+.8*occ),l=(1-R()*(o.vary??.18))*ao,w=R()*(o.brown??.4);tmpC.setRGB(l,l*(1-.07*w),l*(1-.15*w));a.j.m.setColorAt(a.j.i,tmpC)}
@@ -137,15 +157,15 @@ m.position.set(p.x,p.y+.002,p.z);m.renderOrder=1;return m}
 function sauce(color,p,bedColor){const grp=new THREE.Group();const g=new THREE.RingGeometry(0,1,160,18),pos=g.attributes.position,k0=R()*6;
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),k=(1+.05*Math.sin(a*4+k0)+.03*Math.sin(a*7+k0*2)+.02*Math.sin(a*13))*p.rad*1.12;
 pos.setXYZ(i,x*k,.004+.008*sm(Math.min(1,(1-r)/.22)),-y*k)}g.computeVertexNormals();
-const pool=new THREE.Mesh(g,mat('po'+color,{color,bumpMap:T.sauceB,bumpScale:.3,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.7}));pool.position.set(p.x,p.y,p.z);pool.receiveShadow=true;pool.material.polygonOffset=true;pool.material.polygonOffsetFactor=-1;
+const pool=new THREE.Mesh(g,mat('po'+color,{color,bumpMap:T.sauceB,bumpScale:.3,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.7}));pool.position.set(p.x,p.y,p.z);pool.receiveShadow=true;hMesh(g,p.x,p.y,p.z,2);pool.material.polygonOffset=true;pool.material.polygonOffsetFactor=-1;
 grp.add(contact(p,1.35,.5),pool,bedMesh(bedColor||color,p));return grp}
 function bedMesh(color,p,k=.97){const prof=[];for(let i=0;i<=24;i++){const d=p.rad*k*i/24;prof.unshift(new THREE.Vector2(d,bedH(d,p)+.004))}
 const bed=new THREE.Mesh(displace(new THREE.LatheGeometry(prof,96),[[.028,7],[.01,20]],3,(x,y)=>Math.min(1,Math.max(0,(y-p.y-.006)/.06))),mat('bd'+color,{color,bumpMap:T.crustB,bumpScale:3,roughness:.35,clearcoat:1,clearcoatRoughness:.12}));
-bed.position.set(p.x,p.y,p.z);bed.castShadow=bed.receiveShadow=true;return bed}
+bed.position.set(p.x,p.y,p.z);bed.castShadow=bed.receiveShadow=true;hMesh(bed.geometry,p.x,p.y,p.z,2);return bed}
 /* steamed rice: molded dome, grains lie along its surface */
 function rice(p){const grp=new THREE.Group();const H=d=>p.h*Math.pow(Math.max(0,1-(d/p.rad)**2.3),.5);
 const prof=[];for(let i=0;i<=30;i++){const d=p.rad*.985*i/30;prof.unshift(new THREE.Vector2(d,H(d)*.97))}
-const dome=new THREE.Mesh(displace(new THREE.LatheGeometry(prof,80),[[.012,10]],2,(x,y)=>Math.min(1,y/.05)),mat('rdome',{color:'#f3eee4',roughness:.6,emissive:'#26231e'}));dome.position.set(p.x,p.y,p.z);dome.receiveShadow=dome.castShadow=true;
+const dome=new THREE.Mesh(displace(new THREE.LatheGeometry(prof,80),[[.012,10]],2,(x,y)=>Math.min(1,y/.05)),mat('rdome',{color:'#f3eee4',roughness:.6,emissive:'#26231e'}));dome.position.set(p.x,p.y,p.z);dome.receiveShadow=dome.castShadow=true;hMesh(dome.geometry,p.x,p.y,p.z,2,.014);
 const N=2800,m=new THREE.InstancedMesh(G.grain,mat('rice',{color:'#fffdf7',bumpMap:T.riceB,bumpScale:.4,roughness:.4,clearcoat:.35,clearcoatRoughness:.3,sheen:.7,sheenColor:new THREE.Color('#ffffff'),emissive:'#2c2a24',envMapIntensity:1}),N);
 const yaw=new THREE.Quaternion(),tilt=new THREE.Euler();
 for(let i=0;i<N;i++){const d=p.rad*Math.sqrt(R())*.995,a=R()*6.283,e=.002,s=(H(d+e)-H(Math.max(0,d-e)))/(2*e);
@@ -155,14 +175,15 @@ dummy.position.set(p.x+d*Math.cos(a),p.y+H(d)+.004+R()*.012,p.z+d*Math.sin(a)).a
 const l=.9+.1*R();tmpC.setRGB(l,l*.995,l*.975);m.setColorAt(i,tmpC)}
 m.receiveShadow=true;m.computeBoundingBox();m.computeBoundingSphere();grp.add(contact(p,1.3,.45),dome,m);return grp}
 /* noodles: strands wander and pile on top of each other into a nest */
-function noodles(color,n,p,thick=.017){const gs=[],base=new THREE.Color(color);
-for(let i=0;i<n;i++){let a=R()*6.283,r=p.rad*Math.sqrt(R())*.85,x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a),hd=R()*6.283;const pts=[];
-for(let k=0;k<15;k++){const y=support(x,z,thick*1.6,thick,p);pts.push(new THREE.Vector3(x,y,z));STACK.push({x,z,y,r:thick*1.6,t:thick});
-hd+=(R()-.5)*1.1;let nx=x+Math.cos(hd)*.11,nz=z+Math.sin(hd)*.11;if(Math.hypot(nx-p.x,nz-p.z)>p.rad*.9){hd=Math.atan2(p.z-z,p.x-x)+(R()-.5)*1.2;nx=x+Math.cos(hd)*.11;nz=z+Math.sin(hd)*.11}x=nx;z=nz}
-const th=thick*(.85+.3*R()),g=tube(pts,90,t=>th*capT(t,.02),7);const c=base.clone().multiplyScalar(.8+.28*R()),cols=new Float32Array(g.attributes.position.count*3);
+function noodles(color,n,p,thick=.017){const gs=[],base=new THREE.Color(color);const merged=new THREE.Group();merged.add(bedMesh(base.clone().multiplyScalar(.55).getStyle(),p,.74));
+for(let i=0;i<n;i++){let a=R()*6.283,r=p.rad*Math.sqrt(R())*.85,x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a),hd=R()*6.283;const pts=[],th=thick*(.85+.3*R());
+for(let k=0;k<28;k++){/* rest on the highest point under the strand's width */let y=0;for(const [dx,dz] of [[0,0],[th,0],[-th,0],[0,th],[0,-th]])y=Math.max(y,hAt(x+dx,z+dz));
+const dd=Math.hypot(x-p.x,z-p.z),cap=p.y+p.h*Math.sqrt(Math.max(0,1-(dd/(p.rad*.95))**2));pts.push(new THREE.Vector3(x,Math.min(y,cap)+th*.75,z));hd+=(R()-.5)*.6;let nx=x+Math.cos(hd)*.055,nz=z+Math.sin(hd)*.055;
+if(Math.hypot(nx-p.x,nz-p.z)>p.rad*.9){hd=Math.atan2(p.z-z,p.x-x)+(R()-.5)*1.2;nx=x+Math.cos(hd)*.055;nz=z+Math.sin(hd)*.055}x=nx;z=nz}
+const g=tube(pts,110,t=>th*capT(t,.02),7);hMesh(g,0,0,0,0);const c=base.clone().multiplyScalar(.8+.28*R()),cols=new Float32Array(g.attributes.position.count*3);
 for(let k=0;k<cols.length;k+=3){const ao=.75+.25*Math.min(1,(g.attributes.position.array[k+1]-p.y)/(p.h*.8));cols[k]=c.r*ao;cols[k+1]=c.g*ao;cols[k+2]=c.b*ao}
 g.setAttribute('color',new THREE.BufferAttribute(cols,3));gs.push(g)}
-const merged=new THREE.Group();merged.add(bedMesh(base.clone().multiplyScalar(.55).getStyle(),p,.85));for(let i=0;i<gs.length;i+=30){const part=gs.slice(i,i+30);const geo=part.length>1?mergeGeos(part):part[0];
+for(let i=0;i<gs.length;i+=30){const part=gs.slice(i,i+30);const geo=part.length>1?mergeGeos(part):part[0];
 const m=new THREE.Mesh(geo,mat('nd'+thick,{vertexColors:true,bumpMap:T.riceB,bumpScale:.5,roughness:.35,clearcoat:.9,clearcoatRoughness:.16}));m.castShadow=m.receiveShadow=true;merged.add(m)}return merged}
 function mergeGeos(list){let n=0,ni=0;for(const g of list){n+=g.attributes.position.count;ni+=g.index.count}
 const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2),idx=new Uint32Array(ni);let o=0,oi=0;
@@ -182,27 +203,27 @@ if(rim){const top=bowl?[1.338,.646]:[1.62,.268];const gold=rim==='#c9a24a';const
 const sz=bowl?2.9:3.8,sh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.shadow,transparent:true,depthWrite:false}));sh.position.y=-.03;grp.add(sh);return grp}
 
 /* ---------- recipes: ingredient layers [{name,color,obj,base}] ---------- */
-const RICE={x:-.66,z:.2,rad:.5,h:.44,y:.055},MAIN={x:.34,z:-.08,rad:.74,h:.6,y:.055,bedK:.55};
+const RICE={x:-.66,z:.2,rad:.5,h:.44,y:.055},MAIN={x:.34,z:-.08,rad:.74,h:.6,y:.055,bedK:.55,avoid:RICE};
 function L(name,color,obj,base){const g=new THREE.Group();g.add(obj);return{name,color,obj:g,base:!!base}}
 const ring=()=>veg('#86b94a',{side:THREE.DoubleSide});
 const RECIPES={
 yuxiang:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Yuxiang sauce','#9c3a17',sauce('#6b1f0a',MAIN,'#5a1c0a'),1),
-L('Shredded chicken','#c98a4b',pieces(G.shred,seared('#9a5424'),300,MAIN,{flat:.3})),L('Wood ear mushroom','#2b2220',pieces(G.ear,veg('#1e1512',{side:THREE.DoubleSide,roughness:.42,envMapIntensity:.4,clearcoatRoughness:.3}),16,MAIN,{flat:.3})),
+L('Shredded chicken','#c98a4b',pieces(G.shred,seared('#a5602f'),280,MAIN,{flat:.25,s:[.75,1.25]})),L('Wood ear mushroom','#2b2220',pieces(G.ear,veg('#140d09',{side:THREE.DoubleSide,roughness:.45,envMapIntensity:.15,clearcoat:.4,clearcoatRoughness:.25}),16,MAIN,{flat:.3})),
 L('Bell pepper','#d62b1f',pieces(G.pepStrip,veg('#c91d12'),56,MAIN,{flat:.3})),L('Ginger','#e9cf86',pieces(G.jul,soft('#e2c477',.45),16,MAIN)),
 L('Garlic','#efe4c4',pieces(G.bit,soft('#efe3c3',.45),20,MAIN,{top:1,s:[.7,1]})),L('Scallion','#6fae3a',pieces(G.ring,ring(),22,MAIN,{top:1,flat:.25}))],
-sweetsour:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet and sour sauce','#d4502a',sauce('#d8390f',MAIN,'#b8330f'),1),
-L('Crispy chicken','#d98b3a',pieces(G.chunk,glazed('#f2852e'),30,MAIN,{flat:2,s:[1,1.25],center:.5})),L('Pineapple','#f3c623',pieces(G.pine,veg('#f2c02a',{roughness:.25}),12,MAIN,{flat:2})),
-L('Bell pepper','#d62b1f',pieces(G.pepSq,veg('#d0251a'),12,MAIN,{flat:.5})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8a2c'),8,MAIN,{flat:.5})),
-L('Onion','#efe2d6',pieces(G.petal,soft('#f1e6da',.3,{clearcoat:.6}),10,MAIN,{flat:.6})),L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),60,MAIN,{top:1,flat:2,spread:.7}))],
+sweetsour:()=>{const M={...MAIN,bedK:.36};return[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet and sour sauce','#d4502a',sauce('#d8390f',M,'#b8330f'),1),
+L('Crispy chicken','#d98b3a',pieces(G.chunk,glazed('#f2852e'),46,M,{flat:2,s:[.85,1.1],center:.6})),L('Pineapple','#f3c623',pieces(G.pine,veg('#f2c02a',{roughness:.25}),12,M,{flat:2})),
+L('Bell pepper','#d62b1f',pieces(G.pepSq,veg('#d0251a'),12,M,{flat:.5})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8a2c'),8,M,{flat:.5})),
+L('Onion','#efe2d6',pieces(G.petal,soft('#f1e6da',.3,{clearcoat:.6}),10,M,{flat:.6})),L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),60,M,{top:1,flat:2,spread:.7}))]},
 kungpao:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sichuan sauce','#7a3416',sauce('#5e230e',MAIN,'#5a240f'),1),
 L('Diced chicken','#c48850',pieces(G.nug,seared('#9a5226'),90,MAIN,{flat:2})),L('Peanuts','#d9a066',pieces(G.nut,mat('nut',{color:'#ffffff',map:T.nutC,bumpMap:T.skinB,bumpScale:.5,roughness:.4,clearcoat:.6,clearcoatRoughness:.25}),40,MAIN,{flat:2,brown:.8})),
 L('Dried chili','#8e1410',pieces(G.chili,veg('#86140e',{roughness:.35,clearcoat:.8}),18,MAIN,{flat:.4})),L('Scallion','#6fae3a',pieces(G.ring,ring(),24,MAIN,{top:1,flat:.25}))],
 lomein:()=>{const N={x:0,z:0,rad:.98,h:.56,y:.055,bedK:.5};return[L('Egg noodles','#a8692f',(()=>{const g=new THREE.Group();g.add(contact(N,1.25,.5),noodles('#b9793a',110,N));return g})(),1),
-L('Chicken','#c98a4b',pieces(G.shred,seared('#cf9a62'),36,N,{top:1,flat:.3})),L('Cabbage','#cfe0a5',pieces(G.leaf,veg('#d3e0a4',{side:THREE.DoubleSide,roughness:.35}),14,N,{top:1,flat:.5})),
-L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),22,N,{top:1})),L('Scallion','#6fae3a',pieces(G.greens,veg('#5d9e32'),20,N,{top:1,flat:.3}))]},
+L('Chicken','#c98a4b',pieces(G.shred,seared('#cf9a62'),36,N,{top:1,flat:.2,sink:.4,spread:.8})),L('Cabbage','#cfe0a5',pieces(G.leaf,veg('#d3e0a4',{side:THREE.DoubleSide,roughness:.35}),14,N,{top:1,flat:.15,sink:.5,spread:.75})),
+L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),22,N,{top:1,flat:.15,sink:.5,spread:.78})),L('Scallion','#6fae3a',pieces(G.greens,veg('#5d9e32'),20,N,{top:1,flat:.2,sink:.5,spread:.78}))]},
 hotcracker:()=>{const N={x:0,z:0,rad:.88,h:.5,y:.12,bedK:.6};return[L('Stir-fried noodles','#d29640',noodles('#c4692a',110,N,.016),1),
 L('Crispy chicken','#c27a35',pieces(G.chunk,glazed('#d8782c'),16,N,{top:1,flat:2,s:[.8,1]})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8d2f'),12,N,{top:1,flat:.5})),
-L('Green beans','#4f8f2c',pieces(G.bean,veg('#4c8b2a'),10,N,{top:1,flat:.3})),L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),14,N,{top:1})),
+L('Green beans','#4f8f2c',pieces(G.bean,veg('#4c8b2a'),10,N,{top:1,flat:.15,sink:.45,spread:.75})),L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),14,N,{top:1,flat:.15,sink:.5,spread:.78})),
 L('Chili flakes','#b3201a',pieces(G.bit,veg('#b01c14'),30,N,{top:1,s:[.4,.7],spread:.8}))]},
 beijing:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet chili sauce','#5a2010',sauce('#4e1a0c',MAIN,'#4a1a0c'),1),
 L('Crispy beef strips','#5a2a14',pieces(G.strip,glazed('#4a1a0a',{roughness:.5,bumpScale:1.5,clearcoatRoughness:.25}),56,MAIN,{flat:.4})),L('Onion','#e8d6dd',pieces(G.petal,soft('#eedfe2',.3,{clearcoat:.6}),10,MAIN,{flat:.6})),
@@ -211,9 +232,10 @@ L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),50,MAIN,{top:1,flat:2,spre
 const RIMS={sweetsour:'#c9a24a',beijing:'#2f5fa8'};
 let ready=false;
 export function build(id){if(!ready){makeTextures();makeGeos();ready=true}
-R=rng(id.length*977+id.charCodeAt(0));JOBS=[];STACK=[];const root=new THREE.Group();root.add(plate(id==='hotcracker'?'bowl':'plate',RIMS[id]));
+R=rng(id.length*977+id.charCodeAt(0));JOBS=[];const bowl=id==='hotcracker';hPlate(bowl?[[0,.05],[.7,.05],[.95,.16],[1.18,.42],[1.3,.62],[1.33,.645]]:[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]]);
+const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));
 const layers=RECIPES[id]();placeAll();let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}
-JOBS=[];STACK=[];root.userData.layers=layers;return root}
+JOBS=[];root.userData.layers=layers;return root}
 
 /* ---------- lighting and renderer ---------- */
 let HDRTEX;

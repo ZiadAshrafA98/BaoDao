@@ -7,17 +7,17 @@ import './style.css';
 const WHATSAPP = '';
 const NOODLE_FEE = 20;
 const D = [
-{id:'yuxiang',en:'Yuxiang Chicken',zh:'鱼香鸡丝',price:310,base:'rice',meat:'Chicken 200 g',rec:true,spice:2,photo:'/photos/yuxiang.jpg',
+{id:'yuxiang',en:'Yuxiang Chicken',zh:'鱼香鸡丝',price:310,base:'rice',meat:'Chicken 200 g',rec:true,spice:2,photo:'/photos/yuxiang-square.jpg',
 desc:'Shredded chicken stir-fried with bell peppers, wood ear mushrooms, garlic and ginger in a sweet, sour and spicy yuxiang sauce.',n:[770,68,72,21],al:'Soy, wheat (gluten)'},
-{id:'sweetsour',en:'Sweet & Sour Chicken',zh:'糖醋鸡块',price:229,base:'rice',meat:'Chicken 170 g',rec:true,spice:0,photo:'/photos/sweetsour.jpg',
+{id:'sweetsour',en:'Sweet & Sour Chicken',zh:'糖醋鸡块',price:229,base:'rice',meat:'Chicken 170 g',rec:true,spice:0,photo:'/photos/sweetsour-square.jpg',
 desc:'Golden, crispy chicken pieces with pineapple, bell peppers and onions in a bright sweet and sour sauce.',n:[870,46,117,24],al:'Soy, wheat (gluten), egg, sesame'},
-{id:'kungpao',en:'Kung Pao Chicken',zh:'宫保鸡丁',price:179,base:'rice',meat:'Chicken 170 g',rec:false,spice:2,photo:'/photos/kungpao.jpg',
+{id:'kungpao',en:'Kung Pao Chicken',zh:'宫保鸡丁',price:179,base:'rice',meat:'Chicken 170 g',rec:false,spice:2,photo:'/photos/kungpao-square.jpg',
 desc:'Diced chicken stir-fried with crunchy peanuts, dried chilies and scallions in a savory, spicy Sichuan-style sauce.',n:[805,64,70,29],al:'Peanuts, soy, wheat (gluten)'},
-{id:'lomein',en:'Chicken Lo Mein',zh:'鸡肉捞面',price:199,base:'noodles',meat:'Chicken 100 g',rec:false,spice:0,photo:'/photos/lomein.jpg',
+{id:'lomein',en:'Chicken Lo Mein',zh:'鸡肉捞面',price:199,base:'noodles',meat:'Chicken 100 g',rec:false,spice:0,photo:'/photos/lomein-square.jpg',
 desc:'Soft egg noodles tossed with tender chicken and fresh vegetables in a savory soy-based sauce.',n:[665,45,77,19],al:'Egg, soy, wheat (gluten)'},
-{id:'hotcracker',en:'Bao Dao Hotcracker',zh:'饱到香辣脆鸡面',price:270,base:'noodles',meat:'Chicken 100 g',rec:false,spice:3,photo:'/photos/hotcracker.jpg',
+{id:'hotcracker',en:'Bao Dao Hotcracker',zh:'饱到香辣脆鸡面',price:270,base:'noodles',meat:'Chicken 100 g',rec:false,spice:3,photo:'/photos/hotcracker-square.jpg',
 desc:'Crispy chicken and stir-fried noodles with fresh vegetables, tossed in a bold sweet and spicy sauce with a fiery chili kick.',n:[870,37,112,31],al:'Egg, soy, wheat (gluten)'},
-{id:'beijing',en:'Beijing Beef',zh:'北京牛肉',price:379,base:'rice',meat:'Beef 200 g',rec:false,spice:1,photo:'/photos/beijing.jpg',
+{id:'beijing',en:'Beijing Beef',zh:'北京牛肉',price:379,base:'rice',meat:'Beef 200 g',rec:false,spice:1,photo:'/photos/beijing-square.jpg',
 desc:'Crispy beef strips tossed with onions and bell peppers in a sweet, tangy, mildly spicy sauce.',n:[975,52,120,30],al:'Soy, wheat (gluten), egg, sesame'}];
 const byId=Object.fromEntries(D.map(d=>[d.id,d]));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,12 +96,20 @@ $('#grid').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('
 
 const dishDlg=$('#dish');let cur={};
 function openDish(id,apart){const d=byId[id];cur={id,base:d.base,q:1};
-const pct=[[d.n[1],50],[d.n[2],275],[d.n[3],78]].map(([v,dv])=>Math.min(100,Math.round(v/dv*100)));
-$('#side').innerHTML='<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
-'<div class="tags"><span>'+d.meat+'</span><span>Spice '+chili(d.spice)+'</span>'+(d.rec?'<span>Chef recommends</span>':'')+'</div>'+
+const kc=[d.n[1]*4,d.n[2]*4,d.n[3]*9],kt=kc.reduce((a,b)=>a+b,0),share=kc.map(v=>Math.round(v/kt*100));
+const macro=(k,name,g,i)=>'<div class="tile m-'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+g+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
+const SP=['Not spicy','Mild','Medium','Hot'],al=d.al.split(', ');
+$('#side').innerHTML=(d.rec?'<div class="rec">Chef recommends</div>':'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
+'<div class="bento">'+
+'<div class="tile cal"><span class="lbl">Calories per plate</span><b>'+d.n[0]+'<small> kcal</small></b>'+
+'<div class="split" role="img" aria-label="Calories come '+share[0]+'% from protein, '+share[1]+'% from carbohydrates, '+share[2]+'% from fat">'+['p','c','f'].map((k,i)=>'<i class="m-'+k+'" style="flex:'+share[i]+'"></i>').join('')+'</div></div>'+
+'<div class="tile spice"><span class="lbl">Spice</span><b class="chilis" aria-hidden="true">'+'<i class="on"></i>'.repeat(d.spice)+'<i></i>'.repeat(3-d.spice)+'</b><span class="sub">'+SP[d.spice]+'</span></div>'+
+macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3],2)+
+'<div class="tile"><span class="lbl">'+esc(d.meat.split(' ')[0])+'</span><b>'+d.meat.split(' ')[1]+'<small> g</small></b><span class="sub">per plate</span></div>'+
+'<div class="tile al"><span class="lbl">Contains</span><p>'+al.map(a=>/peanut/i.test(a)?'<strong>'+esc(a)+'</strong>':esc(a)).join(', ')+'</p></div>'+
+'</div><p class="fine">Estimates per plate. Ask the kitchen to confirm allergens before you order.</p>'+
 (d.base==='rice'?'<div class="seg" role="group" aria-label="Choose a base"><button data-b="rice" aria-pressed="true">Steamed rice</button><button data-b="noodles" aria-pressed="false">Noodles +'+NOODLE_FEE+' EGP</button></div>':'')+
-'<div class="nf"><div class="cal"><span>Calories, estimated</span><b>'+d.n[0]+'</b></div>'+[['Protein',d.n[1]],['Carbohydrates',d.n[2]],['Fat',d.n[3]]].map((r,i)=>'<div class="r"><span>'+r[0]+'</span><span>'+r[1]+' g, '+pct[i]+'% DV</span><div class="meter"><i style="width:'+pct[i]+'%"></i></div></div>').join('')+'</div>'+
-'<p class="fine">% DV on a 2,000 kcal diet. Likely allergens: '+esc(d.al)+'.</p><div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ">1</output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd"></button></div>';
+'<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ">1</output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd"></button></div>';
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';setView(!gl);
 if(gl){if(dModel)dS.remove(dModel);dModel=build(id);dS.add(dModel);dish.rot=-.5;explodeT=0;explodeTo=apart?1:0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('');paintToggle()}
