@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bao Dao 饱到 | Order</title>
+<link rel="icon" href="/logo.png">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f5f7">
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#top"><img src="/logo.png" alt="Bao Dao logo">Bao Dao</a>
+<nav aria-label="Main"><a href="#menu">Menu</a><a href="#how">How to order</a></nav>
+<button class="cartbtn" id="openCart" aria-label="Open your order">Order <b id="count">0</b></button>
+</div></header>
+
+<main id="top">
+<section class="hero wrap">
+<div class="kicker zh" aria-hidden="true">饱到</div>
+<h1>Wok-fired Chinese plates, delivered hot.</h1>
+<p>Build your order here. Send it to our kitchen on WhatsApp in one tap.</p>
+<div class="stage" id="heroStage"><canvas id="heroCanvas" aria-label="3D model of the selected dish. Drag to turn the plate."></canvas></div>
+<div class="picker" id="picker" role="group" aria-label="Choose a dish to view"></div>
+<p class="pickname" aria-live="polite"><b id="heroName"></b><span class="zh" id="heroZh"></span></p>
+<div class="heroact"><span class="p" id="heroPrice"></span><button class="pill red" id="heroAdd">Add to order</button><button class="pill ghost" id="heroMore">See what's inside</button></div>
+<div class="info"><span>All dishes come with rice</span><span>Swap to noodles for 20 EGP</span><span>Delivery only</span></div>
+</section>
+
+<section class="menu wrap" id="menu">
+<div class="mh"><h2>The menu.</h2><div class="filters" id="filters" role="group" aria-label="Filter dishes"></div></div>
+<div class="grid" id="grid"></div>
+<p class="fine">3D plates are illustrations of each dish. Nutrition values are estimates per serving with rice or noodles. Ask the kitchen about allergens before you order.</p>
+</section>
+
+<section class="wrap" id="how"><div class="how">
+<h2>How ordering works.</h2>
+<ol>
+<li><h3>Build your order</h3><p>Add dishes, pick rice or noodles, set quantities.</p></li>
+<li><h3>Add your details</h3><p>Name, phone and address. Saved on this device only if you choose.</p></li>
+<li><h3>Send on WhatsApp</h3><p>WhatsApp opens with the order written out. Tap send, and the kitchen confirms the total and delivery time.</p></li>
+</ol></div></section>
+</main>
+
+<footer><div class="wrap">
+<span>Bao Dao 饱到. Cloud kitchen, delivery only. Prices in EGP.</span>
+<span>Your details go only into your WhatsApp message. This site has no server and keeps no records.</span>
+</div></footer>
+
+<div class="mbar" id="mbar" hidden><button class="pill red" id="mbarBtn"><span>View order</span><span id="mbarTot"></span></button></div>
+
+<dialog id="dish" aria-labelledby="dName"><button class="close" data-close aria-label="Close">✕</button>
+<div class="sheet">
+<div class="view" id="view"><canvas id="dCanvas" aria-label="3D model of the dish. Drag to turn."></canvas><div class="labels" id="labels"></div><img id="dPhoto" class="dphoto" alt=""><div class="vseg" id="vseg" role="group" aria-label="View"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Real photo</button></div>
+<div class="vbar"><button class="toggle" id="explode">Take it apart</button><span class="hint">Drag to turn the plate</span></div></div>
+<div class="side" id="side"></div>
+</div></dialog>
+
+<dialog id="cart" aria-labelledby="cTitle"><div class="cin">
+<div class="chead"><h2 id="cTitle">Your order</h2><button class="close" data-close aria-label="Close">✕</button></div>
+<div class="cbody" id="cBody"></div><div class="cft" id="cFoot"></div>
+</div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
