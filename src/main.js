@@ -7,18 +7,19 @@ import './style.css';
 /* Kitchen WhatsApp number, international format, digits only. Example: 201012345678 */
 const WHATSAPP = '';
 const NOODLE_FEE = 20;
+const B=import.meta.env.BASE_URL;/* site root, so photos load under /BaoDao/ on GitHub Pages */
 const D = [
-{id:'yuxiang',en:'Yuxiang Chicken',zh:'鱼香鸡丝',price:310,base:'rice',meat:'Chicken 200 g',rec:true,spice:2,photo:'/photos/yuxiang-square.jpg',
+{id:'yuxiang',en:'Yuxiang Chicken',zh:'鱼香鸡丝',price:310,base:'rice',meat:'Chicken 200 g',rec:true,spice:2,photo:B+'photos/yuxiang-square.jpg',
 desc:'Shredded chicken stir-fried with bell peppers, wood ear mushrooms, garlic and ginger in a sweet, sour and spicy yuxiang sauce.',n:[770,68,72,21],al:'Soy, wheat (gluten)'},
-{id:'sweetsour',en:'Sweet & Sour Chicken',zh:'糖醋鸡块',price:229,base:'rice',meat:'Chicken 170 g',rec:true,spice:0,photo:'/photos/sweetsour-square.jpg',
+{id:'sweetsour',en:'Sweet & Sour Chicken',zh:'糖醋鸡块',price:229,base:'rice',meat:'Chicken 170 g',rec:true,spice:0,photo:B+'photos/sweetsour-square.jpg',
 desc:'Golden, crispy chicken pieces with pineapple, bell peppers and onions in a bright sweet and sour sauce.',n:[870,46,117,24],al:'Soy, wheat (gluten), egg, sesame'},
-{id:'kungpao',en:'Kung Pao Chicken',zh:'宫保鸡丁',price:179,base:'rice',meat:'Chicken 170 g',rec:false,spice:2,photo:'/photos/kungpao-square.jpg',
+{id:'kungpao',en:'Kung Pao Chicken',zh:'宫保鸡丁',price:179,base:'rice',meat:'Chicken 170 g',rec:false,spice:2,photo:B+'photos/kungpao-square.jpg',
 desc:'Diced chicken stir-fried with crunchy peanuts, dried chilies and scallions in a savory, spicy Sichuan-style sauce.',n:[805,64,70,29],al:'Peanuts, soy, wheat (gluten)'},
-{id:'lomein',en:'Chicken Lo Mein',zh:'鸡肉捞面',price:199,base:'noodles',meat:'Chicken 100 g',rec:false,spice:0,photo:'/photos/lomein-square.jpg',
+{id:'lomein',en:'Chicken Lo Mein',zh:'鸡肉捞面',price:199,base:'noodles',meat:'Chicken 100 g',rec:false,spice:0,photo:B+'photos/lomein-square.jpg',
 desc:'Soft egg noodles tossed with tender chicken and fresh vegetables in a savory soy-based sauce.',n:[665,45,77,19],al:'Egg, soy, wheat (gluten)'},
-{id:'hotcracker',en:'Bao Dao Hotcracker',zh:'饱到香辣脆鸡面',price:270,base:'noodles',meat:'Chicken 100 g',rec:false,spice:3,photo:'/photos/hotcracker-square.jpg',
+{id:'hotcracker',en:'Bao Dao Hotcracker',zh:'饱到香辣脆鸡面',price:270,base:'noodles',meat:'Chicken 100 g',rec:false,spice:3,photo:B+'photos/hotcracker-square.jpg',
 desc:'Crispy chicken and stir-fried noodles with fresh vegetables, tossed in a bold sweet and spicy sauce with a fiery chili kick.',n:[870,37,112,31],al:'Egg, soy, wheat (gluten)'},
-{id:'beijing',en:'Beijing Beef',zh:'北京牛肉',price:379,base:'rice',meat:'Beef 200 g',rec:false,spice:1,photo:'/photos/beijing-square.jpg',
+{id:'beijing',en:'Beijing Beef',zh:'北京牛肉',price:379,base:'rice',meat:'Beef 200 g',rec:false,spice:1,photo:B+'photos/beijing-square.jpg',
 desc:'Crispy beef strips tossed with onions and bell peppers in a sweet, tangy, mildly spicy sauce.',n:[975,52,120,30],al:'Soy, wheat (gluten), egg, sesame'}];
 const byId=Object.fromEntries(D.map(d=>[d.id,d]));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
