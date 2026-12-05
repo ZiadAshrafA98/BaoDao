@@ -12,7 +12,7 @@ Read with `CLAUDE.md`. The owner is on a tight credit budget: work in phases, ch
 What the references change:
 - The real food comes in round black plastic takeaway bowls with clear lids. **Decided: the 3D keeps white plates** (presentation); use the references for how the food looks, not the packaging.
 - Rice and the main come in separate bowls; the noodles option is its own bowl too.
-- **Phone numbers differ:** the bag prints 01032800465, and the owner asked for WhatsApp orders to go to +20 11 20776630 (`https://wa.me/201120776630?text=...`). Use the WhatsApp one for orders, and confirm with the owner which number the site should show.
+- Phone numbers: the bag prints 01032800465, but **decided: the site uses only the WhatsApp number +20 11 20776630** (`201120776630`) for orders and anywhere a number is shown. `WHATSAPP` in `src/main.js` is already set.
 
 ## The list, in phases
 
@@ -26,7 +26,7 @@ What the references change:
 7. New item: **10-piece dumplings**, chicken (default) or meat, with a small understated `New` tag. Price and nutrition: ask the owner.
 8. Cart: on desktop a floating panel with equal margins from the top, right and bottom edges and rounded corners. On mobile the sheet hugs its content and sits at the bottom; dragging up never shows the page underneath (add an overscroll skirt), and tune the scrim, handle and button physics.
 9. Notes per item: a note can be attached to one item. If 4x of a dish has a note on 1, the cart splits it into `1x dish + note` and `3x dish`.
-10. WhatsApp: send to `201120776630` (set `WHATSAPP` in `src/main.js`).
+10. WhatsApp: done, `WHATSAPP` is `201120776630`. Show that number wherever the site gives a contact.
 11. Performance and flicker: dispose geometries/textures that are no longer shown; park the render loop when nothing is moving or visible (the hero loop currently runs while visible even when idle); fix flicker in lower sections and state changes on desktop and mobile.
 12. Motion polish: subtle scroll-linked depth (gentle parallax) and a few restrained micro-interactions.
 13. Splash intro on first load, brief and smooth.

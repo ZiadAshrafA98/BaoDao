@@ -19,7 +19,7 @@ npm run build    # production build to dist/
 - `src/motion.js` the interaction kit, ported from the X n O game (github ZiadAshrafA98/X-n-O): window open/close, phone bottom sheets with drag to dismiss, rolling numbers (`tick`), melting words (`blurSwap`), sliding segmented switches (`seg`), stagger, row collapse
 - `src/main.js` everything else:
   - `D` array: the 6 dishes (names, Chinese names, prices, base, meat weight, spice, description, nutrition, allergens, photo)
-  - `WHATSAPP` constant: kitchen number, digits only, international format (still empty; ask the owner)
+  - `WHATSAPP` constant: kitchen WhatsApp, digits only, international format (201120776630, the only number the site shows)
   - App: hero swatch picker, menu filters, cards, dish sheet with exploded view, cart, checkout form, WhatsApp message builder
 - `src/hdri.js` Poly Haven studio HDRI (CC0, from @pmndrs/assets) as base64
 - `public/photos/` real dish photos cropped from `menu-source.pdf` (low resolution, about 430 px wide). The site uses the `*-square.jpg` versions: square crops centred on the plate, plate filling the frame, exposure and white balance matched across the set. Originals are kept next to them.

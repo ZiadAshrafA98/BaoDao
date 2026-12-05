@@ -5,7 +5,7 @@ import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@f
 import './style.css';
 
 /* Kitchen WhatsApp number, international format, digits only. Example: 201012345678 */
-const WHATSAPP = '';
+const WHATSAPP = '201120776630';
 const NOODLE_FEE = 20;
 const B=import.meta.env.BASE_URL;/* site root, so photos load under /BaoDao/ on GitHub Pages */
 const D = [
