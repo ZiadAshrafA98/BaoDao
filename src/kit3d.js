@@ -251,24 +251,31 @@ layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!bas
 root.userData.layers=layers;return root}
 /* ---------- dumplings: pleated crescents on a lacy crisp skirt (docs/refs/dishes-overhead.jpg) ---------- */
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-/* one dumpling: a half-moon body around a curved spine, a flat fried base, pleats crimped along the top ridge */
-function dumplingGeo(seed,meat){const Rd=rng(seed),U=48,V=30,Lh=.4+.03*Rd(),Wd=.2+.02*Rd(),Hd=.24+.03*Rd(),Rb=.85+.25*Rd(),pleats=8+Math.floor(Rd()*3);
-const dough=new THREE.Color(meat?'#cfab78':'#dbc08e'),fried=new THREE.Color('#9a5820'),deep=new THREE.Color('#7e4518'),c=new THREE.Color();
+/* one dumpling, the classic half-moon: a puffed body tapering to two points, the sealed edge
+   standing up along the top as a thin crest, and pleats folded down the front face from it.
+   Parametric: t runs nose to tail along a curved spine, a runs round the cross-section
+   (front, over the crest, back, then the flat fried base). */
+function dumplingGeo(seed,meat){const Rd=rng(seed),U=72,V=72,Lh=.44+.03*Rd(),Wd=.2+.015*Rd(),Hd=.17+.02*Rd(),Ch=.075+.015*Rd(),Rb=.62+.15*Rd(),pleats=6+Math.floor(Rd()*2),PI=Math.PI;
+const dough=new THREE.Color(meat?'#d9b67c':'#e4c88f'),toast=new THREE.Color('#cf8338'),fried=new THREE.Color('#9a5820'),deep=new THREE.Color('#6e3a14'),c=new THREE.Color();
 const pos=[],col=[],idx=[];
-for(let i=0;i<=U;i++){const t=i/U*2-1,taper=Math.pow(Math.max(0,1-t*t),.62),phi=t*Lh/Rb;
-const ax=Rb*Math.sin(phi),az=Rb*(1-Math.cos(phi)),nx=-Math.sin(phi),nz=Math.cos(phi);
-for(let j=0;j<=V;j++){const a=j/V*2*Math.PI;let lat,up;
-if(a<=Math.PI){const sa=Math.sin(a);lat=Wd*Math.pow(taper,.85)*Math.cos(a)*(1+.25*sa);up=Hd*Math.pow(taper,.7)*Math.pow(sa,.7);
-/* the crimp: pleats ride the ridge, fading down the sides */
-const ridge=Math.exp(-Math.pow((a-Math.PI*.56)/.32,2));up+=.022*taper*ridge*Math.sin((t+1)*Math.PI*pleats);lat+=.016*taper*ridge*Math.cos((t+1)*Math.PI*pleats)}
-else{lat=Wd*taper*Math.cos(a)*1.02;up=-.004*Math.sin(a-Math.PI)*taper}
+for(let i=0;i<=U;i++){const t=i/U*2-1,e=Math.max(0,1-t*t),tw=Math.pow(e,.55),tb=Math.pow(e,.62),tc=Math.pow(e,.38),phi=t*Lh/Rb;
+const ax=Rb*Math.sin(phi),az=Rb*(1-Math.cos(phi)),nx=-Math.sin(phi),nz=Math.cos(phi),u=(t+1)/2;
+for(let j=0;j<=V;j++){const a=j/V*2*PI;let lat,up,crest=0;
+if(a<=PI){const sa=Math.sin(a),top=Math.exp(-Math.pow((a-PI/2)/.45,2));
+/* body, pinched toward the top so the sealed edge stands up out of it */
+lat=Wd*tw*Math.cos(a)*(1-.32*top);up=Hd*tb*Math.pow(sa,.85);
+/* the crest: a thin raised seam, waving with the pleats */
+crest=Math.exp(-Math.pow((a-PI/2)/.13,2));up+=Ch*tc*crest*(1+.18*Math.sin(u*PI*pleats*2));
+/* the pleats: folds slanting down the front face from the crest */
+const w=Math.exp(-Math.pow((a-.34*PI)/.2,2))*tw,fold=Math.sin(u*PI*pleats*2-(PI/2-a)*2.2);lat+=w*.03*fold*Math.cos(a);up+=w*.022*fold}
+else{lat=Wd*tw*Math.cos(a);up=-.006*Math.sin(a-PI)*tw}
 pos.push(ax+nx*lat,up,az+nz*lat);
-/* fried where it touched the pan, pale dough above, a little browning creeping up the sides */
-const n=(Math.sin(i*1.7+seed)*Math.cos(j*2.3)+1)/2,f=1-smooth((up+.002)/(.08+.04*n));
-c.copy(dough).lerp(fried,f*.95).lerp(deep,f*f*.45*n);col.push(c.r,c.g,c.b)}}
+/* pan-fried base, toasty spots on the puffed top, a paler seam */
+const f=1-smooth((up+.002)/.07),n1=(Math.sin(i*.37+seed)*Math.sin(j*.29+seed*2)+Math.sin(i*.21-j*.17+seed))/2,spot=a<=PI?smooth((n1-.2)/.35)*(1-crest)*Math.min(1,up/Hd):0;
+c.copy(dough).lerp(toast,spot*.95).lerp(fried,f*.95).lerp(deep,f*f*.4);if(crest>.5)c.lerp(new THREE.Color('#f1e2c0'),.35);col.push(c.r,c.g,c.b)}}
 for(let i=0;i<U;i++)for(let j=0;j<V;j++){const a=i*(V+1)+j,b=a+V+1;idx.push(a,b,a+1,b,b+1,a+1)}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
-g.translate(-Rb*.5*(1-Math.cos(Lh/Rb)),.004,-Rb*(1-Math.cos(Lh/Rb))*.5);return g}
+g.translate(-Rb*Math.sin(Lh/Rb)*0,.004,-Rb*(1-Math.cos(Lh/Rb))*.5);g.userData.top=Hd+Ch;return g}
 /* the skirt: starch and oil fried into a lattice. A canvas texture with holes, cut out by alphaTest */
 let LACE;
 function laceTex(){if(LACE)return LACE;const S=512,cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d'),Rl=rng(5);
@@ -280,13 +287,15 @@ const r=Math.hypot(px-S/2,py-S/2)/(S/2);if(r>.97)continue;x.strokeStyle='rgba(25
 const gr=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.16,'rgba(255,255,255,.9)');gr.addColorStop(.26,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,S,S);
 LACE=new THREE.CanvasTexture(cv);LACE.colorSpace=THREE.SRGBColorSpace;return LACE}
 function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group(),skirt=new THREE.Group();
-const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.42,sheen:.2,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
+const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.48,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
 /* matte: a glossy coat here mirrors the overhead studio light and the lattice turns white */
+const SCAL=new THREE.BoxGeometry(.035,.016,.035),scm=mat('scal',{color:'#6fae3a',roughness:.4,clearcoat:.3});
 const lace=mat('lace',{color:'#a8662a',map:laceTex(),alphaTest:.4,roughness:.75,envMapIntensity:.35,side:THREE.DoubleSide});
 /* seven round the edge, three in the middle, as they come out of the pan */
 const spots=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+.3;spots.push([Math.cos(a)*.86,Math.sin(a)*.86,a+Math.PI/2+(R()-.5)*.3])}
 for(let i=0;i<3;i++){const a=i/3*Math.PI*2+1;spots.push([Math.cos(a)*.3,Math.sin(a)*.3,a+Math.PI/2+(R()-.5)*.5])}
 spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.position.set(x,.055,z);d.rotation.y=rot;const s=.95+R()*.12;d.scale.set(s,s*(.95+R()*.1),s);d.castShadow=d.receiveShadow=true;grp.add(d);
+if(R()<.7)for(let k=0;k<2;k++){const sc=new THREE.Mesh(SCAL,scm);const off=(R()-.5)*.28;sc.position.set(x+Math.cos(rot)*off,.055+d.geometry.userData.top*s*.82,z-Math.sin(rot)*off);sc.rotation.set(R()*3,R()*3,R()*3);grp.add(sc)}
 if(R()<.8){const sk=new THREE.Mesh(new THREE.CircleGeometry(.4+R()*.14,40).rotateX(-Math.PI/2),lace);sk.position.set(x*.82,.06,z*.82);sk.rotation.y=R()*6;sk.receiveShadow=true;skirt.add(sk)}});
 skirt.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.45));
 return[L('Crispy skirt','#c8873a',skirt,1),L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp)]}
