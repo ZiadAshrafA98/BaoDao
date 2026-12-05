@@ -59,7 +59,9 @@ npm run build    # production build to dist/
 
 ## Next steps
 
-1. Replace procedural plates with photoreal GLB models. Decided: the kitchen phone-scans the real dishes (guide in `SCANNING.md`), then the scans are cleaned in Blender 4.3 (installed at `C:/Program Files/Blender Foundation/Blender 4.3/blender.exe`; drive it with Python scripts in background mode, not by clicking the UI). Original plan for reference: build each dish in Blender (scanned food textures, baked lighting, Draco compression), export to `public/models/<id>.glb`, load with GLTFLoader. Keep the ingredient layer split as separate named nodes so the exploded view keeps working. Keep each model under about 3 MB.
+**Start with `docs/NEXT.md`**: the owner's full change list in phases, with the reference photos and video in `docs/refs/`.
+
+1. 3D models are built in Blender 4.3 (`C:/Program Files/Blender Foundation/Blender 4.3/blender.exe`), driven by Python in background mode, never by clicking the UI. `tools/blender/dish.py` builds a dish (rigid-body physics for the pile), `tools/blender/export.py` bakes colour and contact shading and exports `public/models/<id>.glb` (Draco). `kit3d.js` loads the GLB when one is listed in `GLB` and falls back to the generated plate otherwise. Done: Kung Pao. Scanning the real dishes (`SCANNING.md`) is still an option for later.
 2. Get the kitchen's WhatsApp number and original photos. Photo brief so the set matches: all six shot straight down from directly above, same plain white round plate, same neutral light-grey surface, soft daylight from one side, plate filling about 85% of a square frame, no props or chopsticks over the food, at least 2000 px square.
 3. Arabic version with a language toggle and RTL layout.
 4. Kitchen to confirm nutrition values and allergens (current values are estimates).
