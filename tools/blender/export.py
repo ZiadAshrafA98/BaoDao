@@ -79,7 +79,7 @@ def multiply(img_a, img_b, strength=1.0):
     img_a.pixels[:] = a.ravel(); img_a.pack()
 
 # --------------------------------------------------------------- pieces: colour + contact shading
-LAYERS = [('Diced chicken', .35, 2048, .45, .8), ('Peanuts', .5, 1024, .4, .8), ('Dried chili', .6, 1024, .38, .7), ('Scallion', 1, 512, .3, .5)]
+LAYERS = [('Diced chicken', .35, 2048, .5, .45), ('Peanuts', .5, 1024, .45, .4), ('Dried chili', .6, 1024, .4, .4), ('Scallion', 1, 512, .35, .3)]
 for name, ratio, size, rough, coat in LAYERS:
     o = O.get(name)
     if not o: continue
@@ -88,8 +88,8 @@ for name, ratio, size, rough, coat in LAYERS:
     bake(o, 'DIFFUSE', col, pass_filter={'COLOR'})
     ao = target(o, name + ' ao', size, data=True)
     bake(o, 'AO', ao)
-    multiply(col, ao, .75)
-    finish(o, col, rough, coat, .2)
+    multiply(col, ao, .45)
+    finish(o, col, rough, coat, .1)
     print('baked', name, len(o.data.polygons)); sys.stdout.flush()
 
 # --------------------------------------------------------------- rice: grains onto the dome

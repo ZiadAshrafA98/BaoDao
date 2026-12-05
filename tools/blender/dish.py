@@ -122,13 +122,13 @@ def mat(name, color, rough=.45, coat=0.0, coat_rough=.15, sss=0.0, sss_radius=(.
     b.inputs['Subsurface Scale'].default_value = .03
     b.inputs['Specular IOR Level'].default_value = spec
     if tex == 'chicken':
-        co = nt.nodes.new('ShaderNodeTexCoord'); nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 14; nz.inputs['Detail'].default_value = 8
+        co = nt.nodes.new('ShaderNodeTexCoord'); nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 4; nz.inputs['Detail'].default_value = 2
         ramp = nt.nodes.new('ShaderNodeValToRGB'); el = ramp.color_ramp.elements
-        el[0].position, el[0].color = .3, (*srgb('#b0662a'), 1); el[1].position, el[1].color = .75, (*srgb('#e8bc86'), 1)
+        el[0].position, el[0].color = .35, (*srgb('#c06a24'), 1); el[1].position, el[1].color = .7, (*srgb('#e0a55e'), 1)
         ao = nt.nodes.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .06; ao.samples = 16
-        sauce_c = nt.nodes.new('ShaderNodeRGB'); sauce_c.outputs[0].default_value = (*srgb('#6a2408'), 1)
+        sauce_c = nt.nodes.new('ShaderNodeRGB'); sauce_c.outputs[0].default_value = (*srgb('#7a2c0c'), 1)
         mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
-        pw = nt.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 2.2
+        pw = nt.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 1.4
         nt.links.new(co.outputs['Object'], nz.inputs['Vector']); nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac'])
         nt.links.new(ao.outputs['AO'], pw.inputs[0]); nt.links.new(pw.outputs[0], mix.inputs['Factor'])
         nt.links.new(sauce_c.outputs[0], mix.inputs['A']); nt.links.new(ramp.outputs['Color'], mix.inputs['B'])
@@ -235,8 +235,8 @@ def piece_meshes(kind):
 LAYERS = {
   'kungpao': [  # name, label colour for the site, kind, count, material
     ('Diced chicken', '#c48850', 'chicken', 64, lambda: mat('Diced chicken', srgb('#8a4a20'), rough=.45, coat=.8, coat_rough=.22, sss=.12, sss_radius=(.5, .25, .1), spec=.4, tex='chicken')),
-    ('Peanuts', '#d9a066', 'peanut', 40, lambda: mat('Peanuts', srgb('#9a5a26'), rough=.4, coat=.8, coat_rough=.18, spec=.4,
-        tex=(18, [(0, srgb('#5e3010')), (.5, srgb('#94551f')), (1, srgb('#c2864a'))], 6))),
+    ('Peanuts', '#d9a066', 'peanut', 40, lambda: mat('Peanuts', srgb('#7a3a16'), rough=.4, coat=.6, coat_rough=.15, spec=.4,
+        tex=(5, [(0, srgb('#4e200c')), (.5, srgb('#7c3c16')), (1, srgb('#a85e2a'))], 2))),
     ('Dried chili', '#8e1410', 'chili', 14, lambda: mat('Dried chili', srgb('#5a0c08'), rough=.38, coat=.7, coat_rough=.2, spec=.35,
         tex=(10, [(0, srgb('#250403')), (.5, srgb('#5e0c08')), (1, srgb('#8e1c12'))], 6))),
     ('Scallion', '#6fae3a', 'scallion', 24, lambda: mat('Scallion', srgb('#9cc46a'), rough=.3, coat=.5, coat_rough=.1, sss=.4, sss_radius=(.3, .6, .2), tex=(18, [(0, srgb('#5f9a2e')), (.55, srgb('#9cc46a')), (1, srgb('#e4edc8'))], 3))),

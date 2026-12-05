@@ -242,7 +242,9 @@ export async function preload(base){const draco=new DRACOLoader();draco.setDecod
 await Promise.all(Object.entries(GLB).map(async([id,u])=>{try{loaded[id]=(await gl.loadAsync(base+u)).scene}catch(e){console.warn('3D model for',id,'did not load, using the generated plate',e)}}));draco.dispose();return Object.keys(loaded)}
 function fromModel(id){const src=loaded[id].clone(true),root=new THREE.Group(),byName={};
 const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.shadow,transparent:true,depthWrite:false}));sh.position.y=-.03;root.add(sh);
-for(const c of [...src.children]){c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material.envMapIntensity=.85}});byName[c.name.replace(/_/g,' ')]=c}
+/* the studio light lifts baked colour a little; warm the cooked layers back to how they bake */
+const TINT={'Diced chicken':[.92,.7,.5],Peanuts:[.85,.66,.5]};
+for(const c of [...src.children]){const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n])}});byName[n]=c}
 if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
 layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:base?0:.55+(k++)*.34})}
