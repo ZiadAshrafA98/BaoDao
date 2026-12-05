@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {build,stageScene,renderer,fit} from './kit3d.js';
+import {build,stageScene,renderer,fit,preload} from './kit3d.js';
 import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from './motion.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
@@ -187,3 +187,5 @@ filters();
 if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();
+/* modelled dishes load after the page is up; swap them in where they are showing */
+if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const id of ids)delete models[id];if(ids.includes(hero.id))setHero(hero.id);grid()});

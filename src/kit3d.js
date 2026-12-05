@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import HDRI from './hdri.js';
 
 export function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -231,7 +233,22 @@ L('Bell pepper','#d62b1f',pieces(G.pepSq,veg('#cf2418'),10,MAIN,{flat:.5})),L('G
 L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),50,MAIN,{top:1,flat:2,spread:.7}))]};
 const RIMS={sweetsour:'#c9a24a',beijing:'#2f5fa8'};
 let ready=false;
+/* ---------- modelled dishes: GLBs built in Blender (tools/blender), loaded when present ---------- */
+const GLB={kungpao:'models/kungpao.glb'};
+const LAYER_ORDER=[['Steamed rice','#f3efe6',1],['Sauce','#7a3416',1],['Diced chicken','#c48850'],['Peanuts','#d9a066'],['Dried chili','#8e1410'],['Scallion','#6fae3a']];
+const SAUCE_NAME={kungpao:'Sichuan sauce'};
+const loaded={};
+export async function preload(base){const draco=new DRACOLoader();draco.setDecoderPath(base+'draco/');const gl=new GLTFLoader();gl.setDRACOLoader(draco);
+await Promise.all(Object.entries(GLB).map(async([id,u])=>{try{loaded[id]=(await gl.loadAsync(base+u)).scene}catch(e){console.warn('3D model for',id,'did not load, using the generated plate',e)}}));draco.dispose();return Object.keys(loaded)}
+function fromModel(id){const src=loaded[id].clone(true),root=new THREE.Group(),byName={};
+const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.shadow,transparent:true,depthWrite:false}));sh.position.y=-.03;root.add(sh);
+for(const c of [...src.children]){c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material.envMapIntensity=.85}});byName[c.name.replace(/_/g,' ')]=c}
+if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
+for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
+layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:base?0:.55+(k++)*.34})}
+root.userData.layers=layers;return root}
 export function build(id){if(!ready){makeTextures();makeGeos();ready=true}
+if(loaded[id])return fromModel(id);
 R=rng(id.length*977+id.charCodeAt(0));JOBS=[];const bowl=id==='hotcracker';hPlate(bowl?[[0,.05],[.7,.05],[.95,.16],[1.18,.42],[1.3,.62],[1.33,.645]]:[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]]);
 const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));
 const layers=RECIPES[id]();placeAll();let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}
