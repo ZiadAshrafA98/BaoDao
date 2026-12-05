@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {build,stageScene,renderer,fit,preload} from './kit3d.js';
 import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from './motion.js';
+import {createBag} from './bag3d.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
 
@@ -184,7 +185,7 @@ const a=e.target.closest('#dAdd');if(a){const n=$('#dNote').value.trim().replace
 if(n){$('#dNote').value=''}if(cur.q>1){cur.q=1;paintAdd()}}});
 
 /* ---------- cart ---------- */
-const cartDlg=$('#cart');let stage='items',tried=false;const me=store.get('bd-me',null);wireWin(cartDlg);
+const cartDlg=$('#cart');let stage='items',tried=false,draft=null;const me=store.get('bd-me',null);wireWin(cartDlg);
 const openCart=e=>{stage='items';tried=false;paintCart();openWin(cartDlg,e&&e.currentTarget);stagger([...$('#cBody').children,...$('#cFoot').children])};$('#openCart').onclick=openCart;$('#mbarBtn').onclick=openCart;
 const lineName=l=>{const o=opt(l.id,l.o);return byId[l.id].en+(o?' ('+o.l.toLowerCase()+')':'')};
 const minus=l=>l.q>1?'<span aria-hidden="true">−</span>':BIN;
@@ -198,14 +199,14 @@ if(!cart.length){blurSwap($('#cTitle'),'Your order');cb.innerHTML='<div class="e
 if(stage==='items'){blurSwap($('#cTitle'),'Your order');
 cb.innerHTML=cart.map(rowHTML).join('');cb.querySelectorAll('.ci').forEach((r,i)=>paintLine(r,cart[i]));
 cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">The kitchen confirms the delivery fee on WhatsApp.</p><button class="pill red full" id="toCheckout">Continue to delivery details</button>';tick($('#sub'),egp(total()))}
-else{blurSwap($('#cTitle'),'Delivery details');const v=me||{};
+else{blurSwap($('#cTitle'),'Delivery details');const v=draft||me||{};
 const inp=(id,lab,extra,val)=>'<div class="fld"><input id="'+id+'" placeholder=" " '+extra+' value="'+esc(val||'')+'"><label for="'+id+'">'+lab+'</label></div><div class="err" id="e-'+id+'"><span class="bs" aria-live="polite"></span></div>';
 cb.innerHTML='<form id="co" novalidate>'+inp('fn','Full name','autocomplete="name" required',v.fn)+inp('ph','Mobile number','type="tel" inputmode="tel" autocomplete="tel" required',v.ph)+
 inp('ar','Area, for example Maadi','autocomplete="address-level2" required',v.ar)+inp('st','Street and building','autocomplete="street-address" required',v.st)+
 '<div class="two"><div>'+inp('fl','Floor','inputmode="numeric"',v.fl)+'</div><div>'+inp('ap','Apartment','',v.ap)+'</div></div>'+
-inp('lm','Landmark (optional)','',v.lm)+'<div class="fld"><textarea id="nt" rows="2" placeholder=" "></textarea><label for="nt">Notes for the whole order (optional)</label></div>'+
+inp('lm','Landmark (optional)','',v.lm)+'<div class="fld"><textarea id="nt" rows="2" placeholder=" ">'+esc(v.nt||'')+'</textarea><label for="nt">Notes for the whole order (optional)</label></div>'+
 '<label class="sw"><span>Remember my details on this device</span><input type="checkbox" role="switch" id="rm" '+(me?'checked':'')+'><i aria-hidden="true"></i></label></form>';
-cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">WhatsApp opens with your order. Nothing sends until you press send there.</p><a class="pill red full" id="send" target="_blank" rel="noopener" href="#">Send order on WhatsApp</a><div class="links"><button class="link" id="back">Back to order</button><button class="link" id="copy" data-label="Copy order text"><span class="bl bs">Copy order text</span></button></div>';tick($('#sub'),egp(total()))}}
+cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">Next, your order is packed and you send it on WhatsApp. Nothing sends until you press send there.</p><button class="pill red full" id="packIt">Pack my order</button><div class="links"><button class="link" id="back">Back to order</button><button class="link" id="copy" data-label="Copy order text"><span class="bl bs">Copy order text</span></button></div>';tick($('#sub'),egp(total()))}}
 function goStage(to){if(stage===to)return;const cb=$('#cBody'),cf=$('#cFoot');
 const swap=()=>{stage=to;paintCart();cb.scrollTop=0;stagger([...cb.querySelectorAll('.ci,.fld,.two,.sw,.empty'),...cf.children]);if(to==='form')setTimeout(()=>{const f=$('#fn');if(f)f.focus({preventScroll:true})},still?0:260)};
 if(still)return swap();
@@ -229,7 +230,7 @@ if(l.q<=0){s.disabled=true;collapse(row,()=>{save();paintCart();if(!cart.length)
 save();paintLine(row,l);tick($('#sub'),egp(total()))}
 if(e.target.id==='toCheckout')goStage('form');
 if(e.target.id==='back')goStage('items');
-const snd=e.target.closest('#send');if(snd){const m=check();if(!m){e.preventDefault();return}snd.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(m);setTimeout(()=>toast('Order opened in WhatsApp. Press send there.'),300)}
+if(e.target.closest('#packIt')){const m=check();if(m)pack(m)}
 const cp=e.target.closest('#copy');if(cp){const m=check();if(m)navigator.clipboard.writeText(m).then(()=>{confirmBtn(cp,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))}});
 cartDlg.addEventListener('input',e=>{if(tried&&e.target.matches('#co input'))check(true)});
 const val=id=>$('#'+id).value.trim().replace(/\s+/g,' ').slice(0,200);
@@ -238,11 +239,45 @@ const errs={fn:v.fn.length<2?'Enter your name.':'',ph:/^(\+?20|0)?1[0125]\d{8}$/
 let first;for(const k in errs){const box=$('#e-'+k);box.classList.toggle('on',!!errs[k]);if(errs[k])blurSwap(box.firstChild,errs[k]);$('#'+k).setAttribute('aria-invalid',!!errs[k]);if(errs[k]&&!first)first=k}
 if(first){if(!quiet){const f=$('#'+first);f.focus();if(!still)f.parentElement.animate([{translate:'0'},{translate:'-6px'},{translate:'5px'},{translate:'-3px'},{translate:'0'}],{duration:320,easing:'ease-out'})}return null}
 if(quiet)return null;
-if($('#rm').checked)store.set('bd-me',v);else store.del('bd-me');
+draft={...v,nt:$('#nt').value};if($('#rm').checked)store.set('bd-me',v);else store.del('bd-me');
 const ref='BD-'+new Date().toISOString().slice(5,10).replace('-','')+'-'+Math.floor(1000+Math.random()*9000);
 const addr=[v.st,v.fl&&'Floor '+v.fl,v.ap&&'Apt '+v.ap,v.ar].filter(Boolean).join(', ');
 return['Hi Bao Dao, I would like to order:','Order ref: '+ref,'',...cart.flatMap((l,i)=>[(i+1)+') '+l.q+' x '+lineName(l)+' = '+egp(unit(l)*l.q),...(l.n?['    Note: '+l.n]:[])]),'','Subtotal: '+egp(total()),'Delivery fee: please confirm','',
 'Name: '+v.fn,'Phone: '+v.ph,'Address: '+addr,v.lm?'Landmark: '+v.lm:null,val('nt')?'Order notes: '+val('nt').slice(0,300):null].filter(x=>typeof x==='string').join('\n')}
+
+/* ---------- the finale: the order is packed into the bag, sealed, then sent ----------
+   The cards of the ordered dishes fall into the bag's opening (clipped at the opening's line,
+   so they go in rather than over), the top folds over and the sticker presses on. Edit order
+   runs it backwards and returns to the cart with everything kept: items, notes, details. */
+const packDlg=$('#pack');let bag=null,packMsg='',packing=false;
+async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
+$('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
+const n=count(),d=draft||{};$('#pkSum').textContent=n+(n===1?' item, ':' items, ')+egp(total())+(d.fn?'. For '+d.fn+(d.ar?', '+d.ar:'')+'.':'.');
+packDlg.classList.remove('sealed');$('#pkTitle').dataset.t='';$('#pkTitle').textContent='Packing your order';
+openWin(packDlg);
+if(!gl){packDlg.classList.add('sealed','nogl');packing=false;return}
+if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=createBag($('#pkCanvas'))}
+bag.resize();bag.reset(false);bag.start();
+if(still){bag.reset(true);seal(true);return}
+await new Promise(r=>setTimeout(r,380));
+const fly=$('#pkFly'),m=bag.mouth(),W=fly.clientWidth;fly.style.setProperty('--mouth',Math.round(m.y)+'px');fly.innerHTML='';
+const lines=cart.slice(0,8);
+await Promise.all(lines.map((l,i)=>new Promise(done=>{const im=document.createElement('img');im.src=byId[l.id].photo;im.alt='';fly.appendChild(im);
+const sx=(i%2?W*.85:W*.15)+(Math.random()-.5)*60,dx=(i-(lines.length-1)/2)*18,rot=(Math.random()-.5)*30;
+const a=im.animate([{transform:`translate(${sx-32}px,-90px) rotate(${rot}deg) scale(1)`},
+{transform:`translate(${m.x-32+dx}px,${m.y-150}px) rotate(${rot/3}deg) scale(1)`,offset:.6},
+{transform:`translate(${m.x-32+dx*.4}px,${m.y+40}px) rotate(0deg) scale(.82)`}],{duration:900,delay:i*140,easing:'cubic-bezier(.45,0,.4,1)',fill:'forwards'});
+a.onfinish=()=>{im.remove();done()}})));
+await bag.seal();seal(false)}
+function seal(instant){packing=false;packDlg.classList.add('sealed');blurSwap($('#pkTitle'),'Packed and sealed.');if(!instant)stagger(document.querySelectorAll('.pk-act,#pkCopy'))}
+async function unpack(){if(packing)return;packDlg.classList.remove('sealed');if(bag&&!still)await bag.unseal();closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
+wireWin(packDlg);
+packDlg.addEventListener('cancel',()=>{bag&&bag.stop()});
+packDlg.addEventListener('close',()=>{bag&&bag.stop()});
+$('#pkEdit').onclick=unpack;
+$('#pkSend').addEventListener('click',()=>setTimeout(()=>toast('Order opened in WhatsApp. Press send there.'),300));
+$('#pkCopy').onclick=e=>navigator.clipboard.writeText(packMsg).then(()=>{confirmBtn(e.currentTarget,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'));
+addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
 
 /* ---------- page ---------- */
 document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});

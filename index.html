@@ -62,6 +62,10 @@
 <div class="chead"><h2 id="cTitle" class="bs">Your order</h2><button class="close" data-close aria-label="Close">✕</button></div>
 <div class="cbody" id="cBody" data-scroll></div><div class="cft" id="cFoot"></div>
 </div></dialog>
+<dialog id="pack" aria-labelledby="pkTitle" data-bp="0"><div class="pk-stage" id="pkStage"><canvas id="pkCanvas" aria-label="Your order being packed into a Bao Dao paper bag"></canvas><div class="pk-fly" id="pkFly" aria-hidden="true"></div></div>
+<div class="pk-ui"><h2 id="pkTitle" class="bs">Packing your order</h2><p id="pkSum" class="pk-sum"></p>
+<div class="pk-act"><a class="pill red" id="pkSend" target="_blank" rel="noopener" href="#">Send on WhatsApp</a><button class="pill soft" id="pkEdit">Edit order</button></div>
+<button class="link" id="pkCopy" data-label="Copy order text"><span class="bl bs">Copy order text</span></button></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module" src="/src/main.js"></script>

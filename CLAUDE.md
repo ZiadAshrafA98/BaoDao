@@ -17,6 +17,7 @@ npm run build    # production build to dist/
 - `src/style.css` all styles. Design tokens at the top in `:root`
 - `src/kit3d.js` the 3D kit: procedural textures, geometry, piling, `RECIPES` (one per dish, each a list of ingredient layers), plate, lighting, renderer
 - `src/motion.js` the interaction kit, ported from the X n O game (github ZiadAshrafA98/X-n-O): window open/close, phone bottom sheets with drag to dismiss, rolling numbers (`tick`), melting words (`blurSwap`), sliding segmented switches (`seg`), stagger, row collapse
+- `src/bag3d.js` the order finale's 3D paper bag (kraft canvas textures, printed 饱到 front, top that folds twice, round sticker). Renders only while the finale is open.
 - `src/main.js` everything else:
   - `D` array: the 6 dishes (names, Chinese names, prices, base, meat weight, spice, description, nutrition, allergens, photo)
   - `WHATSAPP` constant: kitchen WhatsApp, digits only, international format (201120776630, the only number the site shows)
@@ -47,6 +48,7 @@ npm run build    # production build to dist/
   - The dish sheet's quantity and Add stay pinned at the bottom. In the cart, minus turns into a red bin at 1, and a removed row folds shut before the rest moves.
   - Fields: soft fill, inset hairline, label floats up on focus or when filled. Errors appear after the first send attempt, then re-check as you type and melt away once fixed; the first wrong field gets a small shake. "Remember my details" is an iOS-style switch.
   - The phone order bar slides up when the first dish is added and away when the order empties.
+  - Checkout ends in the bag finale: "Pack my order" validates, then the dish cards drop into the bag, the top folds and the sticker seals it; only then do Send on WhatsApp and Edit order appear. Edit reverses the seal and returns to the form with items, notes and typed details kept.
 - Use the taste skill for visual decisions.
 
 ## 3D rendering notes

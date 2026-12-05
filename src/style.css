@@ -345,3 +345,21 @@ dialog::backdrop{background:rgb(40 20 15/.3)}
 footer a{color:var(--ink);text-decoration:none;font-weight:500}footer a:hover{text-decoration:underline}
 @media(prefers-reduced-motion:reduce){#splash{display:none}}
 .vseg[hidden]{display:none}
+
+/* ══ phase 3: the bag finale ════════════════════════════════════════════════ */
+#pack{max-width:min(980px,100vw);width:100%;height:min(720px,100dvh);max-height:100dvh;display:none;overflow:hidden}
+#pack[open]{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.pk-stage{position:relative;background:radial-gradient(120% 90% at 50% 30%,#fff 0%,var(--soft) 70%)}
+.pk-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+/* cards drop in: anything below the bag's opening is hidden, so they go in rather than over */
+.pk-fly{position:absolute;inset:0;pointer-events:none;clip-path:inset(0 0 calc(100% - var(--mouth,50%)) 0)}
+.pk-fly img{position:absolute;left:0;top:0;width:64px;height:64px;border-radius:16px;object-fit:cover;box-shadow:0 10px 24px -10px rgb(40 20 10/.45);border:2px solid #fff}
+.pk-ui{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:40px 36px}
+.pk-ui h2{margin:0;font-size:32px;letter-spacing:-.035em;font-weight:600}
+.pk-sum{margin:0;color:var(--ink2);font-size:16px}
+.pk-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;opacity:0;pointer-events:none;transition:opacity .3s var(--out)}
+#pkCopy{width:auto;align-self:flex-start;padding:0;opacity:0;pointer-events:none;transition:opacity .3s var(--out)}
+#pack.sealed .pk-act,#pack.sealed #pkCopy{opacity:1;pointer-events:auto}
+.pill.soft{background:var(--fill);color:var(--ink)}.pill.soft:hover{background:#ddd5d1}
+#pack.nogl .pk-stage{display:none}#pack.nogl{grid-template-columns:1fr;height:auto}
+@media(max-width:720px){#pack[open]{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:100dvh;border-radius:0;margin:0}.pk-ui{padding:20px 22px calc(24px + env(safe-area-inset-bottom))}.pk-ui h2{font-size:26px}.pk-act .pill{flex:1}}

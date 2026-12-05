@@ -39,7 +39,8 @@ Dumplings are built procedurally in `kit3d.js` (`dumplingGeo`, `dumplingPlate`),
 16. Rice vs noodles: when a rice dish is switched to noodles (+20 EGP), the plate shows noodles instead of rice.
 17. Real photos: replace the low-res PDF crops with sharp photos (the owner to supply).
 
-### Phase 3: the bag finale
+### Phase 3: the bag finale — DONE
+`src/bag3d.js` builds the bag (crumpled kraft canvas textures, printed front, two-hinge folded top, sticker). The cart's last step is "Pack my order": dish cards drop in (clipped at the bag's opening), the top folds, the sticker presses on, then Send on WhatsApp / Edit order. Edit unseals and returns to the delivery form with everything kept (`draft` holds typed details even when "remember" is off). The bag shows the brand only, no phone number.
 18. After the customer confirms their items and details, the ordered dish cards gather and drop into a 3D kraft paper bag (match `bag-front.jpg`: folded top, round 饱到 sticker sealing it, printed front). The bag folds shut and the sticker seals it.
 19. From the sealed bag the customer can still go back and edit everything: add dishes, change quantities or rice/noodles, edit notes, change details. Nothing is lost; ideally the bag unseals back into the cart.
 20. Then the WhatsApp handoff with the full order text.
