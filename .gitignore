@@ -4,3 +4,6 @@ dist
 .env.*
 .DS_Store
 tools/blender/out/
+
+# third-party source models (licence unconfirmed), kept local
+tools/blender/src/

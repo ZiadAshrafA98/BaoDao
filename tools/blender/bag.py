@@ -1,28 +1,26 @@
-"""The Bao Dao delivery bag, built in Blender and exported for the site's order finale.
+"""The Bao Dao delivery bag for the order finale, from the owner's model (tools/blender/src/paper_pack_2.obj).
 
   blender -b --factory-startup --python tools/blender/bag.py -- <public/models dir> [preview]
 
-A squared kraft bag: tucked side gussets, a crumple crease across the lower body, and a top
-that closes the way a real bag does: the back slopes forward to meet the front, then the
-flattened top folds down over the front twice into a thick band. The top is one mesh with
-three shape keys (Flatten, Fold, Sealed) that the site plays in turn, so the bag folds rather
-than snaps. Colour (kraft, fibre, specks) and a paper normal map are baked into an atlas whose
-left part is the front wall, so the site can print 饱到 onto it. An empty marks where the
-sticker goes on the band.
-Blender is Z-up; the front of the bag faces -Y (the camera). The glTF exporter turns it to Y-up.
+The model is a squared kraft bag with its top already folded over; it comes closed. This script:
+- turns it so the fold faces the camera (Blender -Y) and scales it to the scene (2.3 units tall),
+- smooths it one subdivision level,
+- builds a realistic kraft paper material (long fibres, flecks, mottling, grain, a crumple-aware
+  tone from the geometry's own creases) and bakes colour, roughness and a paper normal map onto
+  the model's own UVs,
+- adds "Print": the front wall's faces as a separate thin layer with a front-projected UV, which
+  the site prints 饱到 / Bao Dao onto (the brush font lives in the browser), so the print follows
+  the paper's crumples,
+- marks the front of the fold with an empty, "StickerAnchor", facing out.
 """
 import bpy, bmesh, math, sys, os
-from mathutils import Vector, noise
+from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 DEST = os.path.abspath(argv[0] if argv else 'public/models')
 PREVIEW = 'preview' in argv
-os.makedirs(DEST, exist_ok=True)
-
-W, D, H, T = 1.5, .9, 1.7, .62         # width, depth, body height, top strip height (open)
-NP, NZ, NT = 168, 64, 30               # columns round the bag, body rows, top rows
-F = .2                                  # height over which the back slopes to the front when closing
-PERIM = 2 * (W + D)
+HERE = os.path.dirname(os.path.abspath(__file__))
+SIZE = 2048
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene; scn.render.engine = 'CYCLES'
@@ -30,191 +28,154 @@ prefs = bpy.context.preferences.addons['cycles'].preferences; prefs.compute_devi
 for d in prefs.devices: d.use = d.type == 'OPTIX'
 scn.cycles.device = 'GPU'
 
-sm = lambda t: 0 if t <= 0 else 1 if t >= 1 else t * t * (3 - 2 * t)
+def ctx(o, sel=None):
+    sel = sel or [o]
+    return bpy.context.temp_override(object=o, active_object=o, selected_objects=sel, selected_editable_objects=sel)
 
-def ring_point(p):
-    """walk the rectangle's perimeter from the front-left corner: front, right, back, left.
-    Returns x, y and the outward normal (2D). Front is -Y."""
-    s = (p % 1) * PERIM
-    if s < W: return -W / 2 + s, -D / 2, (0, -1), 'front', s / W
-    s -= W
-    if s < D: return W / 2, -D / 2 + s, (1, 0), 'side', s / D
-    s -= D
-    if s < W: return W / 2 - s, D / 2, (0, 1), 'back', s / W
-    s -= W
-    return -W / 2, D / 2 - s, (-1, 0), 'side', s / D
-
-def wall(p, z, top):
-    """a point on the bag wall at height z, crumpled, with the gussets pulled in on the sides"""
-    x, y, (nx, ny), face, f = ring_point(p)
-    zz = z / H
-    if face == 'side':  # the gusset: a vertical V folded in, deeper toward the top
-        v = (1 - abs(f * 2 - 1)) * .12 * (.35 + .65 * sm(zz))
-        x -= nx * v
-    # the crease band low on the body, a soft ridge with a fold under it
-    band = math.exp(-((z - .5) / .035) ** 2) * .03 - math.exp(-((z - .56) / .05) ** 2) * .015
-    # broad dents and fine wrinkles, along the outward normal
-    P = Vector((x * 1.6, y * 1.6, z * 1.6))
-    n = noise.noise(P * 1.2) * .03 + noise.noise(P * 4.3 + Vector((3, 1, 2))) * .01 + noise.noise(P * 11) * .003
-    n *= .4 + .6 * min(1, z / .25)        # a firmer base
-    if top: n *= .5
-    d = n + band * (1 if face != 'side' else .3)
-    return Vector((x + nx * d, y + ny * d, z)), face
-
-def uv(p, z):
-    # atlas: u runs round the bag (the front wall is u in [0, W/PERIM]), v up the full height
-    return (p, z / (H + T))
-
-# ── body ───────────────────────────────────────────────────────────────────
-bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
-grid = [[None] * (NP + 1) for _ in range(NZ + 1)]
-for j in range(NZ + 1):
-    z = H * j / NZ
-    for i in range(NP + 1):
-        co, _ = wall(i / NP, z, False); grid[j][i] = bm.verts.new(co)
-for j in range(NZ):
-    for i in range(NP):
-        f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
-        for lp, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))): lp[uvl].uv = uv(ii / NP, H * jj / NZ)
-base = bm.faces.new([grid[0][i] for i in range(NP)][::-1])
-for lp in base.loops: lp[uvl].uv = (.9, .02)
-bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts], dist=1e-6)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-me = bpy.data.meshes.new('Body'); bm.to_mesh(me); bm.free(); me.shade_smooth()
-body = bpy.data.objects.new('Body', me); scn.collection.objects.link(body)
-
-# ── top strip and its closing shapes ───────────────────────────────────────
-def centerline(a1, a2, steps=600):
-    """the flattened top's path in (y, z) as it folds: up, a first fold forward over the front
-    by a1, down along the front, a second fold by a2 curling outward, then up again"""
-    a, r1, b, r2 = .05, .045, .16, .038
-    L = T - F
-    pts = []; y, z, th = -D / 2 + .012, H + F, math.pi / 2; ds = L / steps
-    for k in range(steps + 1):
-        u = k * ds
-        pts.append((y, z, th))
-        if u < a: pass
-        elif u < a + r1 * a1: th += ds / r1
-        elif u < a + r1 * a1 + b: pass
-        elif u < a + r1 * a1 + b + r2 * a2: th -= ds / r2
-        y += math.cos(th) * ds; z += math.sin(th) * ds
-    return pts, ds
-
-def closed(p, s, a1, a2):
-    """where a top vertex sits when the bag is closed with folds a1, a2"""
-    x, y, (nx, ny), face, f = ring_point(p)
-    w = (y + D / 2) / D * .028                       # the two walls pressed together, back behind front
-    if face == 'side':
-        x -= nx * .2 * (1 - abs(f * 2 - 1))           # gussets tucked fully in
-    n = noise.noise(Vector((x * 3, y * 3, s * 3)) + Vector((7, 2, 5))) * .008
-    if s <= F:
-        k = sm(s / F)
-        return Vector((x, y + (-D / 2 + w - y) * k + n, H + s - .02 * k))
-    pts, ds = centerline(a1, a2)
-    i = min(len(pts) - 1, int((s - F) / ds)); cy, cz, th = pts[i]
-    # offset across the sheet's thickness, perpendicular to the path
-    oy, oz = -math.sin(th) * -1, math.cos(th) * -1
-    return Vector((x, cy + oy * w + n, cz + oz * w))
-
-bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
-tg = [[None] * (NP + 1) for _ in range(NT + 1)]
-for j in range(NT + 1):
-    s = T * j / NT
-    for i in range(NP + 1):
-        co, _ = wall(i / NP, H + s, True) if j else wall(i / NP, H, False)
-        if j: co.z = H + s
-        tg[j][i] = bm.verts.new(co)
-for j in range(NT):
-    for i in range(NP):
-        f = bm.faces.new((tg[j][i], tg[j][i + 1], tg[j + 1][i + 1], tg[j + 1][i]))
-        for lp, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))): lp[uvl].uv = uv(ii / NP, H + T * jj / NT)
-bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts], dist=1e-6)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-me = bpy.data.meshes.new('Top'); bm.to_mesh(me); bm.free(); me.shade_smooth()
-top = bpy.data.objects.new('Top', me); scn.collection.objects.link(top)
-# vertex -> (p, s) by position on the open strip
-top.shape_key_add(name='Basis')
-cols = {}
-for v in me.vertices:
-    best, bi = 9, 0
-    # nearest column on the ring
-    for i in range(NP + 1):
-        x, y, *_ = ring_point(i / NP)
-        dd = (x - v.co.x) ** 2 + (y - v.co.y) ** 2
-        if dd < best: best, bi = dd, i
-    cols[v.index] = (bi / NP, max(0, v.co.z - H))
-for name, a1, a2 in (('Flatten', 0, 0), ('Fold', math.pi, 0), ('Sealed', math.pi, math.pi * .95)):
-    k = top.shape_key_add(name=name)
-    for v in me.vertices:
-        p, s = cols[v.index]
-        k.data[v.index].co = closed(p, s, a1, a2) if s > 1e-4 else v.co
-# where the sticker presses on: the middle of the folded band's outer face
-pts, ds = centerline(math.pi, math.pi * .95)
-mid = pts[int(len(pts) * .55)]
-anchor = bpy.data.objects.new('StickerAnchor', None); scn.collection.objects.link(anchor)
-anchor.location = (0, mid[0] - .03, mid[1]); anchor.rotation_euler = (math.pi / 2, 0, 0)
-
-# ── kraft material, baked ──────────────────────────────────────────────────
-def kraft():
-    m = bpy.data.materials.new('Kraft'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
-    co = nt.nodes.new('ShaderNodeTexCoord')
-    def tex(kind, scale, det=2):
-        t = nt.nodes.new(kind); t.inputs['Scale'].default_value = scale
-        if 'Detail' in t.inputs: t.inputs['Detail'].default_value = det
-        nt.links.new(co.outputs['UV'], t.inputs['Vector']); return t
-    blot = tex('ShaderNodeTexNoise', 6, 4); fib = tex('ShaderNodeTexNoise', 180, 1); spk = tex('ShaderNodeTexVoronoi', 260)
-    ramp = nt.nodes.new('ShaderNodeValToRGB'); el = ramp.color_ramp.elements
-    el[0].position, el[0].color = .3, (.40, .25, .12, 1); el[1].position, el[1].color = .72, (.52, .35, .18, 1)
-    nt.links.new(blot.outputs['Fac'], ramp.inputs['Fac'])
-    mixf = nt.nodes.new('ShaderNodeMix'); mixf.data_type = 'RGBA'; mixf.blend_type = 'OVERLAY'; mixf.inputs['Factor'].default_value = .18
-    nt.links.new(ramp.outputs['Color'], mixf.inputs['A']); nt.links.new(fib.outputs['Color'], mixf.inputs['B'])
-    sp = nt.nodes.new('ShaderNodeMath'); sp.operation = 'LESS_THAN'; sp.inputs[1].default_value = .035
-    nt.links.new(spk.outputs['Distance'], sp.inputs[0])
-    dark = nt.nodes.new('ShaderNodeMix'); dark.data_type = 'RGBA'
-    dark.inputs['B'].default_value = (.12, .07, .03, 1)
-    sc = nt.nodes.new('ShaderNodeMath'); sc.operation = 'MULTIPLY'; sc.inputs[1].default_value = .6
-    nt.links.new(sp.outputs[0], sc.inputs[0]); nt.links.new(sc.outputs[0], dark.inputs['Factor'])
-    nt.links.new(mixf.outputs['Result'], dark.inputs['A']); nt.links.new(dark.outputs['Result'], b.inputs['Base Color'])
-    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = .25; bump.inputs['Distance'].default_value = .002
-    nt.links.new(fib.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
-    b.inputs['Roughness'].default_value = .82; b.inputs['Sheen Weight'].default_value = .2
-    return m
-km = kraft()
-for o in (body, top): o.data.materials.append(km)
-
-SIZE = 2048
-col = bpy.data.images.new('KraftColour', SIZE, SIZE); nrm = bpy.data.images.new('KraftNormal', SIZE, SIZE); nrm.colorspace_settings.name = 'Non-Color'
-def target(img):
-    n = km.node_tree.nodes.get('BakeTarget') or km.node_tree.nodes.new('ShaderNodeTexImage'); n.name = 'BakeTarget'; n.image = img
-    for x in km.node_tree.nodes: x.select = False
-    n.select = True; km.node_tree.nodes.active = n
-scn.cycles.samples = 16
+bpy.ops.wm.obj_import(filepath=os.path.join(HERE, 'src', 'paper_pack_2.obj'))
+bag = bpy.context.selected_objects[0]; bag.name = 'Bag'
+# the fold hangs toward +Y in the source; turn it to face -Y (the camera), scale 21 cm to 2.3 units
+bag.rotation_euler = (bag.rotation_euler.x, 0, math.pi); bag.scale = (.109, .109, .109)
+with ctx(bag): bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+sub = bag.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
+with ctx(bag): bpy.ops.object.modifier_apply(modifier='sub')
+bag.data.shade_smooth()
+me = bag.data
+# the source unwrap squeezes the walls vertically, which smears baked detail into bands: re-unwrap evenly
 for o in scn.objects: o.select_set(False)
-body.select_set(True); top.select_set(True); bpy.context.view_layer.objects.active = body  # both share the atlas
-target(col); bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, margin=8, use_clear=True)
-target(nrm); bpy.ops.object.bake(type='NORMAL', margin=8, use_clear=True)
-for img in (col, nrm): img.pack()
+bag.select_set(True); bpy.context.view_layer.objects.active = bag
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.004, scale_to_bounds=True)
+bpy.ops.object.mode_set(mode='OBJECT')
+zs = [v.co.z for v in me.vertices]; H = max(zs)
 
-# swap in a plain textured material three.js can draw (the top shares the body's atlas)
-fm = bpy.data.materials.new('Paper'); fm.use_nodes = True; b = fm.node_tree.nodes['Principled BSDF']
-t1 = fm.node_tree.nodes.new('ShaderNodeTexImage'); t1.image = col; fm.node_tree.links.new(t1.outputs['Color'], b.inputs['Base Color'])
-t2 = fm.node_tree.nodes.new('ShaderNodeTexImage'); t2.image = nrm; nmap = fm.node_tree.nodes.new('ShaderNodeNormalMap')
-fm.node_tree.links.new(t2.outputs['Color'], nmap.inputs['Color']); fm.node_tree.links.new(nmap.outputs['Normal'], b.inputs['Normal'])
-b.inputs['Roughness'].default_value = .85; fm.use_backface_culling = False
-for o in (body, top): o.data.materials.clear(); o.data.materials.append(fm)
+# ── kraft paper ───────────────────────────────────────────────────────────────
+m = bpy.data.materials.new('Kraft'); m.use_nodes = True; nt = m.node_tree; N, Ln = nt.nodes, nt.links
+bsdf = N['Principled BSDF']
+tco = N.new('ShaderNodeTexCoord')
+class _UV:  # the paper is generated in the bag's own space, not its unwrap, so nothing stretches
+    outputs = {'UV': tco.outputs['Object']}
+uv = _UV()
+def node(t, **kw):
+    n = N.new(t)
+    for k, v in kw.items():
+        if k in n.inputs: n.inputs[k].default_value = v
+        else: setattr(n, k, v)
+    return n
+def mapped(sx, sy):
+    mp = node('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (sx, sy, 1); Ln.new(uv.outputs['UV'], mp.inputs['Vector']); return mp
+# long fibres: noise stretched along one direction, two scales
+f1 = node('ShaderNodeTexNoise', Scale=30, Detail=6, Roughness=.65); Ln.new(mapped(1, 4).outputs['Vector'], f1.inputs['Vector'])
+f2 = node('ShaderNodeTexNoise', Scale=110, Detail=3, Roughness=.6); Ln.new(mapped(1, 3).outputs['Vector'], f2.inputs['Vector'])
+# mottling: slow tone changes across the sheet
+mo = node('ShaderNodeTexNoise', Scale=2.2, Detail=5, Roughness=.55); Ln.new(uv.outputs['UV'], mo.inputs['Vector'])
+# flecks: small dark specks and a few lighter ones, as recycled kraft has
+vo = node('ShaderNodeTexVoronoi', Scale=90); Ln.new(uv.outputs['UV'], vo.inputs['Vector'])
+fl = node('ShaderNodeMath', operation='LESS_THAN'); fl.inputs[1].default_value = .045; Ln.new(vo.outputs['Distance'], fl.inputs[0])
+vo2 = node('ShaderNodeTexVoronoi', Scale=48); Ln.new(uv.outputs['UV'], vo2.inputs['Vector'])
+fl2 = node('ShaderNodeMath', operation='LESS_THAN'); fl2.inputs[1].default_value = .03; Ln.new(vo2.outputs['Distance'], fl2.inputs[0])
+# base kraft colour from the mottling
+tone = node('ShaderNodeValToRGB'); e = tone.color_ramp.elements
+e[0].position, e[0].color = .32, (.47, .30, .15, 1); e[1].position, e[1].color = .7, (.60, .41, .22, 1)
+Ln.new(mo.outputs['Fac'], tone.inputs['Fac'])
+def mix(a, b, fac, blend='MIX', f=None):
+    n = N.new('ShaderNodeMix'); n.data_type = 'RGBA'; n.blend_type = blend
+    if f is not None: n.inputs['Factor'].default_value = f
+    if fac is not None: Ln.new(fac, n.inputs['Factor'])
+    for sock, src in (('A', a), ('B', b)):
+        if isinstance(src, tuple): n.inputs[sock].default_value = src
+        else: Ln.new(src, n.inputs[sock])
+    return n.outputs['Result']
+c = mix(tone.outputs['Color'], f1.outputs['Color'], None, 'OVERLAY', .12)
+c = mix(c, f2.outputs['Color'], None, 'SOFT_LIGHT', .3)
+k1 = node('ShaderNodeMath', operation='MULTIPLY'); k1.inputs[1].default_value = .7; Ln.new(fl.outputs[0], k1.inputs[0])
+c = mix(c, (.16, .09, .04, 1), k1.outputs[0])
+k2 = node('ShaderNodeMath', operation='MULTIPLY'); k2.inputs[1].default_value = .35; Ln.new(fl2.outputs[0], k2.inputs[0])
+c = mix(c, (.78, .62, .42, 1), k2.outputs[0])
+# creases a touch darker, ridges a touch lighter: the geometry's own pointiness
+geo = N.new('ShaderNodeNewGeometry')
+pr = node('ShaderNodeMapRange'); pr.inputs['From Min'].default_value = .46; pr.inputs['From Max'].default_value = .54
+Ln.new(geo.outputs['Pointiness'], pr.inputs['Value'])
+crease = node('ShaderNodeValToRGB'); ce = crease.color_ramp.elements
+ce[0].color = (.72, .72, .72, 1); ce[1].color = (1.1, 1.1, 1.1, 1); Ln.new(pr.outputs['Result'], crease.inputs['Fac'])
+c = mix(c, crease.outputs['Color'], None, 'MULTIPLY', .6)
+Ln.new(c, bsdf.inputs['Base Color'])
+# roughness: matte paper, a little variation
+rr = node('ShaderNodeMapRange'); rr.inputs['To Min'].default_value = .78; rr.inputs['To Max'].default_value = .92
+Ln.new(f1.outputs['Fac'], rr.inputs['Value']); Ln.new(rr.outputs['Result'], bsdf.inputs['Roughness'])
+# surface: fibre grain and a fine tooth
+bh = node('ShaderNodeMath', operation='ADD'); Ln.new(f2.outputs['Fac'], bh.inputs[0]); Ln.new(f1.outputs['Fac'], bh.inputs[1])
+bump = node('ShaderNodeBump', Strength=.35, Distance=.0015); Ln.new(bh.outputs[0], bump.inputs['Height']); Ln.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+bsdf.inputs['Sheen Weight'].default_value = .25
+me.materials.clear(); me.materials.append(m)
+
+# ── bake ──────────────────────────────────────────────────────────────────────
+imgs = {}
+for k, data in (('colour', False), ('rough', True), ('normal', True)):
+    im = bpy.data.images.new('Bag' + k, SIZE, SIZE);
+    if data: im.colorspace_settings.name = 'Non-Color'
+    imgs[k] = im
+tgt = N.new('ShaderNodeTexImage')
+def bake(kind, im, **kw):
+    tgt.image = im
+    for n in N: n.select = False
+    tgt.select = True; N.active = tgt
+    with ctx(bag): bpy.ops.object.bake(type=kind, margin=12, use_clear=True, **kw)
+    im.pack()
+scn.cycles.samples = 24
+bake('DIFFUSE', imgs['colour'], pass_filter={'COLOR'})
+bake('ROUGHNESS', imgs['rough'])
+bake('NORMAL', imgs['normal'])
+
+# swap in a textured material three.js can draw
+pm = bpy.data.materials.new('Paper'); pm.use_nodes = True; P = pm.node_tree; pb = P.nodes['Principled BSDF']
+def img(im, sock, nonc=False):
+    t = P.nodes.new('ShaderNodeTexImage'); t.image = im; return t
+tc = img(imgs['colour'], None); P.links.new(tc.outputs['Color'], pb.inputs['Base Color'])
+tr = img(imgs['rough'], None); P.links.new(tr.outputs['Color'], pb.inputs['Roughness'])
+tn = img(imgs['normal'], None); nm = P.nodes.new('ShaderNodeNormalMap'); P.links.new(tn.outputs['Color'], nm.inputs['Color']); P.links.new(nm.outputs['Normal'], pb.inputs['Normal'])
+pm.use_backface_culling = False
+me.materials.clear(); me.materials.append(pm)
+
+# ── the print layer: front-facing faces of the wall, projected from the front ─────
+bm = bmesh.new(); bm.from_mesh(me)
+xs = [v.co.x for v in bm.verts]; X0, X1 = min(xs), max(xs)
+keep = [f for f in bm.faces if f.normal.y < -.6 and .12 * H < f.calc_center_median().z < .7 * H]
+pb2 = bmesh.new(); uvl = pb2.loops.layers.uv.new(); vmap = {}
+for f in keep:
+    vs = []
+    for v in f.verts:
+        if v.index not in vmap: vmap[v.index] = pb2.verts.new(v.co + Vector((0, -.004, 0)))  # a hair in front of the paper
+        vs.append(vmap[v.index])
+    nf = pb2.faces.new(vs)
+    for lp in nf.loops: lp[uvl].uv = ((lp.vert.co.x - X0) / (X1 - X0), lp.vert.co.z / H)
+bm.free()
+pme = bpy.data.meshes.new('Print'); pb2.to_mesh(pme); pb2.free(); pme.shade_smooth()
+prn = bpy.data.objects.new('Print', pme); scn.collection.objects.link(prn)
+im = bpy.data.materials.new('Ink'); im.use_nodes = True; im.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.02, .02, .02, 1)
+pme.materials.append(im)
+
+# ── where the sticker goes: the front-most point of the fold, near the middle ────
+best = None
+for v in me.vertices:
+    if v.co.z > .75 * H and abs(v.co.x) < .12 and (best is None or v.co.y < best.co.y): best = v
+anchor = bpy.data.objects.new('StickerAnchor', None); scn.collection.objects.link(anchor)
+anchor.location = best.co + best.normal * .006
+anchor.rotation_euler = best.normal.to_track_quat('Z', 'Y').to_euler()
+print('fold front at', [round(x, 3) for x in best.co], 'normal', [round(x, 2) for x in best.normal], 'height', round(H, 3))
 
 if PREVIEW:
-    for k in top.data.shape_keys.key_blocks[1:]: k.value = 0
-    top.data.shape_keys.key_blocks['Sealed'].value = 1
-    w = bpy.data.worlds.new('w'); scn.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Strength'].default_value = .9
-    sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scn.collection.objects.link(sun); sun.data.energy = 3; sun.rotation_euler = (math.radians(50), math.radians(-25), math.radians(-30))
+    w = bpy.data.worlds.new('w'); scn.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Strength'].default_value = .8
+    sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); scn.collection.objects.link(sun); sun.data.energy = 3.2
+    sun.rotation_euler = (math.radians(48), math.radians(-20), math.radians(-35))
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); scn.collection.objects.link(cam); scn.camera = cam
-    cam.location = (2.4, -4.6, 2.6); cam.rotation_euler = (Vector((0, 0, 1.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
-    scn.render.resolution_x = scn.render.resolution_y = 900; scn.cycles.samples = 64; scn.render.filepath = os.path.join(DEST, '..', '..', 'tools', 'blender', 'out', 'bag-preview.png')
-    bpy.ops.render.render(write_still=True)
-    top.data.shape_keys.key_blocks['Sealed'].value = 0
+    cam.location = (1.9, -4.2, 2.0); cam.rotation_euler = (Vector((0, 0, 1.15)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    scn.render.resolution_x = scn.render.resolution_y = 900; scn.cycles.samples = 64
+    prn.hide_render = True
+    scn.render.filepath = os.path.join(HERE, 'out', 'bag-preview.png'); bpy.ops.render.render(write_still=True)
+    prn.hide_render = False
 
-for o in scn.objects: o.select_set(o.name in ('Body', 'Top', 'StickerAnchor'))
-bpy.ops.export_scene.gltf(filepath=os.path.join(DEST, 'bag.glb'), export_format='GLB', use_selection=True, export_image_format='JPEG', export_jpeg_quality=86,
-                          export_morph=True, export_morph_normal=True, export_apply=False, export_cameras=False, export_lights=False)
+for o in scn.objects: o.select_set(o.name in ('Bag', 'Print', 'StickerAnchor'))
+bpy.ops.export_scene.gltf(filepath=os.path.join(DEST, 'bag.glb'), export_format='GLB', use_selection=True, export_image_format='JPEG', export_jpeg_quality=88,
+                          export_cameras=False, export_lights=False, export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7)
 print('exported', round(os.path.getsize(os.path.join(DEST, 'bag.glb')) / 1e6, 2), 'MB')

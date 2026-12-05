@@ -57,7 +57,10 @@ function setHero(id){setPick(id);if(!gl){const im=document.querySelector('#heroS
 function setPick(id){hero.id=id;const d=byId[id];blurSwap($('#heroPrice'),egp(d.price));blurSwap($('#heroName'),d.en);$('#heroZh').textContent=d.zh;blurSwap($('#heroHook'),d.hook);
 document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
 const CW=760,CH=640;let cardR,cardS,cardCam;const cards=[];
-let dR,dS,dCam,dModel,dish={rot:0},explodeT=0,explodeTo=0;
+let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
+/* take apart and put together: one eased 0.9 s move between the two, from wherever it is */
+const ex={from:0,t0:0,ms:900};const inOut=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+function explodeTowards(to){ex.from=explodeT;ex.t0=performance.now();explodeTo=to}
 const labelsEl=()=>document.getElementById('labels');
 function initGL(){
 heroS=stageScene();heroCam=new THREE.PerspectiveCamera(28,1,.1,50);heroCam.position.set(0,3.3,5.2);heroCam.lookAt(0,.08,0);heroCam.userData={base:heroCam.position.clone(),target:new THREE.Vector3(0,.08,0),minAspect:1.55};
@@ -76,12 +79,12 @@ if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.ro
 hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;heroR.draw()}
 for(const c of cards){if(!c.vis||c.photo||!c.model||!(c.dirty||c.hover&&!reduce))continue;c.dirty=false;if(c.hover)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
-if(dishDlg.open&&dModel&&!dPhoto){explodeT+=(explodeTo-explodeT)*Math.min(1,dt*5);if(!dish.held){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
-const e=explodeT*explodeT*(3-2*explodeT);for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
+if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
+const e=explodeT;for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
 dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3.lerpVectors(camA.t,camB.t,e);dCam.lookAt(v3);dR.draw();placeLabels(e)}
 requestAnimationFrame(loop)}
 function placeLabels(e){const el=labelsEl(),W=el.clientWidth,H=el.clientHeight;if(e<.02){for(const lab of el.children)lab.style.opacity=0;return}dModel.updateMatrixWorld();
-dModel.userData.layers.forEach((l,i)=>{const lab=el.children[i];if(!lab)return;lab.style.opacity=e>.5?1:0;
+dModel.userData.layers.forEach((l,i)=>{const lab=el.children[i];if(!lab)return;const o=Math.max(0,Math.min(1,(e-.45-i*.05)/.3));lab.style.opacity=o;lab.style.filter=o<1?'blur('+((1-o)*4).toFixed(1)+'px)':'';
 box3.setFromObject(l.obj);const c=box3.getCenter(v3);c.x=box3.max.x;const p=c.project(dCam);
 lab.style.transform='translate('+Math.round(Math.min(W-lab.offsetWidth-8,(p.x*.5+.5)*W+14))+'px,'+Math.round((-p.y*.5+.5)*H-12)+'px)'})}
 
@@ -104,7 +107,8 @@ const b=$('#count');if(!still)b.animate([{scale:1},{scale:1.28},{scale:1}],{dura
 /* persist, then update every number in place so it rolls instead of re-rendering */
 function save(){cart=cart.filter(l=>l.q>0);store.set('bd-cart',cart);const c=count();tick($('#count'),c);
 const mb=$('#mbar');mb.classList.toggle('on',!!c);mb.inert=!c;tick($('#mbarTot'),egp(total()));blurSwap($('#mbarN'),c===1?'1 item':c+' items');syncCards()}
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('on');void t.offsetWidth;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1900)}
+/* a manual popover: re-shown each time so it sits above whatever window is open */
+let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
 
 /* hero: dishes with a 3D plate */
@@ -168,7 +172,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 '<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add to order"><span class="bl bs">Add to order</span><span class="tk" id="dAddP"></span></button></div>';
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
-if(live){showModel(apart);dish.rot=-.5;paintToggle()}
+if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
 const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
@@ -176,7 +180,7 @@ labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opac
 let dPhoto=false;function setView(p,anim){dPhoto=p;$('#view').classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
 function paintToggle(){blurSwap($('#explode'),explodeTo?'Put it together':'Take it apart')}
-$('#explode').onclick=()=>{explodeTo=explodeTo?0:1;paintToggle()};
+$('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
 function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const st=$('#side .step').children;st[0].disabled=cur.q<=1;st[2].disabled=cur.q>=20}
 wireWin(dishDlg);
 dishDlg.addEventListener('click',e=>{
@@ -259,39 +263,43 @@ $('#pkRcpt').innerHTML='<div class="rc-head"><span>Bao Dao <span class="zh">饱�
 '<ul class="rc-items">'+cart.map(l=>{const o=opt(l.id,l.o);return'<li><span class="q">'+l.q+'×</span><span class="nm">'+esc(byId[l.id].en)+(o?'<small>'+esc(o.l)+'</small>':'')+(l.n?'<em>'+esc(l.n)+'</em>':'')+'</span><span class="pr">'+egp(unit(l)*l.q)+'</span></li>'}).join('')+'</ul>'+
 (d.nt?'<p class="rc-note">'+esc(d.nt)+'</p>':'')+
 '<div class="rc-sum"><div><span>Subtotal, '+n+(n===1?' item':' items')+'</span><span>'+egp(total())+'</span></div><div><span>Delivery</span><span>Confirmed on WhatsApp</span></div><div class="tot"><span>Total</span><span>'+egp(total())+'</span></div></div>'}
+/* the finale: first only the bag, filling the window, while the order goes in; once it is sealed
+   the bag glides to the middle of the left half and the receipt slides in from the right */
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
-receipt();
-packDlg.classList.remove('sealed');$('#pkTitle').dataset.t='';$('#pkTitle').textContent='Packing your order';
+receipt();packDlg.classList.remove('sealed','nogl');packDlg.classList.add('scene');
 openWin(packDlg);
-if(!gl){packDlg.classList.add('sealed','nogl');packing=false;return}
-if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}try{bag=await createBag($('#pkCanvas'),B)}catch(e){console.error(e);packDlg.classList.add('sealed','nogl');packing=false;return}}
+if(!gl){packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}
+if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}try{bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'))}catch(e){console.error(e);packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}}
 bag.resize();bag.reset(false);bag.start();
-if(still){bag.reset(true);seal(true);return}
-await new Promise(r=>setTimeout(r,380));
-const fly=$('#pkFly'),m=bag.mouth(),W=fly.clientWidth;fly.style.setProperty('--mouth',Math.round(m.y)+'px');fly.innerHTML='';
+if(still){bag.reset(true);packDlg.classList.remove('scene');seal(true);return}
+await new Promise(r=>setTimeout(r,420));
+/* each card drops from above into the top of the bag, shrinking and fading as it goes in */
+const fly=$('#pkFly'),m=bag.mouth(),W=fly.clientWidth;fly.innerHTML='';
 const lines=cart.slice(0,8);
 await Promise.all(lines.map((l,i)=>new Promise(done=>{const im=document.createElement('img');im.src=byId[l.id].photo;im.alt='';fly.appendChild(im);
-const sx=(i%2?W*.85:W*.15)+(Math.random()-.5)*60,dx=(i-(lines.length-1)/2)*18,rot=(Math.random()-.5)*30;
-const a=im.animate([{transform:`translate(${sx-32}px,-90px) rotate(${rot}deg) scale(1)`},
-{transform:`translate(${m.x-32+dx}px,${m.y-150}px) rotate(${rot/3}deg) scale(1)`,offset:.6},
-{transform:`translate(${m.x-32+dx*.4}px,${m.y+40}px) rotate(0deg) scale(.82)`}],{duration:900,delay:i*140,easing:'cubic-bezier(.45,0,.4,1)',fill:'forwards'});
-a.onfinish=()=>{im.remove();done()}})));
-await bag.seal();seal(false)}
-function seal(instant){packing=false;packDlg.classList.add('sealed');blurSwap($('#pkTitle'),'Packed and sealed.');if(!instant)stagger(document.querySelectorAll('.pk-act,#pkCopy'))}
-async function unpack(){if(packing)return;packDlg.classList.remove('sealed');if(bag&&!still)await bag.unseal();closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
+const sx=W*(.2+.6*(lines.length>1?i/(lines.length-1):.5)),rot=(i%2?1:-1)*(8+i*3);
+const a=im.animate([{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) scale(1)`,opacity:1},
+{transform:`translate(${m.x-36}px,${m.y-130}px) rotate(${rot/3}deg) scale(1)`,opacity:1,offset:.62},
+{transform:`translate(${m.x-36}px,${m.y-36}px) rotate(0deg) scale(.32)`,opacity:0}],{duration:1050,delay:i*260,easing:'cubic-bezier(.5,0,.35,1)',fill:'forwards'});
+a.onfinish=()=>{im.remove();bag.take();done()}})));
+await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
+function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';
+if(!instant)stagger(document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy'))}
+async function unpack(){if(packing)return;packDlg.classList.remove('sealed');packDlg.classList.add('scene');if(bag&&!still){await new Promise(r=>setTimeout(r,420));await bag.unseal()}closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
 wireWin(packDlg);
 packDlg.addEventListener('cancel',()=>{bag&&bag.stop()});
 packDlg.addEventListener('close',()=>{bag&&bag.stop()});
 $('#pkEdit').onclick=unpack;
 $('#pkSend').addEventListener('click',()=>setTimeout(()=>toast('Order opened in WhatsApp. Press send there.'),300));
-$('#pkCopy').onclick=e=>navigator.clipboard.writeText(packMsg).then(()=>{confirmBtn(e.currentTarget,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'));
+$('#pkCopy').onclick=e=>{const b=e.currentTarget;navigator.clipboard.writeText(packMsg).then(()=>{b.classList.add('ok');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('ok'),1800);toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))};
 addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
 
 /* ---------- page ---------- */
 document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});
 /* the first visit of a session opens with 饱到 being written (index.html sets .intro before paint) */
-const intro=document.documentElement.classList.contains('intro');if(intro)setTimeout(()=>document.documentElement.classList.remove('intro'),3400);
+const intro=document.documentElement.classList.contains('intro');
+if(intro){const end=()=>{document.documentElement.classList.remove('intro');for(const t of ['pointerdown','keydown','wheel','touchstart'])removeEventListener(t,end)};setTimeout(end,3600);for(const t of ['pointerdown','keydown','wheel','touchstart'])addEventListener(t,end,{passive:true})}
 
 filters();
 if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');if(intro)hero.rise=2.3;requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}

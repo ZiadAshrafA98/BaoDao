@@ -325,10 +325,7 @@ nav{margin:0 auto}nav a{font-size:14px}
 .nact{display:flex;gap:4px;margin-top:6px}.nact .link{width:auto;flex:none;padding:0 10px;min-height:36px}
 
 /* sheets: a skirt below the window, so an overshoot or a drag never shows the page under it */
-dialog{overflow:visible}
-dialog::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 2px);height:140px;background:inherit;pointer-events:none}
-@media(min-width:821px){#dish::after{display:none}}
-@media(min-width:621px){#cart::after{display:none}}
+
 dialog::backdrop{background:rgb(40 20 15/.3)}
 .grab{background:var(--line);width:36px}
 
@@ -437,3 +434,73 @@ dialog.morphing .sheet,dialog.morphing .cbody{overflow:hidden}
 #pack.sealed .cpy{opacity:1;pointer-events:auto}
 #pack[open]{height:min(760px,100dvh);grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 @media(max-width:720px){#pack[open]{grid-template-rows:42dvh auto;overflow:auto}.pk-ui{overflow:visible}}
+
+/* ══ round 5 ══════════════════════════════════════════════════════════════ */
+/* every window clips to its own corners; on phones the sheets carry a skirt of their own colour below them */
+dialog{overflow:hidden;transition:box-shadow .35s var(--out)}
+dialog.morphing{box-shadow:none!important}
+@media(max-width:820px){#dish{box-shadow:0 30px 80px -20px rgb(0 0 0/.35),0 160px 0 0 var(--sheet)}}
+@media(max-width:620px){#cart{box-shadow:0 30px 80px -20px rgb(0 0 0/.35),0 160px 0 0 var(--sheet)}}
+
+/* the finale: the bag alone first, then the receipt slides in and the bag moves left */
+#pack[open]{display:block;height:min(760px,calc(100dvh - 32px));max-width:min(1040px,calc(100vw - 32px))}
+#pack .pk-stage{position:absolute;inset:0 auto 0 0;width:100%;transition:width .85s cubic-bezier(.65,0,.25,1)}
+#pack .pk-ui{position:absolute;top:0;right:0;bottom:0;width:44%;transform:translateX(102%);transition:transform .85s cubic-bezier(.65,0,.25,1);background:var(--sheet);justify-content:center}
+#pack.sealed .pk-stage{width:56%}
+#pack.sealed .pk-ui{transform:none}
+#pack.nogl .pk-stage{display:none}#pack.nogl .pk-ui{width:100%;transform:none;position:relative}
+.pk-cap{position:absolute;left:0;right:0;bottom:34px;margin:0;text-align:center;font-weight:600;font-size:18px;letter-spacing:-.02em;color:var(--ink);transition:opacity .4s var(--out)}
+#pack.sealed .pk-cap{opacity:0}
+.dots i{font-style:normal;animation:dot 1.2s infinite both}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,80%,100%{opacity:.15}40%{opacity:1}}
+.pk-fly{clip-path:none}
+.pk-fly img{width:72px;height:72px;border-radius:18px;will-change:transform,opacity}
+.pk-ui>*{opacity:0}#pack.sealed .pk-ui>*{opacity:1}
+.pk-act,.cpy{transition:none}
+#pack .pk-act{pointer-events:auto}
+#pack .pk-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+#pack .pk-act .pill{min-height:50px}
+/* copy: centred on its own row; the label changes in place over a fixed width */
+.cpy{align-self:center;display:inline-flex;align-items:center;gap:8px;opacity:1;pointer-events:auto;padding:8px 12px;border-radius:99px;color:var(--ink2);transition:background-color .2s,color .2s}
+.cpy:hover{background:var(--soft);color:var(--ink)}
+.ci2,.cl{display:inline-grid}.ci2>*,.cl>*{grid-area:1/1;transition:opacity .25s var(--out),filter .25s var(--out),transform .3s var(--spring)}
+.ci2 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cl .b,.ci2 .i-ok{opacity:0;filter:blur(3px)}.ci2 .i-ok{transform:scale(.6)}
+.cpy.ok .cl .a,.cpy.ok .i-copy{opacity:0;filter:blur(3px)}.cpy.ok .cl .b,.cpy.ok .i-ok{opacity:1;filter:none;transform:none}.cpy.ok{color:#1f8a4c}
+@media(max-width:720px){
+#pack[open]{height:100dvh;max-height:100dvh;border-radius:0;margin:0;overflow:hidden}
+#pack .pk-stage{inset:0 0 auto 0;width:100%;height:100%;transition:height .85s cubic-bezier(.65,0,.25,1)}
+#pack.sealed .pk-stage{width:100%;height:38%}
+#pack .pk-ui{top:auto;left:0;width:100%;height:62%;transform:translateY(102%);overflow:auto;padding:18px 20px calc(20px + env(safe-area-inset-bottom));justify-content:flex-start}
+#pack.sealed .pk-ui{transform:none}}
+
+/* the toast is a popover now, drawn above open windows */
+#toast{inset:auto;margin:0;border:0;padding:12px 20px;overflow:visible;left:50%;bottom:24px;width:max-content;max-width:calc(100vw - 32px)}
+#toast:not(:popover-open){display:none}
+
+/* intro: the nav slides down as the page builds */
+.intro header{animation:nav-in .8s var(--out) 1.6s both}
+@keyframes nav-in{from{opacity:0;transform:translateY(-130%)}}
+
+/* how ordering works: three slow line drawings in the brand red */
+.how li::before{display:none}
+.ill{display:block;width:100%;max-width:200px;height:120px;margin:0 0 14px;fill:none;stroke:var(--red);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ill .fillw{fill:var(--card)}.ill .fillr{fill:var(--red);stroke:none}.ill .thin{stroke-width:1.6}
+.ill .b1{animation:drop1 5s var(--out) infinite}.ill .b2{animation:drop2 5s var(--out) infinite}
+@keyframes drop1{0%,8%{transform:translateY(-12px);opacity:0}18%{opacity:1}32%,70%{transform:translateY(54px);opacity:1}78%,100%{transform:translateY(54px);opacity:0}}
+@keyframes drop2{0%,30%{transform:translateY(-14px);opacity:0}40%{opacity:1}54%,70%{transform:translateY(46px);opacity:1}78%,100%{transform:translateY(46px);opacity:0}}
+.ill .i-flap{transform-origin:80px 44px;transform:scaleY(0);animation:flap 5s var(--out) infinite}
+@keyframes flap{0%,60%{transform:scaleY(0)}70%,88%{transform:scaleY(1)}96%,100%{transform:scaleY(0)}}
+.ill .w{stroke-dasharray:44;stroke-dashoffset:44;animation:write 6s linear infinite}
+.ill .l2{animation-delay:.8s}.ill .l3{animation-delay:1.6s}.ill .l4{animation-delay:2.4s}
+@keyframes write{0%{stroke-dashoffset:44}12%,80%{stroke-dashoffset:0}90%,100%{stroke-dashoffset:44;opacity:0}}
+.ill .pen{animation:pen 6s ease-in-out infinite}
+@keyframes pen{0%{transform:translate(56px,44px)}12%{transform:translate(98px,44px)}14%{transform:translate(56px,60px)}26%{transform:translate(90px,60px)}28%{transform:translate(56px,76px)}40%{transform:translate(96px,76px)}42%{transform:translate(56px,92px)}52%,80%{transform:translate(80px,92px)}100%{transform:translate(56px,44px)}}
+.ill .thumb{animation:tap 3.2s ease-in-out infinite;transform-origin:110px 110px}
+@keyframes tap{0%,40%{transform:translate(0,0)}52%{transform:translate(-14px,-14px)}60%{transform:translate(-14px,-12px)}74%,100%{transform:translate(0,0)}}
+.ill .snd{animation:snd 3.2s ease-in-out infinite;transform-origin:94px 88px}
+@keyframes snd{0%,52%{transform:scale(1)}58%{transform:scale(.85);fill:rgb(208 16 30/.15)}66%,100%{transform:scale(1)}}
+.ill .bub{animation:bub 3.2s ease-in-out infinite}
+@keyframes bub{0%,56%{transform:translateY(16px);opacity:0}68%,92%{transform:none;opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.ill *{animation:none!important}.ill .i-flap{transform:none}.ill .w{stroke-dashoffset:0}.ill .bub{opacity:1}}
+#pack .pk-ui .cpy{align-self:center;margin-inline:auto}
