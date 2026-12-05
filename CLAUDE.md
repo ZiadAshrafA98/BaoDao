@@ -17,7 +17,7 @@ npm run build    # production build to dist/
 - `src/style.css` all styles. Design tokens at the top in `:root`
 - `src/kit3d.js` the 3D kit: procedural textures, geometry, piling, `RECIPES` (one per dish, each a list of ingredient layers), plate, lighting, renderer
 - `src/motion.js` the interaction kit, ported from the X n O game (github ZiadAshrafA98/X-n-O): window open/close, phone bottom sheets with drag to dismiss, rolling numbers (`tick`), melting words (`blurSwap`), sliding segmented switches (`seg`), stagger, row collapse
-- `src/bag3d.js` the order finale's 3D paper bag (kraft canvas textures, printed 饱到 front, top that folds twice, round sticker). Renders only while the finale is open.
+- `src/bag3d.js` the order finale's paper bag. The model is built in Blender by `tools/blender/bag.py` (`public/models/bag.glb`): crumpled kraft body with gussets and a crease band, a top with shape keys Flatten, Fold, Sealed that play in turn, baked kraft colour and normal atlas (front wall = the first W/perimeter of its width), and a StickerAnchor empty. 饱到 is printed onto the atlas in the browser; the sticker is a canvas texture. Renders only while the finale is open. No Draco on this file (morph targets).
 - `src/main.js` everything else:
   - `D` array: the 6 dishes (names, Chinese names, prices, base, meat weight, spice, description, nutrition, allergens, photo)
   - `WHATSAPP` constant: kitchen WhatsApp, digits only, international format (201120776630, the only number the site shows)
@@ -33,7 +33,7 @@ npm run build    # production build to dist/
 - Each view caches one 3D model per dish (`cache.hero/card/dish`); never rebuild per render or per filter.
 - Hero picks dishes with round photo swatches (like choosing a finish), dish name and brush name underneath.
 - "Chef recommends" uses orange `#b64400`, like Apple's "New" label. Focus rings are blue `#0071e3`.
-- Menu cards use CSS subgrid so names, plates, facts and prices line up across a row.
+- Menu cards use CSS subgrid so names, plates, facts and prices line up across a row. Never put `contain: layout` on a card: it breaks the subgrid and the plate covers the title.
 - Dish sheet info is a bento grid, one fact per tile with the number as the hero: calories with a bar split by share of calories from protein, carbs and fat; spice; protein, carbs, fat (grams plus share of calories, colour dot matching the bar); meat portion; allergens (peanuts in red). No % daily value bars.
 - Real photos are never generated or reshaped to fake a different angle. Consistency comes from cropping, framing and colour matching only.
 - Brand red `#d0101e` used sparingly: primary actions, prices of attention, the brush-lettered Chinese names. Never as large background fields.
@@ -48,7 +48,10 @@ npm run build    # production build to dist/
   - The dish sheet's quantity and Add stay pinned at the bottom. In the cart, minus turns into a red bin at 1, and a removed row folds shut before the rest moves.
   - Fields: soft fill, inset hairline, label floats up on focus or when filled. Errors appear after the first send attempt, then re-check as you type and melt away once fixed; the first wrong field gets a small shake. "Remember my details" is an iOS-style switch.
   - The phone order bar slides up when the first dish is added and away when the order empties.
-  - Checkout ends in the bag finale: "Pack my order" validates, then the dish cards drop into the bag, the top folds and the sticker seals it; only then do Send on WhatsApp and Edit order appear. Edit reverses the seal and returns to the form with items, notes and typed details kept.
+  - Opening a card: the window is revealed through a clip that grows from the card's rectangle, and a snapshot of the card's plate flies to its place in the window and hands over to the live view (`openWin(d, btn, {card, media, target})`); closing runs it back. Never scale the window itself.
+  - First visit of a session: 饱到 writes itself large (mask sweep per character), shrinks into the hero, then everything rises under it (`.intro`, set in index.html before paint).
+  - Filters: one dish-type chip at a time; free-from chips (peanut, egg, sesame) stack.
+  - Checkout ends in the bag finale: "Pack my order" validates, then the dish cards drop into the bag, the top folds and the sticker seals it; only then do Send on WhatsApp and Edit order appear. The finale's right side is a receipt: reference, name and phone, address, every line with choice, note and price, subtotal, delivery, total. Edit reverses the seal and returns to the form with items, notes and typed details kept.
 - Use the taste skill for visual decisions.
 
 ## 3D rendering notes

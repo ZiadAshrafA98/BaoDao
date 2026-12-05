@@ -242,7 +242,7 @@ let first;for(const k in errs){const box=$('#e-'+k);box.classList.toggle('on',!!
 if(first){if(!quiet){const f=$('#'+first);f.focus();if(!still)f.parentElement.animate([{translate:'0'},{translate:'-6px'},{translate:'5px'},{translate:'-3px'},{translate:'0'}],{duration:320,easing:'ease-out'})}return null}
 if(quiet)return null;
 draft={...v,nt:$('#nt').value};if($('#rm').checked)store.set('bd-me',v);else store.del('bd-me');
-const ref='BD-'+new Date().toISOString().slice(5,10).replace('-','')+'-'+Math.floor(1000+Math.random()*9000);
+const ref='BD-'+new Date().toISOString().slice(5,10).replace('-','')+'-'+Math.floor(1000+Math.random()*9000);lastRef=ref;
 const addr=[v.st,v.fl&&'Floor '+v.fl,v.ap&&'Apt '+v.ap,v.ar].filter(Boolean).join(', ');
 return['Hi Bao Dao, I would like to order:','Order ref: '+ref,'',...cart.flatMap((l,i)=>[(i+1)+') '+l.q+' x '+lineName(l)+' = '+egp(unit(l)*l.q),...(l.n?['    Note: '+l.n]:[])]),'','Subtotal: '+egp(total()),'Delivery fee: please confirm','',
 'Name: '+v.fn,'Phone: '+v.ph,'Address: '+addr,v.lm?'Landmark: '+v.lm:null,val('nt')?'Order notes: '+val('nt').slice(0,300):null].filter(x=>typeof x==='string').join('\n')}
@@ -251,14 +251,21 @@ return['Hi Bao Dao, I would like to order:','Order ref: '+ref,'',...cart.flatMap
    The cards of the ordered dishes fall into the bag's opening (clipped at the opening's line,
    so they go in rather than over), the top folds over and the sticker presses on. Edit order
    runs it backwards and returns to the cart with everything kept: items, notes, details. */
-const packDlg=$('#pack');let bag=null,packMsg='',packing=false;
+const packDlg=$('#pack');let bag=null,packMsg='',packing=false,lastRef='';
+/* the receipt: who, where, every line with its choice and note, and the total */
+function receipt(){const d=draft||{},n=count(),addr=[d.st,d.fl&&'Floor '+d.fl,d.ap&&'Apt '+d.ap,d.ar].filter(Boolean).join(', ');
+$('#pkRcpt').innerHTML='<div class="rc-head"><span>Bao Dao <span class="zh">饱到</span></span><span>'+esc(lastRef)+'</span></div>'+
+'<dl class="rc-who"><div><dt>For</dt><dd>'+esc(d.fn||'')+'<small>'+esc(d.ph||'')+'</small></dd></div><div><dt>Deliver to</dt><dd>'+esc(addr)+(d.lm?'<small>Near '+esc(d.lm)+'</small>':'')+'</dd></div></dl>'+
+'<ul class="rc-items">'+cart.map(l=>{const o=opt(l.id,l.o);return'<li><span class="q">'+l.q+'×</span><span class="nm">'+esc(byId[l.id].en)+(o?'<small>'+esc(o.l)+'</small>':'')+(l.n?'<em>'+esc(l.n)+'</em>':'')+'</span><span class="pr">'+egp(unit(l)*l.q)+'</span></li>'}).join('')+'</ul>'+
+(d.nt?'<p class="rc-note">'+esc(d.nt)+'</p>':'')+
+'<div class="rc-sum"><div><span>Subtotal, '+n+(n===1?' item':' items')+'</span><span>'+egp(total())+'</span></div><div><span>Delivery</span><span>Confirmed on WhatsApp</span></div><div class="tot"><span>Total</span><span>'+egp(total())+'</span></div></div>'}
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
-const n=count(),d=draft||{};$('#pkSum').textContent=n+(n===1?' item, ':' items, ')+egp(total())+(d.fn?'. For '+d.fn+(d.ar?', '+d.ar:'')+'.':'.');
+receipt();
 packDlg.classList.remove('sealed');$('#pkTitle').dataset.t='';$('#pkTitle').textContent='Packing your order';
 openWin(packDlg);
 if(!gl){packDlg.classList.add('sealed','nogl');packing=false;return}
-if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=createBag($('#pkCanvas'))}
+if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}try{bag=await createBag($('#pkCanvas'),B)}catch(e){console.error(e);packDlg.classList.add('sealed','nogl');packing=false;return}}
 bag.resize();bag.reset(false);bag.start();
 if(still){bag.reset(true);seal(true);return}
 await new Promise(r=>setTimeout(r,380));
