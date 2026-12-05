@@ -56,42 +56,73 @@ function closeFrames(d) {
   if (d.dataset.side != null) return [{ transform: 'none' }, { transform: 'translateX(calc(100% + 24px))' }];
   return [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }];
 }
-/* ── shared element: the window grows out of the card that opened it ──
-   One box changing shape rather than a card and a window: the dialog starts drawn exactly
-   over the card's rectangle (translate + scale from its own top left) with the card's
-   corner, and opens out to its own place. Its contents arrive a beat later, so the
-   stretched first frames show surface, not squashed text. Closing runs it back into the
-   card if the card is still on screen. */
+/* ── shared element: the card opens into the window ──────────────────────
+   The window is laid out at its real size from the first frame and revealed through a
+   clip that starts as the card's own rectangle and corner and opens out to the window's.
+   Nothing is stretched, so the text never squashes and no scrollbar appears mid-way.
+   The plate travels on its own: a copy of the card's picture flies from the card to its
+   place in the window and hands over to the live view underneath, so the plate the
+   customer tapped is the plate they keep looking at. Closing runs both back. */
 const source = new WeakMap();
-function morphFrames(d, from) {
-  const a = from.getBoundingClientRect(), b = d.getBoundingClientRect();
+const EASE_OPEN = 'cubic-bezier(.2,.9,.22,1)', EASE_SHUT = 'cubic-bezier(.4,0,.2,1)';
+function clipFor(d, card) {
+  const a = card.getBoundingClientRect(), b = d.getBoundingClientRect();
   if (!a.width || !b.width || a.bottom < 0 || a.top > innerHeight) return null;
-  const sx = a.width / b.width, sy = a.height / b.height;
-  return [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${sx},${sy})`, borderRadius: `${28 / sx}px / ${28 / sy}px` },
-          { transformOrigin: '0 0', transform: 'none', borderRadius: getComputedStyle(d).borderRadius }];
+  const r = getComputedStyle(d).borderRadius;
+  return [`inset(${a.top - b.top}px ${b.right - a.right}px ${b.bottom - a.bottom}px ${a.left - b.left}px round 28px)`, `inset(0px 0px 0px 0px round ${r})`];
+}
+function snapshot(media) {
+  if (!media) return null;
+  try { return media.tagName === 'CANVAS' ? media.toDataURL('image/png') : media.currentSrc || media.src } catch (e) { return null }
+}
+/* the plate's box inside the window's view: centred, the card's picture shape, nearly full width */
+function landing(target, a) {
+  const t = target.getBoundingClientRect(), k = Math.min(t.width * .92 / a.width, t.height * .78 / a.height);
+  const w = a.width * k, h = a.height * k; return { left: t.left + (t.width - w) / 2, top: t.top + (t.height - h) / 2, width: w, height: h };
+}
+function fly(d, media, from, to, ms, ease, fadeOut) {
+  const src = snapshot(media); if (!src) return null;
+  const im = document.createElement('img'); im.src = src; im.className = 'flyplate'; im.alt = '';
+  Object.assign(im.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+  d.appendChild(im);
+  const dx = to.left - from.left, dy = to.top - from.top, sx = to.width / from.width, sy = to.height / from.height;
+  const frames = [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: 1, offset: fadeOut ? .8 : 1 }];
+  if (fadeOut) frames.push({ transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: 0 });
+  const an = im.animate(frames, { duration: ms, easing: ease, fill: 'forwards' });
+  an.onfinish = () => im.remove();
+  return an;
 }
 export function openWin(d, btn, from) {
   opener.set(d, btn || document.activeElement); source.set(d, from || null);
   d.classList.remove('closing'); d.style.transform = ''; d.style.removeProperty('--scrim');
   if (!d.open) d.showModal();
   if (still) return;
-  const m = from && morphFrames(d, from);
-  if (m) {
-    d.animate(m, { duration: 560, easing: 'cubic-bezier(.2,.9,.22,1)' });
-    for (const c of d.children) c.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' });
+  const clip = from && from.card && clipFor(d, from.card);
+  if (clip) {
+    d.classList.add('morphing');
+    d.animate([{ clipPath: clip[0] }, { clipPath: clip[1] }], { duration: 600, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
+    if (from.media && from.target) {
+      const a = from.media.getBoundingClientRect();
+      if (a.width) { from.media.style.visibility = 'hidden'; const an = fly(d, from.media, a, landing(from.target, a), 640, EASE_OPEN, true); if (an) an.finished.then(() => { from.media.style.visibility = '' }, () => { from.media.style.visibility = '' }); else from.media.style.visibility = '' }
+    }
     return;
   }
   const s = isSheet(d); d.animate(openFrames(d), { duration: s ? 520 : 480, easing: s ? 'cubic-bezier(.2,1.1,.3,1)' : 'cubic-bezier(.34,1.36,.64,1)' });
 }
 export function closeWin(d) {
   if (!d.open || d.classList.contains('closing')) return; d.classList.add('closing');
-  const done = () => { d.classList.remove('closing'); d.close(); d.style.transform = ''; d.style.removeProperty('--scrim'); const b = opener.get(d); if (b && b.isConnected) b.focus({ preventScroll: true }) };
+  const done = () => { d.classList.remove('closing', 'morphing'); d.close(); d.style.transform = ''; d.style.removeProperty('--scrim'); const b = opener.get(d); if (b && b.isConnected) b.focus({ preventScroll: true }) };
   if (still) return done();
-  const from = source.get(d), m = from && from.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && morphFrames(d, from);
-  if (m) {
-    for (const c of d.children) c.animate([{ opacity: 1 }, { opacity: 0, offset: .4 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
-    const a = d.animate(m.slice().reverse(), { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-    a.onfinish = () => { a.cancel(); d.getAnimations({ subtree: true }).forEach(x => x.cancel()); done() };
+  const from = source.get(d), card = from && from.card;
+  const clip = card && card.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && clipFor(d, card);
+  if (clip) {
+    d.classList.add('morphing');
+    if (from.media && from.target && from.media.isConnected) {
+      const a = from.media.getBoundingClientRect();
+      if (a.width) { from.media.style.visibility = 'hidden'; const an = fly(d, from.media, landing(from.target, a), a, 360, EASE_SHUT, false); const show = () => { from.media.style.visibility = '' }; if (an) an.finished.then(show, show); else show() }
+    }
+    const a = d.animate([{ clipPath: clip[1] }, { clipPath: clip[0] }], { duration: 360, easing: EASE_SHUT, fill: 'forwards' });
+    a.onfinish = () => { a.cancel(); done() };
     return;
   }
   const s = isSheet(d), a = d.animate(closeFrames(d), { duration: s ? 260 : d.dataset.side != null ? 240 : 180, easing: OUT_IN, fill: 'forwards' });

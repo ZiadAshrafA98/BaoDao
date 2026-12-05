@@ -115,17 +115,19 @@ $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.curren
 /* filters: what the dish is, then what it leaves out */
 const F=[['all','All',()=>true],['rice','With rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','High protein',d=>d.n[1]>=50],
 ['np','Peanut free',d=>!d.al.includes('peanuts'),1],['ne','Egg free',d=>!d.al.includes('egg'),1],['ns','Sesame free',d=>!d.al.includes('sesame'),1]];let f='all';
-function filters(){$('#filters').innerHTML=F.map((x,i)=>(x[3]&&!F[i-1][3]?'<i class="fsep" aria-hidden="true"></i>':'')+'<button data-f="'+x[0]+'" aria-pressed="'+(x[0]===f)+'">'+x[1]+'</button>').join('')}
-$('#filters').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.f===f)return;f=b.dataset.f;filters();grid()};
+/* one kind of dish at a time, but any number of allergies at once: free-from chips stack */
+const free=new Set();
+function filters(){$('#filters').innerHTML=F.map((x,i)=>(x[3]&&!F[i-1][3]?'<i class="fsep" aria-hidden="true"></i>':'')+'<button data-f="'+x[0]+'" aria-pressed="'+(x[3]?free.has(x[0]):x[0]===f)+'">'+x[1]+'</button>').join('')}
+$('#filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=F.find(y=>y[0]===b.dataset.f);if(x[3]){free.has(x[0])?free.delete(x[0]):free.add(x[0])}else{if(x[0]===f)return;f=x[0]}filters();grid()};
 const io=new IntersectionObserver(es=>es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}}),{rootMargin:'120px'});
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
-function grid(){const fn=F.find(x=>x[0]===f)[2];const ds=D.filter(fn);io.disconnect();cards.length=0;
+function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));io.disconnect();cards.length=0;
 $('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false">Real photo</button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>'}).join('')
-:'<p class="empty">No dishes match this filter. Try another one.</p>';
+:'<p class="empty">No dishes match all of these. Try turning one filter off.</p>';
 document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,false));
 if(gl)document.querySelectorAll('.card').forEach(el=>{const id=el.dataset.open,cv=el.querySelector('canvas');if(!cv)return;const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
 el.onpointerenter=()=>c.hover=true;el.onpointerleave=()=>c.hover=false;cards.push(c);io.observe(el)})}
@@ -163,11 +165,11 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 '</div><p class="fine">Estimates per plate. Ask the kitchen to confirm allergens before you order.</p>'+
 (d.opts?'<div class="seg" role="group" aria-label="Choose">'+d.opts.map((o,i)=>'<button data-o="'+o.k+'" aria-pressed="'+!i+'">'+o.l+(o.fee?' +'+o.fee+' EGP':'')+'</button>').join('')+'</div>':'')+
 '<div class="fld dnote"><textarea id="dNote" rows="1" maxlength="140" placeholder=" "></textarea><label for="dNote">Note for this dish (optional)</label></div>'+
-'<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add"><span class="bl bs">Add</span><span class="tk" id="dAddP"></span></button></div>';
+'<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add to order"><span class="bl bs">Add to order</span><span class="tk" id="dAddP"></span></button></div>';
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);dish.rot=-.5;paintToggle()}
-openWin(dishDlg,from,from&&from.classList.contains('card')?from:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
+const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
@@ -281,16 +283,11 @@ addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
 
 /* ---------- page ---------- */
 document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});
-/* a brief intro on the first visit of a session, out of the way as soon as the page is ready */
-const splash=$('#splash');
-if(splash){let seen=false;try{seen=sessionStorage.getItem('bd-splash')}catch(e){}
-if(seen||still)splash.remove();else{try{sessionStorage.setItem('bd-splash','1')}catch(e){}
-setTimeout(()=>{splash.classList.add('out');setTimeout(()=>splash.remove(),700)},1250)}}
-/* gentle depth: the hero plate drifts a little slower than the page and eases back as it leaves */
-if(!still){const st=$('#heroStage');let on=false;addEventListener('scroll',()=>{if(on)return;on=true;requestAnimationFrame(()=>{on=false;const y=scrollY;if(y<innerHeight*1.2){st.style.transform='translate3d(0,'+(y*.16).toFixed(1)+'px,0)';st.style.opacity=String(Math.max(.35,1-y/(innerHeight*1.4)))}})},{passive:true})}
+/* the first visit of a session opens with 饱到 being written (index.html sets .intro before paint) */
+const intro=document.documentElement.classList.contains('intro');if(intro)setTimeout(()=>document.documentElement.classList.remove('intro'),3400);
 
 filters();
-if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
+if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');if(intro)hero.rise=2.3;requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();
 /* modelled dishes load after the page is up; swap them in where they are showing */

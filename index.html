@@ -7,9 +7,9 @@
 <link rel="icon" href="/logo.png">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f8f6f3">
+<script>try{if(!sessionStorage.getItem("bd-intro")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("intro");sessionStorage.setItem("bd-intro","1")}}catch(e){}</script>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-in"><img src="/logo.png" alt=""><span class="zh">饱到</span><span class="sp-name">Bao Dao</span></div></div>
 <header><div class="bar">
 <a class="brand" href="#top"><img src="/logo.png" alt="">Bao Dao<span class="zh">饱到</span></a>
 <nav aria-label="Main"><a href="#menu">Menu</a><a href="#how">How to order</a></nav>
@@ -18,7 +18,7 @@
 
 <main id="top">
 <section class="hero wrap">
-<div class="kicker zh" aria-hidden="true">饱到</div>
+<div class="kicker zh" aria-hidden="true"><span>饱</span><span>到</span></div>
 <h1>Wok-fired Chinese plates, delivered hot.</h1>
 <p>Build your order here. Send it to our kitchen on WhatsApp in one tap.</p>
 <div class="stage" id="heroStage"><canvas id="heroCanvas" aria-label="3D model of the selected dish. Drag to turn the plate."></canvas></div>
@@ -53,7 +53,7 @@
 
 <dialog id="dish" aria-labelledby="dName" data-bp="820"><div class="grab" aria-hidden="true"></div><button class="close" data-close aria-label="Close">✕</button>
 <div class="sheet" data-scroll>
-<div class="view" id="view"><canvas id="dCanvas" aria-label="3D model of the dish. Drag to turn."></canvas><div class="labels" id="labels"></div><img id="dPhoto" class="dphoto" alt=""><div class="vseg" id="vseg" role="group" aria-label="View"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Real photo</button></div>
+<div class="view" id="view"><canvas id="dCanvas" aria-label="3D model of the dish. Drag to turn."></canvas><div class="labels" id="labels"></div><img id="dPhoto" class="dphoto" alt=""><div class="vseg" id="vseg" role="group" aria-label="View"><button data-v="3d" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v9m8-4.5L12 12 4 7.5"/></svg>3D</button><button data-v="photo" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 16l5-4.5 4 3.5 3-2.5 5 4"/><circle cx="15.5" cy="9.5" r="1.5"/></svg>Photo</button></div>
 <div class="vbar"><button class="toggle bs" id="explode">Take it apart</button><span class="hint">Drag to turn the plate</span></div></div>
 <div class="side" id="side"></div>
 </div></dialog>
