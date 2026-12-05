@@ -31,7 +31,7 @@ desc:'Crispy chicken and stir-fried noodles with fresh vegetables, tossed in a b
 hook:'Crispy beef strips with onions and peppers in a sweet, tangy glaze.',
 desc:'Crispy beef strips tossed with onions and bell peppers in a sweet, tangy, mildly spicy sauce.',n:[975,52,120,30],al:['soy','gluten','egg','sesame']},
 /* price confirmed by the owner, same for both fillings; nutrition is an estimate like the rest */
-{id:'dumplings',en:'Dumplings, 10 pieces',zh:'锅贴',price:190,opts:[{k:'chicken',l:'Chicken'},{k:'meat',l:'Meat'}],meat:'Filling 150 g',rec:false,spice:0,isNew:true,
+{id:'dumplings',en:'Dumplings, 10 pieces',zh:'锅贴',price:190,opts:[{k:'chicken',l:'Chicken'},{k:'meat',l:'Meat'}],meat:'Filling 150 g',rec:false,spice:0,isNew:true,model:1,
 hook:'Ten pan-fried dumplings with golden, crisp bottoms. Chicken or meat.',
 desc:'Ten pleated dumplings, pan-fried until the bottoms are golden and crisp. Choose a chicken or meat filling.',n:[620,32,74,20],al:['gluten','soy']}];
 D.forEach(d=>d.photo=B+'photos/'+d.id+'-square.jpg');
@@ -51,7 +51,7 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
 const hero={rot:-.4,id:'yuxiang',rise:0};let heroR,heroS,heroCam,heroModel;
 const cache={hero:{},card:{},dish:{}};
-const modelFor=(view,id)=>cache[view][id]||(cache[view][id]=build(id));
+const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=build(id,o));
 function setHero(id){setPick(id);if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}if(heroModel)heroS.remove(heroModel);heroModel=modelFor('hero',id);heroS.add(heroModel);hero.rise=1}
 function setPick(id){hero.id=id;const d=byId[id];blurSwap($('#heroPrice'),egp(d.price));blurSwap($('#heroName'),d.en);$('#heroZh').textContent=d.zh;blurSwap($('#heroHook'),d.hook);
 document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
@@ -165,9 +165,11 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 '<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add"><span class="bl bs">Add</span><span class="tk" id="dAddP"></span></button></div>';
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
-if(live){if(dModel)dS.remove(dModel);dModel=modelFor('dish',id);dS.add(dModel);dish.rot=-.5;explodeT=0;explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
-labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('');paintToggle()}
+if(live){showModel(apart);dish.rot=-.5;paintToggle()}
 openWin(dishDlg,from,from&&from.classList.contains('card')?from:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
+/* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
+function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
+labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
 let dPhoto=false;function setView(p,anim){dPhoto=p;$('#view').classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
 function paintToggle(){blurSwap($('#explode'),explodeTo?'Put it together':'Take it apart')}
@@ -175,7 +177,7 @@ $('#explode').onclick=()=>{explodeTo=explodeTo?0:1;paintToggle()};
 function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const st=$('#side .step').children;st[0].disabled=cur.q<=1;st[2].disabled=cur.q>=20}
 wireWin(dishDlg);
 dishDlg.addEventListener('click',e=>{
-const b=e.target.closest('[data-o]');if(b&&b.getAttribute('aria-pressed')!=='true'){cur.o=b.dataset.o;dishDlg.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));seg(b.parentElement,true);paintAdd()}
+const b=e.target.closest('[data-o]');if(b&&b.getAttribute('aria-pressed')!=='true'){cur.o=b.dataset.o;dishDlg.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));seg(b.parentElement,true);paintAdd();if(gl&&byId[cur.id].model){const keep=explodeTo;showModel(keep);explodeT=keep}}
 const q=e.target.closest('[data-q]');if(q&&!q.disabled){cur.q=Math.max(1,Math.min(20,cur.q+ +q.dataset.q));paintAdd()}
 /* Add keeps the sheet open, so the next choice or another portion is one tap away */
 const a=e.target.closest('#dAdd');if(a){const n=$('#dNote').value.trim().replace(/\s+/g,' ').slice(0,140);addItem(cur.id,cur.o,cur.q,n);confirmBtn(a,'Added');
@@ -257,4 +259,4 @@ if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersectin
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();
 /* modelled dishes load after the page is up; swap them in where they are showing */
-if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const id of ids){delete cache.hero[id];delete cache.card[id];delete cache.dish[id]}if(ids.includes(hero.id))setHero(hero.id);grid()});
+if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];if(ids.includes(hero.id))setHero(hero.id);grid()});

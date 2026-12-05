@@ -32,7 +32,8 @@ All of items 1 to 13 are in. Not done in phase 1: the Bencho component ports (no
 12. Motion polish: subtle scroll-linked depth (gentle parallax) and a few restrained micro-interactions.
 13. Splash intro on first load, brief and smooth.
 
-### Phase 2: 3D
+### Phase 2: 3D — DONE (except 17)
+Dumplings are built procedurally in `kit3d.js` (`dumplingGeo`, `dumplingPlate`), not in Blender: smooth dough reads right from shape and vertex colour, so Blender's bake adds little. Chicken and meat differ by wrapper tone. Rice dishes show a noodle nest when the noodles option is picked (`toNoodles`, works on the Kung Pao GLB too). Item 17 waits for the kitchen's photos.
 14. Leave the existing six models alone for now (later: refine against `plates-overview.mp4`).
 15. Build the dumplings in Blender with `tools/blender/` (chicken default, meat variant): pleated crescents, pan-fried golden bottoms with the lacy skirt, as in `dishes-overhead.jpg`.
 16. Rice vs noodles: when a rice dish is switched to noodles (+20 EGP), the plate shows noodles instead of rice.

@@ -249,12 +249,60 @@ if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
 layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:base?0:.55+(k++)*.34})}
 root.userData.layers=layers;return root}
-export function build(id){if(!ready){makeTextures();makeGeos();ready=true}
-if(loaded[id])return fromModel(id);
+/* ---------- dumplings: pleated crescents on a lacy crisp skirt (docs/refs/dishes-overhead.jpg) ---------- */
+const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+/* one dumpling: a half-moon body around a curved spine, a flat fried base, pleats crimped along the top ridge */
+function dumplingGeo(seed,meat){const Rd=rng(seed),U=48,V=30,Lh=.4+.03*Rd(),Wd=.2+.02*Rd(),Hd=.24+.03*Rd(),Rb=.85+.25*Rd(),pleats=8+Math.floor(Rd()*3);
+const dough=new THREE.Color(meat?'#cfab78':'#dbc08e'),fried=new THREE.Color('#9a5820'),deep=new THREE.Color('#7e4518'),c=new THREE.Color();
+const pos=[],col=[],idx=[];
+for(let i=0;i<=U;i++){const t=i/U*2-1,taper=Math.pow(Math.max(0,1-t*t),.62),phi=t*Lh/Rb;
+const ax=Rb*Math.sin(phi),az=Rb*(1-Math.cos(phi)),nx=-Math.sin(phi),nz=Math.cos(phi);
+for(let j=0;j<=V;j++){const a=j/V*2*Math.PI;let lat,up;
+if(a<=Math.PI){const sa=Math.sin(a);lat=Wd*Math.pow(taper,.85)*Math.cos(a)*(1+.25*sa);up=Hd*Math.pow(taper,.7)*Math.pow(sa,.7);
+/* the crimp: pleats ride the ridge, fading down the sides */
+const ridge=Math.exp(-Math.pow((a-Math.PI*.56)/.32,2));up+=.022*taper*ridge*Math.sin((t+1)*Math.PI*pleats);lat+=.016*taper*ridge*Math.cos((t+1)*Math.PI*pleats)}
+else{lat=Wd*taper*Math.cos(a)*1.02;up=-.004*Math.sin(a-Math.PI)*taper}
+pos.push(ax+nx*lat,up,az+nz*lat);
+/* fried where it touched the pan, pale dough above, a little browning creeping up the sides */
+const n=(Math.sin(i*1.7+seed)*Math.cos(j*2.3)+1)/2,f=1-smooth((up+.002)/(.08+.04*n));
+c.copy(dough).lerp(fried,f*.95).lerp(deep,f*f*.45*n);col.push(c.r,c.g,c.b)}}
+for(let i=0;i<U;i++)for(let j=0;j<V;j++){const a=i*(V+1)+j,b=a+V+1;idx.push(a,b,a+1,b,b+1,a+1)}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+g.translate(-Rb*.5*(1-Math.cos(Lh/Rb)),.004,-Rb*(1-Math.cos(Lh/Rb))*.5);return g}
+/* the skirt: starch and oil fried into a lattice. A canvas texture with holes, cut out by alphaTest */
+let LACE;
+function laceTex(){if(LACE)return LACE;const S=512,cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d'),Rl=rng(5);
+const pts=[];for(let gy=0;gy<14;gy++)for(let gx=0;gx<14;gx++)pts.push([(gx+.5+(Rl()-.5)*.8)*S/14,(gy+.5+(Rl()-.5)*.8)*S/14]);
+x.lineCap='round';
+for(const [px,py] of pts)for(const [qx,qy] of pts){const d=Math.hypot(px-qx,py-qy);if(d>0&&d<S/14*1.35&&px<qx+.01){
+const r=Math.hypot(px-S/2,py-S/2)/(S/2);if(r>.97)continue;x.strokeStyle='rgba(255,255,255,'+(1-r*r*.35)+')';x.lineWidth=(11+Rl()*8)*(1-r*.45);x.beginPath();x.moveTo(px,py);x.lineTo(qx,qy);x.stroke()}}
+/* a solid crust where it meets the dumplings, open lace toward the rim */
+const gr=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.16,'rgba(255,255,255,.9)');gr.addColorStop(.26,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,S,S);
+LACE=new THREE.CanvasTexture(cv);LACE.colorSpace=THREE.SRGBColorSpace;return LACE}
+function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group(),skirt=new THREE.Group();
+const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.42,sheen:.2,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
+/* matte: a glossy coat here mirrors the overhead studio light and the lattice turns white */
+const lace=mat('lace',{color:'#a8662a',map:laceTex(),alphaTest:.4,roughness:.75,envMapIntensity:.35,side:THREE.DoubleSide});
+/* seven round the edge, three in the middle, as they come out of the pan */
+const spots=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+.3;spots.push([Math.cos(a)*.86,Math.sin(a)*.86,a+Math.PI/2+(R()-.5)*.3])}
+for(let i=0;i<3;i++){const a=i/3*Math.PI*2+1;spots.push([Math.cos(a)*.3,Math.sin(a)*.3,a+Math.PI/2+(R()-.5)*.5])}
+spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.position.set(x,.055,z);d.rotation.y=rot;const s=.95+R()*.12;d.scale.set(s,s*(.95+R()*.1),s);d.castShadow=d.receiveShadow=true;grp.add(d);
+if(R()<.8){const sk=new THREE.Mesh(new THREE.CircleGeometry(.4+R()*.14,40).rotateX(-Math.PI/2),lace);sk.position.set(x*.82,.06,z*.82);sk.rotation.y=R()*6;sk.receiveShadow=true;skirt.add(sk)}});
+skirt.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.45));
+return[L('Crispy skirt','#c8873a',skirt,1),L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp)]}
+/* switching a rice dish to noodles: the rice dome goes, a nest of noodles takes its place */
+const PLATE_TOP=[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]];
+function toNoodles(root){const ls=root.userData.layers,i=ls.findIndex(l=>l.name==='Steamed rice');if(i<0)return root;
+root.remove(ls[i].obj);R=rng(97);hPlate(PLATE_TOP);const P={...RICE,rad:.5,h:.36,bedK:.45};const g=new THREE.Group();g.add(contact(P,1.25,.45),noodles('#b9793a',46,P,.016));root.add(g);
+ls[i]={name:'Egg noodles',color:'#a8692f',obj:g,base:true,lift:0};return root}
+/* opt: the dish's choice, from main.js. 'noodles' swaps the rice; 'meat' is the dumpling filling */
+export function build(id,opt){if(!ready){makeTextures();makeGeos();ready=true}
+if(id==='dumplings'){R=rng(41);const root=new THREE.Group();root.add(plate('plate'));const layers=dumplingPlate(opt);let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}root.userData.layers=layers;return root}
+if(loaded[id])return opt==='noodles'?toNoodles(fromModel(id)):fromModel(id);
 R=rng(id.length*977+id.charCodeAt(0));JOBS=[];const bowl=id==='hotcracker';hPlate(bowl?[[0,.05],[.7,.05],[.95,.16],[1.18,.42],[1.3,.62],[1.33,.645]]:[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]]);
 const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));
 const layers=RECIPES[id]();placeAll();let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}
-JOBS=[];root.userData.layers=layers;return root}
+JOBS=[];root.userData.layers=layers;return opt==='noodles'?toNoodles(root):root}
 
 /* ---------- lighting and renderer ---------- */
 let HDRTEX;
