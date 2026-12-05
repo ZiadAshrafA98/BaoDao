@@ -10,7 +10,7 @@ Read with `CLAUDE.md`. The owner is on a tight credit budget: work in phases, ch
 - `plates-overview.mp4`: overview of several real plates; the ground truth for later 3D refinements. No ffmpeg on this machine: pull frames with Blender (load it as a movie image, step frames, save PNGs).
 
 What the references change:
-- **The real food comes in round black plastic takeaway bowls with clear lids, not on white ceramic plates.** Decide with the owner whether the 3D should switch to black bowls (true to delivery) or keep white plates (presentation). Ask before building.
+- The real food comes in round black plastic takeaway bowls with clear lids. **Decided: the 3D keeps white plates** (presentation); use the references for how the food looks, not the packaging.
 - Rice and the main come in separate bowls; the noodles option is its own bowl too.
 - **Phone numbers differ:** the bag prints 01032800465, and the owner asked for WhatsApp orders to go to +20 11 20776630 (`https://wa.me/201120776630?text=...`). Use the WhatsApp one for orders, and confirm with the owner which number the site should show.
 
