@@ -27,7 +27,9 @@ npm run build    # production build to dist/
 
 ## Design decisions
 
-- Light mode only, Apple-inspired: grey stage `#f5f5f7`, white tiles (radius 28px), ink `#1d1d1f`, secondary `#6e6e73`, hairlines `#d2d2d7`. Frosted 52px nav with a hairline.
+- Light mode only, Apple-inspired: warm off-white page `#f8f6f3`, cards a step darker with a faint red undertone `#f0ebe8` (radius 28px, no shadow), windows on `--sheet` `#fcfbf9`, ink `#1d1d1f`. The header is a floating frosted island; on phones the Order button hides (the bottom order bar does that job).
+- Dishes carry `opts` (first is the default, `fee` adds to the price): rice dishes offer noodles +20, dumplings offer chicken or meat. A cart line is `{id, o, q, n}`; a note belongs to one portion, so noting one of several splits it into its own line. Card Add morphs into a stepper; Add in the dish sheet keeps the sheet open. Allergens are tags on every card plus "free from" filter chips. Spice is a word with chili marks. A dish without `model` (dumplings, until phase 2) shows its photo instead of 3D.
+- Each view caches one 3D model per dish (`cache.hero/card/dish`); never rebuild per render or per filter.
 - Hero picks dishes with round photo swatches (like choosing a finish), dish name and brush name underneath.
 - "Chef recommends" uses orange `#b64400`, like Apple's "New" label. Focus rings are blue `#0071e3`.
 - Menu cards use CSS subgrid so names, plates, facts and prices line up across a row.

@@ -56,16 +56,44 @@ function closeFrames(d) {
   if (d.dataset.side != null) return [{ transform: 'none' }, { transform: 'translateX(calc(100% + 24px))' }];
   return [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }];
 }
-export function openWin(d, btn) {
-  opener.set(d, btn || document.activeElement);
+/* ── shared element: the window grows out of the card that opened it ──
+   One box changing shape rather than a card and a window: the dialog starts drawn exactly
+   over the card's rectangle (translate + scale from its own top left) with the card's
+   corner, and opens out to its own place. Its contents arrive a beat later, so the
+   stretched first frames show surface, not squashed text. Closing runs it back into the
+   card if the card is still on screen. */
+const source = new WeakMap();
+function morphFrames(d, from) {
+  const a = from.getBoundingClientRect(), b = d.getBoundingClientRect();
+  if (!a.width || !b.width || a.bottom < 0 || a.top > innerHeight) return null;
+  const sx = a.width / b.width, sy = a.height / b.height;
+  return [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${sx},${sy})`, borderRadius: `${28 / sx}px / ${28 / sy}px` },
+          { transformOrigin: '0 0', transform: 'none', borderRadius: getComputedStyle(d).borderRadius }];
+}
+export function openWin(d, btn, from) {
+  opener.set(d, btn || document.activeElement); source.set(d, from || null);
   d.classList.remove('closing'); d.style.transform = ''; d.style.removeProperty('--scrim');
   if (!d.open) d.showModal();
-  if (!still) { const s = isSheet(d); d.animate(openFrames(d), { duration: s ? 520 : 480, easing: s ? 'cubic-bezier(.2,1.1,.3,1)' : 'cubic-bezier(.34,1.36,.64,1)' }) }
+  if (still) return;
+  const m = from && morphFrames(d, from);
+  if (m) {
+    d.animate(m, { duration: 560, easing: 'cubic-bezier(.2,.9,.22,1)' });
+    for (const c of d.children) c.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' });
+    return;
+  }
+  const s = isSheet(d); d.animate(openFrames(d), { duration: s ? 520 : 480, easing: s ? 'cubic-bezier(.2,1.1,.3,1)' : 'cubic-bezier(.34,1.36,.64,1)' });
 }
 export function closeWin(d) {
   if (!d.open || d.classList.contains('closing')) return; d.classList.add('closing');
   const done = () => { d.classList.remove('closing'); d.close(); d.style.transform = ''; d.style.removeProperty('--scrim'); const b = opener.get(d); if (b && b.isConnected) b.focus({ preventScroll: true }) };
   if (still) return done();
+  const from = source.get(d), m = from && from.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && morphFrames(d, from);
+  if (m) {
+    for (const c of d.children) c.animate([{ opacity: 1 }, { opacity: 0, offset: .4 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    const a = d.animate(m.slice().reverse(), { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    a.onfinish = () => { a.cancel(); d.getAnimations({ subtree: true }).forEach(x => x.cancel()); done() };
+    return;
+  }
   const s = isSheet(d), a = d.animate(closeFrames(d), { duration: s ? 260 : d.dataset.side != null ? 240 : 180, easing: OUT_IN, fill: 'forwards' });
   a.onfinish = () => { a.cancel(); done() };
 }

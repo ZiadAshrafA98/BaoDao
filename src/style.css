@@ -5,7 +5,7 @@
    TYPE: Onest at Apple weights (600 headlines, tight tracking), Zhi Mang Xing for the Chinese names.
    Light mode only. */
 :root{color-scheme:light;
---bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--ink2:#424245;--mute:#6e6e73;--line:#d2d2d7;--soft:#f5f5f7;--fill:#e8e8ed;
+--bg:#f8f6f3;--card:#f0ebe8;--sheet:#fcfbf9;--ink:#1d1d1f;--ink2:#433f3e;--mute:#706a68;--line:#ddd5d1;--soft:#f3eeeb;--fill:#e8e1de;
 --red:#d0101e;--redh:#b80d1a;--new:#b64400;--focus:#0071e3;
 --r-tile:28px;--r-ctl:12px;--ease:cubic-bezier(.28,.11,.32,1);
 --out:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1);--spring-soft:cubic-bezier(.34,1.36,.64,1)}
@@ -65,12 +65,12 @@ section.menu{padding-block:clamp(64px,9vw,120px) clamp(40px,6vw,72px)}
 .filters button:hover{border-color:var(--ink2)}
 .filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.card{background:var(--card);border-radius:var(--r-tile);padding:28px 28px 24px;display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;cursor:pointer;transition:box-shadow .4s var(--ease),transform .4s var(--ease);position:relative}
-.card:hover{box-shadow:0 4px 30px rgb(0 0 0/.08);transform:translateY(-2px)}
+.card{background:var(--card);border-radius:var(--r-tile);padding:28px 28px 24px;display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;cursor:pointer;transition:background-color .35s var(--ease);position:relative;contain:layout paint}
+.card:hover{background:color-mix(in srgb,var(--card) 82%,#e2d6d2)}
 .card .top{min-height:0}
 .card .rec{font-size:12px;font-weight:500;color:var(--new);margin-bottom:4px;min-height:18px}
 .card h3{margin:0;font-size:24px;line-height:1.17;letter-spacing:-.025em;font-weight:600}
-.card .zh{font-size:22px;color:var(--red);line-height:1.3}
+.card .zh{font-size:22px;color:color-mix(in srgb,var(--red) 55%,var(--mute));line-height:1.3}
 .media{position:relative;margin:6px -8px 8px}.media canvas,.media img{width:100%;aspect-ratio:19/16;display:block}
 .media img{display:none;object-fit:cover;border-radius:18px}.media.photo img{display:block}.media.photo canvas{display:none}
 .swap{position:absolute;right:8px;top:0;min-height:30px;padding:0 12px;border-radius:99px;border:0;background:rgb(232 232 237/.85);backdrop-filter:blur(8px);font-size:12px;font-weight:500;color:var(--ink2);opacity:0;transition:opacity .25s}
@@ -81,8 +81,8 @@ section.menu{padding-block:clamp(64px,9vw,120px) clamp(40px,6vw,72px)}
 .facts b{display:block;color:var(--ink);font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.3}
 .cfoot{display:flex;align-items:center;justify-content:space-between;margin-top:20px;gap:10px}
 .price{font-size:17px;font-weight:500;white-space:nowrap}
-.plus{min-height:36px;padding:0 18px;border-radius:99px;border:0;background:var(--red);color:#fff;font-size:14px;font-weight:500;transition:background .2s}
-.plus:hover{background:var(--redh)}
+.plus{min-height:36px;padding:0 18px;border-radius:99px;border:0;background:var(--ink);color:#fff;font-size:14px;font-weight:500;transition:background .2s}
+.plus:hover{background:#000}
 .chili{color:var(--red);letter-spacing:1px;font-size:11px;vertical-align:2px}.chili s{opacity:.22;text-decoration:none}
 .empty{color:var(--mute)}
 .fine{font-size:12px;color:var(--mute);margin:8px 0;line-height:1.45;letter-spacing:-.01em}
@@ -154,7 +154,7 @@ dialog.closing::backdrop{opacity:0}dialog.dragging::backdrop{transition:none}
 .buy .pill{flex:1}
 
 /* cart */
-#cart{margin:0 0 0 auto;height:100dvh;max-height:100dvh;max-width:440px;border-radius:var(--r-tile) 0 0 var(--r-tile)}
+#cart{margin:12px 12px 12px auto;height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);max-width:440px;border-radius:var(--r-tile)}
 .cin{display:flex;flex-direction:column;height:100%}
 .chead{padding:22px 24px 12px;display:flex;justify-content:space-between;align-items:center}
 .chead h2{margin:0;font-size:28px;letter-spacing:-.03em;font-weight:600}
@@ -257,3 +257,91 @@ button:disabled{opacity:.4;cursor:not-allowed;scale:1}
 .vseg .thumb{top:3px;height:calc(100% - 6px)}
 .view{overflow:hidden}.sheet{overflow-x:hidden}
 @media(max-width:620px){#cart .cin{height:auto}#cart .cbody{flex:0 1 auto;min-height:0}}
+
+/* ══ phase 1: surfaces, nav, hero, cards, cart ══════════════════════════════
+   Warm off-white page, cards a step darker with a faint red undertone, windows on the
+   lightest surface. Red only where the eye should land: the main actions and the brand. */
+dialog,.how{background:var(--sheet)}
+dialog#dish .view{background:var(--soft)}
+.tile,.ci .step,.step,.seg,.fld :is(input,textarea){background-color:var(--soft)}
+.fld :is(input,textarea):focus{background:#fff}
+.how{background:var(--card)}
+
+/* header: a floating frosted island, inset from the page edges */
+header{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:10px max(12px,2vw) 0}
+.bar{max-width:1180px;margin:auto;height:54px;padding:0 8px 0 14px;border-radius:99px;background:rgb(252 251 249/.78);
+backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 0 0 1px rgb(60 30 20/.07),0 8px 24px -16px rgb(60 30 20/.25)}
+.brand{gap:10px}.brand .zh{font-size:18px;color:var(--red);margin-left:-2px}
+nav{margin:0 auto}nav a{font-size:14px}
+.cartbtn{margin:0}
+@media(max-width:620px){.bar{justify-content:space-between}.cartbtn{display:none}nav{display:flex;margin:0}nav a{padding:8px 10px;font-size:13px}nav a+a{display:none}}
+
+/* hero: the dish line and its hook sit in a fixed box, so nothing below ever moves */
+.pickinfo{height:96px;margin:14px auto 0;max-width:44ch;display:flex;flex-direction:column;align-items:center}
+.hero .pickname{margin:0;height:34px}
+.hero .hook{margin:4px auto 0;font-size:15px;line-height:1.4;color:var(--mute);height:2.8em;max-width:40ch;text-wrap:balance}
+.heroact{height:52px;margin-top:10px;flex-wrap:nowrap}
+.heroact .p{min-width:84px;text-align:right;font-variant-numeric:tabular-nums}
+#heroAdd{min-width:156px}#heroMore{min-width:150px}
+@media(max-width:520px){.heroact{gap:8px}#heroMore{min-width:0}.heroact .p{min-width:64px}}
+.stage{will-change:transform}
+
+/* spice: a word and chili marks */
+.spice{display:inline-flex;align-items:center;gap:2px;font-weight:600;color:var(--red);font-size:12px;letter-spacing:-.01em;white-space:nowrap}
+.spice i{display:inline-flex;width:13px;height:13px}.spice svg{width:100%;height:100%;fill:currentColor}
+.spice em{font-style:normal;margin-left:4px}
+.spice.none{color:var(--mute);font-weight:500}
+.facts .spice{font-size:12px;height:22px;margin-top:1px}
+.spice.big{font-size:15px;gap:3px;margin-top:8px}.spice.big i{width:18px;height:18px}.spice.big i:not(.on){color:var(--fill)}
+.spice.big em{display:block;width:100%;margin:6px 0 0;color:var(--ink);font-weight:600}
+.spice.big{flex-wrap:wrap}
+.tile.spicet .spice.none{font-size:17px;color:var(--ink);margin-top:10px}
+
+/* allergens on every card */
+.alg{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.alg span{font-size:11px;padding:3px 8px;border-radius:99px;background:rgb(255 255 255/.55);color:var(--ink2)}
+.alg span.warn{background:rgb(208 16 30/.1);color:var(--red);font-weight:600}
+.filters{align-items:center}.fsep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.rec.new{color:var(--ink2);font-weight:600;letter-spacing:.01em}
+.rec.new::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:1px}
+.media.still img{display:block}.media.still canvas{display:none}
+
+/* the card's Add, and the stepper it morphs into */
+.cadd{display:flex;justify-content:flex-end;overflow:hidden;border-radius:99px}
+.cstep{display:flex;align-items:center;height:36px;border-radius:99px;background:var(--ink);color:#fff}
+.cstep button{width:34px;height:36px;border:0;background:none;color:inherit;font-size:18px;display:grid;place-items:center}
+.cstep button.bin{color:#ff8a92}
+.cstep output{min-width:18px;text-align:center;font-weight:600;font-size:15px}
+
+/* dish sheet: a note field above Add, and dishes without a 3D plate show their photo */
+.dnote{margin-top:2px}.dnote textarea{min-height:52px}
+.view.nomodel .vbar{display:none}
+
+/* cart: notes on a line */
+.cmain{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.cnote{font-size:13px;color:var(--ink2);background:var(--soft);border-radius:8px;padding:3px 8px;margin-top:4px;max-width:100%;overflow-wrap:anywhere}
+.nbtn{border:0;background:none;padding:4px 0 0;font-size:13px;color:var(--red);cursor:pointer}
+.ned{padding:0 0 14px;border-bottom:1px solid var(--fill)}.ned .fld{margin-top:0}
+.nact{display:flex;gap:4px;margin-top:6px}.nact .link{width:auto;flex:none;padding:0 10px;min-height:36px}
+
+/* sheets: a skirt below the window, so an overshoot or a drag never shows the page under it */
+dialog{overflow:visible}
+dialog::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 2px);height:140px;background:inherit;pointer-events:none}
+@media(min-width:821px){#dish::after{display:none}}
+@media(min-width:621px){#cart::after{display:none}}
+dialog::backdrop{background:rgb(40 20 15/.3)}
+.grab{background:var(--line);width:36px}
+
+/* splash: the mark, briefly, then the page */
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--bg);transition:opacity .6s var(--out),visibility 0s .6s}
+#splash.out{opacity:0;visibility:hidden}
+.sp-in{display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .6s var(--out),filter .6s var(--out)}
+#splash.out .sp-in{transform:translateY(-14px) scale(.96);filter:blur(6px)}
+.sp-in img{width:72px;height:72px;animation:sp-pop .7s var(--spring) both}
+.sp-in .zh{font-size:44px;color:var(--red);line-height:1.1;margin-top:10px;animation:sp-rise .7s var(--out) .12s both}
+.sp-name{font-weight:600;font-size:15px;letter-spacing:.02em;color:var(--ink2);animation:sp-rise .7s var(--out) .22s both}
+@keyframes sp-pop{from{transform:scale(.6);opacity:0}}
+@keyframes sp-rise{from{transform:translateY(10px);opacity:0;filter:blur(4px)}}
+footer a{color:var(--ink);text-decoration:none;font-weight:500}footer a:hover{text-decoration:underline}
+@media(prefers-reduced-motion:reduce){#splash{display:none}}
+.vseg[hidden]{display:none}

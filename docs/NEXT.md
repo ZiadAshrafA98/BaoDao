@@ -16,7 +16,8 @@ What the references change:
 
 ## The list, in phases
 
-### Phase 1: UI only (no 3D work)
+### Phase 1: UI only (no 3D work) — DONE
+All of items 1 to 13 are in. Not done in phase 1: the Bencho component ports (none were needed for the items), and a full device test of the flicker fix (cards no longer move on hover and are paint-contained; the 3D models are built once per view and reused).
 1. Colour and surfaces: warm off-white page background instead of pure white; menu cards and raised panels a slightly darker soft grey with a faint red undertone, separated without heavy borders or shadows; brand red only on primary actions, active states and key brand accents.
 2. Nav: redesign the top bar to feel more refined. On mobile, drop or simplify the top-right `Order 0` counter, since the floating bottom bar already does that job.
 3. Hero: plate glides up and settles instead of popping in, and switching dishes feels guided. **Fix the layout jump**: lock the hero action area so price or name length never moves `Add to order`. Show a short dish name plus a one-line description or ingredient hook before the action. Keep the current bold first-screen type.
