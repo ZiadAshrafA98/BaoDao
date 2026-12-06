@@ -25,16 +25,13 @@ function discAlpha() {
   x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 1.5, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
   return new THREE.CanvasTexture(c);
 }
-/* the seal: the round 饱到 sticker (cream rim, black face, red steam, brush 饱到, Bao Dao in gold), transparent outside the circle */
+/* the seal: the real Bao Dao sticker, which is the logo (the same image as the top bar's). Drawn up to 1024 px with smoothing
+   so it mipmaps cleanly; transparent outside its circle */
 function stickerTex() {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
-  x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); x.fillStyle = '#f4f1ea'; x.fill();
-  x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 44, 0, Math.PI * 2); x.fillStyle = '#141212'; x.fill();
-  x.strokeStyle = '#c8202a'; x.lineWidth = 30; x.lineCap = 'round';
-  for (const [cx, r] of [[S * .36, 88], [S * .56, 112], [S * .74, 76]]) { x.beginPath(); x.arc(cx, S * .78, r, Math.PI * 1.05, Math.PI * 1.95); x.stroke(); }
-  x.fillStyle = '#f4f1ea'; x.textAlign = 'center'; x.font = `400 ${S * .36}px "Zhi Mang Xing"`; x.fillText('饱到', S / 2, S * .56);
-  x.fillStyle = '#e8b04a'; x.font = `600 ${S * .07}px Onest`; x.fillText('Bao Dao', S / 2, S * .67);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const im = new Image(); im.onload = () => { x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, S, S); t.needsUpdate = true; }; im.src = import.meta.env.BASE_URL + 'logo.png';
+  return t;
 }
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
 const inOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;

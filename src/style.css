@@ -681,11 +681,14 @@ footer .social{margin:0;flex:none;margin-right:-8px}
 
 /* top bar: the section you are in. Its link turns red and bold and a zigzag is drawn under it. Each link is as wide as its
    bold self from the start (a hidden bold copy shares its grid cell), so the weight change moves nothing */
-nav a{position:relative;display:inline-grid;justify-items:center;transition:color .25s var(--out)}
-nav a::before{content:attr(data-t);content:attr(data-t) / "";grid-area:1/1;font-weight:600;visibility:hidden;height:0;overflow:hidden}
-nav a>span{grid-area:1/1;font-weight:400}
-nav a[aria-current]{color:var(--red)}nav a[aria-current]>span{font-weight:600}
+nav a{position:relative;display:inline-grid;justify-items:center;--nz:.55s cubic-bezier(.4,0,.2,1)}
+/* the regular label and a red bold copy share one grid cell (so the link is always as wide as its bold self) and crossfade,
+   in time with the zigzag drawing in, and back the same way when the section is left */
+nav a::before{content:attr(data-t);content:attr(data-t) / "";grid-area:1/1;font-weight:600;color:var(--red);opacity:0;transition:opacity var(--nz)}
+nav a>span{grid-area:1/1;font-weight:400;transition:opacity var(--nz)}
+nav a[aria-current]::before{opacity:1}nav a[aria-current]>span{opacity:0}
 nav a .zz{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);height:6px;overflow:visible;pointer-events:none}
-nav a .zz path{fill:none;stroke:var(--red);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:opacity .2s,stroke-dashoffset 0s .2s}
-nav a[aria-current] .zz path{opacity:1;stroke-dashoffset:0;transition:opacity 0s,stroke-dashoffset .6s cubic-bezier(.4,0,.2,1) .05s}
+/* drawn left to right on the way in, taken back right to left on the way out (hidden only once fully back, so no cap dot) */
+nav a .zz path{fill:none;stroke:var(--red);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset var(--nz),opacity .1s linear .5s}
+nav a[aria-current] .zz path{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset var(--nz),opacity 0s}
 @media(prefers-reduced-motion:reduce){nav a .zz path,nav a[aria-current] .zz path{transition:none}}
