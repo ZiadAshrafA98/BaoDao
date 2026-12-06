@@ -23,7 +23,7 @@ npm run build    # production build to dist/
   - `WHATSAPP` constant: kitchen WhatsApp, digits only, international format (201120776630, the only number the site shows)
   - App: hero swatch picker, menu filters, cards, dish sheet with exploded view, cart, checkout form, WhatsApp message builder
 - `src/hdri.js` Poly Haven studio HDRI (CC0, from @pmndrs/assets) as base64
-- `public/photos/` real dish photos cropped from `menu-source.pdf` (low resolution, about 430 px wide). The site uses the `*-square.jpg` versions: square crops centred on the plate, plate filling the frame, exposure and white balance matched across the set. Originals are kept next to them.
+- `public/photos/` dish photos supplied by the owner (2000 px originals, Dec 2026; they replaced the low-resolution crops from `menu-source.pdf`). The site uses the `*-square.jpg` versions: 1200 px square crops centred on the plate, plate filling the frame. `<id>.jpg` is the whole photo at 1600 px.
 - `menu-source.pdf` the restaurant's printed menu, source of truth for dishes and prices
 
 ## Design decisions
