@@ -146,10 +146,12 @@ export function closeWin(d) {
     const tgt = from.target, lv = from.media && from.media.isConnected && livePlate(from, true);
     if (lv) {
       from.media.style.visibility = 'hidden';
+      /* the card's words wait, then rise back in once the plate has landed, instead of popping in */
+      card.classList.add('m-back');
       const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
       const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor];
       const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
-      a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel() };
+      a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel(); requestAnimationFrame(() => card.classList.remove('m-back')) };
       return;
     }
     if (from.media && tgt && from.media.isConnected) {

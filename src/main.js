@@ -6,8 +6,8 @@ import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@f
 import './style.css';
 
 /* Kitchen WhatsApp, international format, digits only. The only number the site shows. */
-const WHATSAPP = '201120776630';
-const WA_SHOWN = '+20 11 2077 6630';
+const WHATSAPP = '201032800465';
+const WA_SHOWN = '+20 10 3280 0465';
 const B=import.meta.env.BASE_URL;/* site root, so photos load under /BaoDao/ on GitHub Pages */
 /* a dish's choices: the first is the default, `fee` is added to the price */
 const RICE=[{k:'rice',l:'Steamed rice'},{k:'noodles',l:'Noodles',fee:20}];
@@ -53,9 +53,22 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
 const hero={rot:-.4,id:'yuxiang',rise:0,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
 const cache={hero:{},card:{},dish:{}};
 const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=build(id,o));
-function setHero(id){setPick(id);if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;/* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other */if(heroModel){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1;hero.slide=1}else hero.rise=1;hero.id=id;heroModel=next;heroModel.position.x=0;heroS.add(heroModel)}
-function setPick(id){hero.id=id;const d=byId[id];blurSwap($('#heroPrice'),egp(d.price));blurSwap($('#heroName'),d.en);$('#heroZh').textContent=d.zh;blurSwap($('#heroHook'),d.hook);
-document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
+function setHero(id){const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
+if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
+/* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
+if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
+heroModel=next;heroModel.position.x=0;heroS.add(heroModel)}
+/* the hero's words: Chinese name, English name, description, then the price. Each has a fixed one-line (or two-line) box,
+   so nothing reflows. On a change the old words slide out toward the leaving plate and the new ones in with the new plate;
+   the new words are only put in while hidden, so they are never seen before their entrance */
+function paintPick(d){$('#heroZh').textContent=d.zh;$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').innerHTML='<span class="n">'+d.price.toLocaleString('en-US')+'</span><span class="c"> EGP</span>'}
+let pickT=0;
+function setPick(id,dir){const d=byId[id];document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+const els=[$('#heroPi'),$('#heroPrice')];if(!dir||still){paintPick(d);return}const t=++pickT,x=24*dir;
+els.forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+els[0].animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+els[1].animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})
+.finished.then(()=>{if(t!==pickT)return;paintPick(d);els.forEach((e,i)=>{e.getAnimations().forEach(a=>a.cancel());e.animate([{opacity:0,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*60,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'})})}).catch(()=>{})}
 const CW=760,CH=640;let cardR,cardS,cardCam;const cards=[];
 let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
 /* take apart and put together: one eased 0.9 s move between the two, from wherever it is */
@@ -88,7 +101,7 @@ function plateRect(model,cam,el){model.updateMatrixWorld(true);box3.setFromObjec
 for(let i=0;i<8;i++){v3.set(i&1?box3.max.x:box3.min.x,i&2?box3.max.y:box3.min.y,i&4?box3.max.z:box3.min.z).project(cam);const x=r.left+(v3.x*.5+.5)*r.width,y=r.top+(-v3.y*.5+.5)*r.height;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
 return{left:x0,top:y0,width:x1-x0,height:y1-y0}}
 /* the card's picture, placed so its plate lands exactly on the window's live plate (same size, same spot) */
-/* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){cc.rot=dish.rot;cc.dirty=true}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
+/* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){dish.hold=performance.now()+1500;dish.vel=0;cc.rot=dish.rot;cc.dirty=true}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
 function plateLanding(card,mr){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto)return null;
 fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();
 cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;const cv=card.querySelector('.media canvas');if(!cv)return null;
@@ -106,7 +119,7 @@ const egp=n=>n.toLocaleString('en-US')+' EGP';
 /* spice: an explicit word with chili marks, never bare dots */
 const CHILI='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.2c.4-.6 1.2-.7 1.6-.2.3.4.2.9-.2 1.2.9.4 1.6 1.3 1.6 2.6 0 3.6-3.9 7.9-9.6 8.2-.8 0-1.2-.9-.6-1.4 2.6-2.2 3.6-4.3 4.2-6.4.4-1.6 1.6-2.9 3.2-3.2l-.2-.8z"/></svg>';
 const SPICE=['Not spicy','Mild','Medium','Hot'];
-const spice=(n,big)=>n?'<span class="spice'+(big?' big':'')+'" aria-label="'+SPICE[n]+'">'+'<i class="on">'+CHILI+'</i>'.repeat(n)+(big?'<i>'+CHILI+'</i>'.repeat(3-n):'')+'<em>'+SPICE[n]+'</em></span>':'<span class="spice none">Not spicy</span>';
+const spice=(n,big)=>n?'<span class="spice'+(big?' big':'')+'" aria-label="'+SPICE[n]+'">'+('<i class="on">'+CHILI+'</i>').repeat(n)+(big?('<i>'+CHILI+'</i>').repeat(3-n):'')+'<em>'+SPICE[n]+'</em></span>':'<span class="spice none">Not spicy</span>';
 const store={get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 /* a cart line is one dish, one choice, one note: {id, o, q, n}. Older saved carts used `base`. */
 let cart=store.get('bd-cart',[]).filter(l=>byId[l.id]).map(l=>({id:l.id,o:l.o??(byId[l.id].opts?(l.base||defOpt(l.id)):''),q:l.q,n:l.n||''}));
@@ -124,7 +137,7 @@ function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt)
 
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
-$('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==hero.id)setHero(b.dataset.id)};
+$('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==hero.id)setHero(b.dataset.id)};setPick(hero.id,0);
 $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
@@ -133,11 +146,13 @@ const F=[['all','All',()=>true],['rice','With rice',d=>d.opts===RICE],['noodles'
 /* one kind of dish at a time, but any number of allergies at once: free-from chips stack */
 const free=new Set();
 function filters(){$('#filters').innerHTML=F.map((x,i)=>(x[3]&&!F[i-1][3]?'<i class="fsep" aria-hidden="true"></i>':'')+'<button data-f="'+x[0]+'" aria-pressed="'+(x[3]?free.has(x[0]):x[0]===f)+'">'+x[1]+'</button>').join('')}
-$('#filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=F.find(y=>y[0]===b.dataset.f);if(x[3]){free.has(x[0])?free.delete(x[0]):free.add(x[0])}else{if(x[0]===f)return;f=x[0]}filters();grid()};
+$('#filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=F.find(y=>y[0]===b.dataset.f);if(x[3]){free.has(x[0])?free.delete(x[0]):free.add(x[0])}else{if(x[0]===f)return;f=x[0]}filters();
+/* the menu re-sorts smoothly: cards that stay glide to their new places, the others fade out or in */
+if(document.startViewTransition&&!still)document.startViewTransition(()=>grid());else grid()};
 const io=new IntersectionObserver(es=>es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}}),{rootMargin:'120px'});
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
 function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));io.disconnect();cards.length=0;
-$('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
+$('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" style="view-transition-name:card-'+d.id+'" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false">Real photo</button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
@@ -311,7 +326,7 @@ $('#pkCopy').onclick=e=>{const b=e.currentTarget;navigator.clipboard.writeText(p
 addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
 
 /* ---------- page ---------- */
-document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});
+document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});document.querySelectorAll('[data-wa-icon]').forEach(a=>a.href='https://wa.me/'+WHATSAPP);
 /* the first visit of a session opens with 饱到 being written (index.html sets .intro before paint) */
 const intro=document.documentElement.classList.contains('intro');
 /* the intro runs from index.html; the 3D starts when 饱到 has landed (window.__introGate), so it never stalls the drawing */
