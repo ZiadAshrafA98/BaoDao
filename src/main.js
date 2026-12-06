@@ -50,7 +50,7 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
 /* ---------- 3D ----------
    Each view keeps one model per dish and reuses it. They used to be rebuilt on every filter
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
-const hero={rot:-.4,id:'yuxiang',rise:0,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
+const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
 const cache={hero:{},card:{},dish:{}};
 const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=build(id,o));
 function setHero(id){const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
@@ -89,7 +89,7 @@ let last=performance.now(),heroVisible=true;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
-hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
+if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
 for(const c of cards){if(!c.vis||c.photo||!c.model||!(c.dirty||c.hover&&!reduce))continue;c.dirty=false;if(c.hover)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
 if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
@@ -170,7 +170,7 @@ function paintCadd(el,anim){const id=el.dataset.id,l=lineOf(id),q=l?l.q:0;if(el.
 if(q&&was){tick(el.querySelector('output'),q);const m=el.querySelector('[data-cd="-1"]');m.innerHTML=q>1?'−':BIN;m.classList.toggle('bin',q<2);el.querySelector('[data-cd="1"]').disabled=q>=20;return}
 const w0=el.offsetWidth;
 el.innerHTML=q?'<div class="cstep"><button data-cd="-1" class="'+(q<2?'bin':'')+'" aria-label="Remove one">'+(q>1?'−':BIN)+'</button><output class="tk"></output><button data-cd="1" aria-label="Add one">+</button></div>':
-'<button class="plus" data-add="'+id+'" aria-label="Add '+esc(byId[id].en)+' to order">Add</button>';
+'<button class="plus" data-add="'+id+'" aria-label="Add '+esc(byId[id].en)+' to order"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>Add</button>';
 if(q)tick(el.querySelector('output'),q);
 if(anim&&!still&&w0){const w1=el.offsetWidth;el.animate([{width:w0+'px'},{width:w1+'px'}],{duration:420,easing:'cubic-bezier(.34,1.36,.64,1)'});
 el.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:300,easing:'ease-out'})}}
@@ -332,7 +332,7 @@ const intro=document.documentElement.classList.contains('intro');
 /* the intro runs from index.html; the 3D starts when 饱到 has landed (window.__introGate), so it never stalls the drawing */
 
 filters();
-if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
+if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();
 /* modelled dishes load after the page is up; swap them in where they are showing */
