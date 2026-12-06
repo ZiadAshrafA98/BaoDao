@@ -1,7 +1,7 @@
 /* The delivery bag in the order finale (tools/blender/bag.py -> public/models/bag.glb): the body of the
    owner's kraft bag with a new paper sleeve, "Top", standing open above it. The order drops in through the
    open top; then the sleeve's sides fold in, its walls flatten together and it rolls down toward the front
-   into a tight roll, and the 饱到 label strip seals the roll down onto the bag's face. Edit order runs it back open.
+   into a tight roll, and the round 饱到 sticker seals the roll down onto the bag's face. Edit order runs it back open.
    The sleeve is moved here, vertex by vertex, from its open rest shape: fold (0..1), then roll (0..1).
    饱到 / Bao Dao are printed in the browser (where the brush font lives) onto the "Print" layer.
    The site shows only the WhatsApp number, so the bag carries the brand alone. Renders only while open. */
@@ -19,15 +19,15 @@ function printTex() {
   x.font = `600 ${S * .07}px Onest`; x.fillText('Bao', S / 2, at(.32)); x.fillText('Dao', S / 2, at(.25));
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-/* the seal: a dark label strip, 饱到 on the part that sits on the front of the roll (at `mark` along it), and a thin red rule on the tail that lies on the bag */
-function stickerTex(w, len, mark) {
-  const W = 256, H = Math.round(W * len / w), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), u = W / w;
-  const rr = (x0, y0, ww, hh, r) => { x.beginPath(); x.roundRect(x0, y0, ww, hh, r) };
-  rr(2, 2, W - 4, H - 4, 26); x.fillStyle = '#f4f1ea'; x.fill();
-  rr(12, 12, W - 24, H - 24, 18); x.fillStyle = '#161313'; x.fill();
-  x.fillStyle = '#f4f1ea'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `400 ${W * .36}px "Zhi Mang Xing"`; x.fillText('饱到', W / 2, mark * u);
-  x.fillStyle = '#c8202a'; x.fillRect(W * .3, H - 60, W * .4, 6);
+/* the seal: the round 饱到 sticker (cream rim, black face, red steam, brush 饱到, Bao Dao in gold), transparent outside the circle */
+function stickerTex() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); x.fillStyle = '#f4f1ea'; x.fill();
+  x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 44, 0, Math.PI * 2); x.fillStyle = '#141212'; x.fill();
+  x.strokeStyle = '#c8202a'; x.lineWidth = 30; x.lineCap = 'round';
+  for (const [cx, r] of [[S * .36, 88], [S * .56, 112], [S * .74, 76]]) { x.beginPath(); x.arc(cx, S * .78, r, Math.PI * 1.05, Math.PI * 1.95); x.stroke(); }
+  x.fillStyle = '#f4f1ea'; x.textAlign = 'center'; x.font = `400 ${S * .36}px "Zhi Mang Xing"`; x.fillText('饱到', S / 2, S * .56);
+  x.fillStyle = '#e8b04a'; x.font = `600 ${S * .07}px Onest`; x.fillText('Bao Dao', S / 2, S * .67);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -102,21 +102,23 @@ export async function createBag(canvas, base) {
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
   }
 
-  /* the sticker: a label strip that really seals it, as on a real takeaway bag. It starts on the front of the
-     roll, wraps under it, crosses taut to the folded front wall and runs down onto the bag's face below the fold.
+  /* the sticker: the big round 饱到 seal, pressed on so it really closes the bag, as on a real takeaway bag: draped over
+     the front of the roll, wrapped under it, taut across the fold and down onto the bag's face.
      The path is taken from the sealed shape itself (place() at fold 1, roll 1), in the Top mesh's own space */
-  const SW = .2, sEnd = L - LMAX, RS = R0 + .012, yc = sEnd, zc = PLANE + R0, fz = D / 2;
+  const DIA = .78, sEnd = L - LMAX, RS = R0 + .012, yc = sEnd, zc = PLANE + R0, fz = D / 2;
   const path = [];
-  for (let k = 0; k <= 24; k++) { const f = THREE.MathUtils.degToRad(64 - k * (64 + 108) / 24); path.push([yc + RS * Math.sin(f), zc + RS * Math.cos(f)]) }
+  for (let k = 0; k <= 24; k++) { const f = THREE.MathUtils.degToRad(110 - k * (110 + 108) / 24); path.push([yc + RS * Math.sin(f), zc + RS * Math.cos(f)]) }
   for (let k = 0; k <= 16; k++) { const sv = .13 * (1 - k / 16); place(0, sv, fz, 1, 1, tmp0); path.push([tmp0[1], tmp0[2] + .008]) }
-  for (let k = 1; k <= 3; k++) path.push([-k * .02, fz + .008]);
+  for (let k = 1; k <= 12; k++) path.push([-k * .025, fz + .008]);
   const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
   const LEN = cum[cum.length - 1], at = d => { let k = 1; while (k < cum.length - 1 && cum[k] < d) k++; const t = (d - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]); return [path[k - 1][0] + (path[k][0] - path[k - 1][0]) * t, path[k - 1][1] + (path[k][1] - path[k - 1][1]) * t] };
-  const sg = new THREE.PlaneGeometry(SW, LEN, 6, 80), sp = sg.attributes.position;
+  /* the disc's top edge starts up on the face of the roll; it spans the folded top and its bottom laps over the edge onto the bag's face */
+  const DC = RS * THREE.MathUtils.degToRad(110 - 50) + DIA / 2;
+  const sg = new THREE.PlaneGeometry(DIA, DIA, 32, 64), sp = sg.attributes.position;
   const px = CX, py = yc + Y0, pz = zc + RS + CZ; /* the front of the roll: the sticker settles from here */
-  for (let i = 0; i < sp.count; i++) { const [y, z] = at(LEN / 2 - sp.getY(i)); sp.setXYZ(i, CX + sp.getX(i) - px, y + Y0 - py, z + CZ - pz) }
+  for (let i = 0; i < sp.count; i++) { const [y, z] = at(DC - sp.getY(i)); sp.setXYZ(i, CX + sp.getX(i) - px, y + Y0 - py, z + CZ - pz) }
   sg.computeVertexNormals();
-  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(SW, LEN, RS * THREE.MathUtils.degToRad(64)), transparent: true, roughness: .45, clearcoat: .4, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }));
+  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(), transparent: true, depthWrite: false, roughness: .45, clearcoat: .4, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }));
   sticker.castShadow = false; sticker.receiveShadow = true;
   const hold = new THREE.Group(); hold.position.set(px, py, pz); hold.add(sticker); top.add(hold); hold.visible = false;
 
