@@ -674,3 +674,7 @@ footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 .fnote{display:flex;flex-wrap:wrap;gap:6px 24px;min-width:0}
 footer .social{margin:0;flex:none;margin-right:-8px}
 @media(max-width:720px){footer .wrap{flex-direction:column;align-items:flex-start;gap:16px}.fnote{flex-direction:column;align-items:flex-start;gap:6px}footer .social{margin:0 0 0 -8px}}
+/* finale: Copy order text is a real tertiary button, full width under the two actions: no fill, a soft fill on hover */
+#pack #pkCopy{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;min-height:46px;margin:8px 0 0;padding:0 16px;border-radius:99px;font-size:15px;font-weight:500;color:var(--ink);text-decoration:none;transition:background-color .2s var(--out),color .2s,scale .16s var(--out)}
+#pack #pkCopy:hover{background:var(--fill);text-decoration:none}
+#pack #pkCopy.ok{color:#1f8a4c}
