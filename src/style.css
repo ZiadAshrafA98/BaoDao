@@ -602,3 +602,7 @@ dialog#dish.m-hide>.sheet{opacity:1}
 dialog#dish .side,dialog#dish .view>:not(canvas){transition:opacity .3s var(--out)}
 dialog#dish.m-hide .side,dialog#dish.m-hide .view>:not(canvas){opacity:0;transition:opacity .12s ease-out}
 dialog#dish.morphing .sheet,dialog#dish.morphing .view{overflow:visible}
+
+/* the dish window scrolls without a visible scrollbar on desktop, so its width never changes while it opens or
+   closes (a scrollbar coming and going resized the plate view, and a resized canvas is blank for a frame) */
+@media(min-width:821px){#dish .sheet{scrollbar-width:none}#dish .sheet::-webkit-scrollbar{display:none}}

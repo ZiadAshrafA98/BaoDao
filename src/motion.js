@@ -110,7 +110,9 @@ export function openWin(d, btn, from) {
   if (clip) {
     d.classList.add('morphing'); hideIn(d, true);
     const tgt = from.target; if (tgt) tgt.style.opacity = 0;
-    d.animate([{ clipPath: clip[0] }, { clipPath: clip[1] }], { duration: 560, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
+    /* the surface starts as the card itself, in the card's colour, and becomes the window as it grows */
+    const bg = [getComputedStyle(from.card).backgroundColor, getComputedStyle(d).backgroundColor];
+    d.animate([{ clipPath: clip[0], backgroundColor: bg[0] }, { clipPath: clip[1], backgroundColor: bg[1] }], { duration: 560, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
     setTimeout(() => hideIn(d, false), 300);
     /* the live plate itself travels from the card, on the same curve as the clip, so there is only ever one plate */
     const lv = livePlate(from, false);
@@ -145,7 +147,8 @@ export function closeWin(d) {
     if (lv) {
       from.media.style.visibility = 'hidden';
       const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
-      const a = d.animate([{ clipPath: clip[1] }, { clipPath: clip[0] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
+      const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor];
+      const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
       a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel() };
       return;
     }

@@ -328,6 +328,8 @@ const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new T
 export function renderer(canvas,scene,cam){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
 const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();r.draw=()=>r.render(scene,cam);return r}
-export function fit(r,cam,el){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+/* resizing a canvas wipes it, so only resize when the size really changed, and draw again straight away (no blank frame) */
+export function fit(r,cam,el){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const pr=Math.min(devicePixelRatio,1.5),c=r.domElement;
+if(c.width===Math.floor(w*pr)&&c.height===Math.floor(h*pr)&&Math.abs(cam.aspect-w/h)<1e-6)return;r.setPixelRatio(pr);r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
 /* pull the camera back on narrow screens so the whole plate stays in frame */
-const u=cam.userData;u.k=Math.max(1,(u.minAspect||0)/cam.aspect);if(u.base){cam.position.copy(u.base).multiplyScalar(u.k);cam.lookAt(u.target)}}
+const u=cam.userData;u.k=Math.max(1,(u.minAspect||0)/cam.aspect);if(u.base){cam.position.copy(u.base).multiplyScalar(u.k);cam.lookAt(u.target)}if(r.draw)r.draw()}
