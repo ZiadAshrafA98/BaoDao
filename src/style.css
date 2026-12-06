@@ -519,3 +519,10 @@ dialog.morphing{box-shadow:none!important}
 .tl .b,#explode.on .tl .a{opacity:0;filter:blur(3px);transform:translateY(4px)}
 #explode.on .tl .b{opacity:1;filter:none;transform:none}
 @media(min-width:821px){.vbar{bottom:18px}}
+/* real phones: swapped text may wrap (only buttons keep one line), and nothing may widen the page,
+   or the phone zooms the whole site out to fit it */
+.bs-in,.bs-out{white-space:normal}
+button .bs-in,button .bs-out,a .bs-in,a .bs-out{white-space:nowrap}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip}
+.mbar .pill{min-width:0;white-space:nowrap}
