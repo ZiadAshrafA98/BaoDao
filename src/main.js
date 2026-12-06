@@ -90,7 +90,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
 if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
-for(const c of cards){if(!c.vis||c.photo||!c.model||!(c.dirty||c.hover&&!reduce))continue;c.dirty=false;if(c.hover)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
+for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
 if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
 const e=explodeT;for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
@@ -101,7 +101,7 @@ function plateRect(model,cam,el){model.updateMatrixWorld(true);box3.setFromObjec
 for(let i=0;i<8;i++){v3.set(i&1?box3.max.x:box3.min.x,i&2?box3.max.y:box3.min.y,i&4?box3.max.z:box3.min.z).project(cam);const x=r.left+(v3.x*.5+.5)*r.width,y=r.top+(-v3.y*.5+.5)*r.height;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
 return{left:x0,top:y0,width:x1-x0,height:y1-y0}}
 /* the card's picture, placed so its plate lands exactly on the window's live plate (same size, same spot) */
-/* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){dish.hold=performance.now()+1500;dish.vel=0;cc.rot=dish.rot;cc.dirty=true}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
+/* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){dish.hold=performance.now()+1500;dish.vel=0;cc.rot=dish.rot;cc.dirty=true;/* the card's own hover spin waits until the plate has landed, so both plates stop at the same turn */cc.hold=performance.now()+1100}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
 function plateLanding(card,mr){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto)return null;
 fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();
 cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;const cv=card.querySelector('.media canvas');if(!cv)return null;
@@ -154,7 +154,7 @@ const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).jo
 function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));io.disconnect();cards.length=0;
 $('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" style="view-transition-name:card-'+d.id+'" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
-'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false">Real photo</button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
+'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>'}).join('')
 :'<p class="empty">No dishes match all of these. Try turning one filter off.</p>';
@@ -175,7 +175,7 @@ if(q)tick(el.querySelector('output'),q);
 if(anim&&!still&&w0){const w1=el.offsetWidth;el.animate([{width:w0+'px'},{width:w1+'px'}],{duration:420,easing:'cubic-bezier(.34,1.36,.64,1)'});
 el.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:300,easing:'ease-out'})}}
 function syncCards(){document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,true))}
-$('#grid').addEventListener('click',e=>{const sw=e.target.closest('[data-swap]');if(sw){e.stopPropagation();const m=sw.parentElement,on=!m.classList.contains('photo');m.classList.toggle('photo',on);blurSwap(sw,on?'3D model':'Real photo');sw.setAttribute('aria-pressed',on);const c=cards.find(c=>c.el===sw.closest('.card'));if(c){c.photo=on;c.dirty=true}return}
+$('#grid').addEventListener('click',e=>{const sw=e.target.closest('[data-swap]');if(sw){e.stopPropagation();const m=sw.parentElement,on=!m.classList.contains('photo');m.classList.toggle('photo',on);sw.setAttribute('aria-pressed',on);sw.setAttribute('aria-label',on?'Show the 3D model':'Show the real photo');const c=cards.find(c=>c.el===sw.closest('.card'));if(c){c.photo=on;c.dirty=true}return}
 const a=e.target.closest('[data-add]');if(a){e.stopPropagation();return addItem(a.dataset.add,defOpt(a.dataset.add),1)}
 const s=e.target.closest('[data-cd]');if(s){e.stopPropagation();if(s.disabled)return;const id=s.closest('.cadd').dataset.id,l=lineOf(id);if(l){l.q=Math.min(20,l.q+ +s.dataset.cd);save()}return}
 if(e.target.closest('.cadd'))return;const o=e.target.closest('[data-open]');if(o)openDish(o.dataset.open,false,o)});
@@ -205,7 +205,7 @@ const card=from&&from.classList.contains('card')&&matchMedia('(min-width:821px)'
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
-let dPhoto=false;function setView(p,anim){dPhoto=p;$('#view').classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
+let dPhoto=false;function setView(p,anim){dPhoto=p;const v=$('#view');if(!anim){v.classList.add('snap');requestAnimationFrame(()=>requestAnimationFrame(()=>v.classList.remove('snap')))}v.classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
 function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo);b.setAttribute('aria-pressed',!!explodeTo)}
 $('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
@@ -220,7 +220,7 @@ if(n){$('#dNote').value=''}if(cur.q>1){cur.q=1;paintAdd()}}});
 
 /* ---------- cart ---------- */
 const cartDlg=$('#cart');let stage='items',tried=false,draft=null;const me=store.get('bd-me',null);wireWin(cartDlg);
-const openCart=e=>{stage='items';tried=false;paintCart();openWin(cartDlg,e&&e.currentTarget);stagger([...$('#cBody').children,...$('#cFoot').children])};$('#openCart').onclick=openCart;$('#mbarBtn').onclick=openCart;
+const openCart=e=>{if(gl&&!bagP)(window.requestIdleCallback||setTimeout)(()=>prepBag().catch(()=>{}),{timeout:1500});stage='items';tried=false;paintCart();openWin(cartDlg,e&&e.currentTarget);stagger([...$('#cBody').children,...$('#cFoot').children])};$('#openCart').onclick=openCart;$('#mbarBtn').onclick=openCart;
 const lineName=l=>{const o=opt(l.id,l.o);return byId[l.id].en+(o?' ('+o.l.toLowerCase()+')':'')};
 const minus=l=>l.q>1?'<span aria-hidden="true">−</span>':BIN;
 function paintLine(row,l){tick(row.querySelector('output'),l.q);const m=row.querySelector('[data-d="-1"]');
@@ -293,23 +293,25 @@ $('#pkRcpt').innerHTML='<div class="rc-head"><span>Bao Dao <span class="zh">饱�
 '<div class="rc-sum"><div><span>Subtotal, '+n+(n===1?' item':' items')+'</span><span>'+egp(total())+'</span></div><div><span>Delivery</span><span>Confirmed on WhatsApp</span></div><div class="tot"><span>Total</span><span>'+egp(total())+'</span></div></div>'}
 /* the finale: first only the bag, filling the window, while the order goes in; once it is sealed
    the bag glides to the middle of the left half and the receipt slides in from the right */
+/* the bag (model, paper textures, its own graphics context) is prepared in the background as soon as the order window opens, so Pack my order never waits on a download */
+let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
 receipt();packDlg.classList.remove('sealed','nogl','out');packDlg.classList.add('scene');
 openWin(packDlg);
 if(!gl){packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}
-if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}try{bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'))}catch(e){console.error(e);packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}}
+if(!bag){try{await prepBag()}catch(e){console.error(e);packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}}
 bag.resize();bag.reset(false);bag.start();
 if(still){bag.reset(true);packDlg.classList.remove('scene');seal(true);return}
 await new Promise(r=>setTimeout(r,420));
 /* each card drops from above into the top of the bag, shrinking and fading as it goes in */
 const fly=$('#pkFly'),m=bag.mouth(),W=fly.clientWidth;fly.innerHTML='';
 const lines=cart.slice(0,8);
-await Promise.all(lines.map((l,i)=>new Promise(done=>{const im=document.createElement('img');im.src=byId[l.id].photo;im.alt='';fly.appendChild(im);
+await Promise.all(lines.map((l,i)=>new Promise(done=>{const im=document.createElement('img');im.decoding='async';im.src=byId[l.id].photo;im.alt='';fly.appendChild(im);
 const sx=W*(.2+.6*(lines.length>1?i/(lines.length-1):.5)),rot=(i%2?1:-1)*(8+i*3);
-const a=im.animate([{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) scale(1)`,opacity:1},
+const a=im.animate([{transform:`translate(${sx-36}px,-150px) rotate(${rot}deg) scale(1)`,opacity:0},{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) scale(1)`,opacity:1,offset:.12},
 {transform:`translate(${m.x-36}px,${m.y-130}px) rotate(${rot/3}deg) scale(1)`,opacity:1,offset:.62},
-{transform:`translate(${m.x-36}px,${m.y-36}px) rotate(0deg) scale(.32)`,opacity:0}],{duration:1050,delay:i*260,easing:'cubic-bezier(.5,0,.35,1)',fill:'forwards'});
+{transform:`translate(${m.x-36}px,${m.y-36}px) rotate(0deg) scale(.32)`,opacity:0}],{duration:1050,delay:i*260,easing:'cubic-bezier(.5,0,.35,1)',fill:'both'});
 a.onfinish=()=>{im.remove();bag.take();done()}})));
 await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
 function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';setTimeout(()=>{const sc=$('.pk-scroll');sc.classList.toggle('more',sc.scrollHeight>sc.clientHeight+1)},950);

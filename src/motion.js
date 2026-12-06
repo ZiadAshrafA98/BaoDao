@@ -63,7 +63,7 @@ function closeFrames(d) {
    live 3D view stays hidden until it lands, then the two cross over, so there is only ever one plate.
    The window's content fades in once the surface is nearly full size. Closing runs it back. */
 const source = new WeakMap();
-const EASE_OPEN = 'cubic-bezier(.2,.9,.22,1)', EASE_SHUT = 'cubic-bezier(.4,0,.2,1)';
+const EASE_OPEN = 'cubic-bezier(.2,.9,.22,1)', EASE_SHUT = 'cubic-bezier(.4,0,.2,1)', EASE_LAND = 'cubic-bezier(.3,0,.1,1)';
 function clipFor(d, card) {
   const a = card.getBoundingClientRect(), b = d.getBoundingClientRect();
   if (!a.width || !b.width || a.bottom < 0 || a.top > innerHeight) return null;
@@ -148,9 +148,9 @@ export function closeWin(d) {
       from.media.style.visibility = 'hidden';
       /* the card's words wait, then rise back in once the plate has landed, instead of popping in */
       card.classList.add('m-back');
-      const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
+      const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 480, easing: EASE_LAND, fill: 'forwards' });
       const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor];
-      const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
+      const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: 480, easing: EASE_LAND, fill: 'forwards' });
       a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel(); requestAnimationFrame(() => card.classList.remove('m-back')) };
       return;
     }

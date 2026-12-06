@@ -648,3 +648,29 @@ dialog#dish.morphing .sheet,dialog#dish.morphing .view{overflow:visible}
 .cstep button{width:44px;height:46px;font-size:22px}
 .cstep output{font-size:17px;min-width:24px}
 }
+/* card: 3D / Photo is one small two-option switch; the dark thumb slides to the side that is showing, and the photo fades in over the plate */
+.swap{display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;min-height:0;padding:2px;top:0;right:auto;left:0;margin:0 0 0 8px;border-radius:99px;background:rgb(255 255 255/.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 3px rgb(0 0 0/.06);z-index:2}
+.media.photo .swap{top:0;right:auto;background:rgb(255 255 255/.72)}
+.swap::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:99px;background:var(--ink);transition:translate .42s var(--spring-soft)}
+.swap[aria-pressed=true]::before{translate:100% 0}
+.swap i{position:relative;font-style:normal;font-size:12px;font-weight:500;padding:5px 11px;text-align:center;color:var(--ink2);transition:color .3s var(--out)}
+.swap[aria-pressed=false] i:first-child,.swap[aria-pressed=true] i:last-child{color:#fff}
+.media:not(.still) img{display:block;position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .45s var(--out)}
+.media.photo:not(.still) img{opacity:1}
+.media:not(.still) canvas{transition:opacity .45s var(--out)}
+.media.photo:not(.still) canvas{display:block;opacity:0}
+/* dish window: 3D and photo sit side by side and slide; Take it apart slides back in when the 3D returns
+   (dialog#dish selectors, so they win over the morph's opacity transition on the view's children) */
+dialog#dish .view .dphoto{display:block;transform:translateX(100%);visibility:hidden;transition:transform .6s cubic-bezier(.65,0,.35,1),visibility 0s .6s,opacity .3s var(--out)}
+dialog#dish .view.isphoto .dphoto{transform:none;visibility:visible;transition:transform .6s cubic-bezier(.65,0,.35,1),opacity .3s var(--out)}
+dialog#dish .view #dCanvas{transition:transform .6s cubic-bezier(.65,0,.35,1),visibility 0s}
+dialog#dish .view.isphoto #dCanvas{display:block;transform:translateX(-100%);visibility:hidden;transition:transform .6s cubic-bezier(.65,0,.35,1),visibility 0s .6s}
+dialog#dish .view .vbar{transition:opacity .35s var(--out) .22s,translate .6s var(--spring-soft) .22s,visibility 0s}
+dialog#dish .view.isphoto .vbar{display:flex;opacity:0;translate:-28px 0;visibility:hidden;pointer-events:none;transition:opacity .2s,translate .3s,visibility 0s .3s}
+dialog#dish.m-hide .view .vbar{opacity:0}
+dialog#dish .view.snap *{transition:none!important}
+/* footer: the notes on the left, the three social links on the right, on one line with them; on phones everything stacks, left aligned */
+footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px 32px;flex-wrap:nowrap}
+.fnote{display:flex;flex-wrap:wrap;gap:6px 24px;min-width:0}
+footer .social{margin:0;flex:none;margin-right:-8px}
+@media(max-width:720px){footer .wrap{flex-direction:column;align-items:flex-start;gap:16px}.fnote{flex-direction:column;align-items:flex-start;gap:6px}footer .social{margin:0 0 0 -8px}}

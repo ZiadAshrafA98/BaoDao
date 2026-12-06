@@ -44,10 +44,12 @@ export async function createBag(canvas, base) {
   for (const m of [body, top]) { m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = .4; m.material.side = THREE.DoubleSide; }
   print.material = new THREE.MeshStandardMaterial({ map: printTex(), transparent: true, roughness: .9, envMapIntensity: .3, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
   print.receiveShadow = true;
-  /* the open sleeve as modelled (1.25) stood too tall over the 1.62 body: squeeze it down to about two thirds,
+  /* the open sleeve as modelled (1.25) stood too tall over the 1.62 body: squeeze it down to half,
      from its base, before anything is measured. The rolled bag ends at the same height either way */
-  { const p = top.geometry.attributes.position; let lo = Infinity; for (let i = 0; i < p.count; i++) lo = Math.min(lo, p.getY(i));
-    for (let i = 0; i < p.count; i++) p.setY(i, lo + (p.getY(i) - lo) * .66); p.needsUpdate = true; top.geometry.computeBoundingBox(); top.geometry.computeBoundingSphere(); }
+  { const p = top.geometry.attributes.position; let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.count; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)) }
+    /* the model's top edge is deckled (every other point ±0.012 about the edge; the next row down is 0.0195 lower): cut it straight at the lowest teeth */
+    const edge = hi - .024; for (let i = 0; i < p.count; i++) if (p.getY(i) > edge - .004) p.setY(i, edge);
+    for (let i = 0; i < p.count; i++) p.setY(i, lo + (p.getY(i) - lo) * .5); p.needsUpdate = true; top.geometry.computeBoundingBox(); top.geometry.computeBoundingSphere(); }
 
   /* stand it on the ground, centred; frame the camera on the open bag, a little from above to see in */
   const box = new THREE.Box3().setFromObject(bag), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -63,7 +65,7 @@ export async function createBag(canvas, base) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < n; i++) if (rest[i * 3 + 1] < Y0 + .01) { x0 = Math.min(x0, rest[i * 3]); x1 = Math.max(x1, rest[i * 3]); z0 = Math.min(z0, rest[i * 3 + 2]); z1 = Math.max(z1, rest[i * 3 + 2]); }
   const CX = (x0 + x1) / 2, CZ = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0, L = Y1 - Y0 - .012;
-  const S1 = .26, PLANE = D * .12, R0 = .1, TURN = .03, LMAX = L - S1 - .04;
+  const S1 = .22, PLANE = D * .12, R0 = .075, TURN = .03, LMAX = L - S1 - .04;
   /* where a point of the open sleeve goes for a given fold and roll. xr, zr: across and through the bag
      from its centre; s: height up the sleeve. Returns [x, y, z] relative to (CX, Y0, CZ) and the roll angle */
   function place(xr, s, zr, fold, roll, out) {
@@ -127,6 +129,8 @@ export async function createBag(canvas, base) {
   });
   const lin = k => k;
   shape();
+  /* prepare the shaders and upload the paper textures now (this runs in the background, ahead of Pack my order) */
+  try { r.compile(scene, cam); for (const m of [body, top, print]) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) r.initTexture(m.material[k]); } catch (e) {}
   return {
     resize() { fit(r, cam, canvas.parentElement); },
     start() { if (state.run) return; state.run = true; state.last = 0; requestAnimationFrame(frame); },

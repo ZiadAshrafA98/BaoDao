@@ -320,8 +320,8 @@ const d=new EXRLoader().parse(u.buffer);const t=new THREE.DataTexture(d.data,d.w
 t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.LinearSRGBColorSpace;t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=false;t.needsUpdate=true;return HDRTEX=t}
 /* food photography setup: large warm key from behind-left, cool soft fill from the front, soft shadow on the stage */
 export function stageScene(){const s=new THREE.Scene();
-const key=new THREE.DirectionalLight('#fff0dc',2.6);key.position.set(-3,5.6,-3.2);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
-Object.assign(key.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4,near:1,far:15});key.shadow.radius=4.5;key.shadow.blurSamples=12;key.shadow.bias=-.0005;s.add(key);
+const key=new THREE.DirectionalLight('#fff0dc',2.6);key.position.set(-2.2,7,-2.4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-3.6,right:3.6,top:3.6,bottom:-3.6,near:1,far:15});key.shadow.radius=12;key.shadow.blurSamples=16;key.shadow.bias=-.0005;s.add(key);
 const fill=new THREE.DirectionalLight('#eef3ff',.6);fill.position.set(2.6,3,4.6);s.add(fill);
 s.add(new THREE.HemisphereLight('#ffffff','#d8d2c8',.35));
 const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.1}));gr.position.y=-.035;gr.receiveShadow=true;s.add(gr);return s}
