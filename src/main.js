@@ -284,13 +284,15 @@ const a=im.animate([{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) s
 {transform:`translate(${m.x-36}px,${m.y-36}px) rotate(0deg) scale(.32)`,opacity:0}],{duration:1050,delay:i*260,easing:'cubic-bezier(.5,0,.35,1)',fill:'forwards'});
 a.onfinish=()=>{im.remove();bag.take();done()}})));
 await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
-function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';
+function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';setTimeout(()=>{const sc=$('.pk-scroll');sc.classList.toggle('more',sc.scrollHeight>sc.clientHeight+1)},950);
 if(!instant){const els=document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy');els.forEach(e=>e.style.opacity=0);setTimeout(()=>{els.forEach(e=>e.style.opacity='');stagger(els)},420)}}
 async function unpack(){if(packing)return;packDlg.classList.remove('sealed');packDlg.classList.add('scene','out');if(bag&&!still){await new Promise(r=>setTimeout(r,420));await bag.unseal()}closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
 wireWin(packDlg);
 packDlg.addEventListener('cancel',()=>{bag&&bag.stop()});
 packDlg.addEventListener('close',()=>{bag&&bag.stop()});
 $('#pkEdit').onclick=unpack;
+/* closed with the ✕, Esc or the backdrop: stop drawing; the order stays in the cart */
+packDlg.addEventListener('close',()=>{bag&&bag.stop();packing=false});
 $('#pkSend').addEventListener('click',()=>setTimeout(()=>toast('Order opened in WhatsApp. Press send there.'),300));
 $('#pkCopy').onclick=e=>{const b=e.currentTarget;navigator.clipboard.writeText(packMsg).then(()=>{b.classList.add('ok');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('ok'),1800);toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))};
 addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
