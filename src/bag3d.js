@@ -19,6 +19,12 @@ function printTex() {
   x.font = `600 ${S * .07}px Onest`; x.fillText('Bao', S / 2, at(.32)); x.fillText('Dao', S / 2, at(.25));
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+/* the sticker's outline alone (alpha maps read green: white inside the circle) */
+function discAlpha() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 1.5, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
+  return new THREE.CanvasTexture(c);
+}
 /* the seal: the round 饱到 sticker (cream rim, black face, red steam, brush 饱到, Bao Dao in gold), transparent outside the circle */
 function stickerTex() {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
@@ -116,22 +122,53 @@ export async function createBag(canvas, base) {
   const DC = RS * THREE.MathUtils.degToRad(110 - 50) + DIA / 2;
   const sg = new THREE.PlaneGeometry(DIA, DIA, 32, 64), sp = sg.attributes.position;
   const px = CX, py = yc + Y0, pz = zc + RS + CZ; /* the front of the roll: the sticker settles from here */
-  for (let i = 0; i < sp.count; i++) { const [y, z] = at(DC - sp.getY(i)); sp.setXYZ(i, CX + sp.getX(i) - px, y + Y0 - py, z + CZ - pz) }
-  sg.computeVertexNormals();
-  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(), transparent: true, depthWrite: false, roughness: .45, clearcoat: .4, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }));
-  sticker.castShadow = false; sticker.receiveShadow = true;
-  const hold = new THREE.Group(); hold.position.set(px, py, pz); hold.add(sticker); top.add(hold); hold.visible = false;
+  /* each vertex keeps its place across the disc (x) and its distance along the path (u) */
+  const su = new Float32Array(sp.count), sx = new Float32Array(sp.count);
+  for (let i = 0; i < sp.count; i++) { su[i] = DC - sp.getY(i); sx[i] = sp.getX(i); }
+  const U0 = DC - DIA / 2, U1 = DC + DIA / 2;
+  /* stuck on: a hand lays it down from its top edge. Up to the contact line F it lies on the paper; past F it is still held
+     off: it leaves along the line from F that just clears the rest of the surface (so it never dips into the bag, even
+     where the path tucks under the roll), tilted th further out and curling a little away (a circular arc); lift raises it all.
+     Outward from a direction (y, z) is (z, -y) */
+  const lay = (F, th, lift) => {
+    const P = at(F), E = at(U1 + .02); let ry = E[0] - P[0], rz = E[1] - P[1]; const rl = Math.hypot(ry, rz) || 1; ry /= rl; rz /= rl;
+    let best = -9;
+    for (let k = 0; k < path.length; k++) if (cum[k] > F + .002 && cum[k] <= U1 + .02) {
+      const wy = path[k][0] - P[0], wz = path[k][1] - P[1]; best = Math.max(best, Math.atan2(wy * rz - wz * ry, wy * ry + wz * rz));
+    }
+    if (best > -9) { const c = Math.cos(best), sn = Math.sin(best), y2 = ry * c + rz * sn, z2 = rz * c - ry * sn; ry = y2; rz = z2; }
+    const ty = ry, tz = rz, ny = tz, nz = -ty, KC = .08;
+    for (let i = 0; i < sp.count; i++) {
+      let y, z; const s = su[i] - F;
+      if (s <= 0) [y, z] = at(su[i]);
+      else { const c = (Math.sin(th + KC * s) - Math.sin(th)) / KC, n = (Math.cos(th) - Math.cos(th + KC * s)) / KC; y = P[0] + ty * c + ny * n; z = P[1] + tz * c + nz * n; }
+      sp.setXYZ(i, CX + sx[i] - px, y + ny * lift + Y0 - py, z + nz * lift + CZ - pz);
+    }
+    sp.needsUpdate = true; sg.computeVertexNormals(); sg.computeBoundingSphere();
+  };
+  lay(U1, 0, 0);
+  /* printed face out; its back is the plain backing paper (seen while it is still held off the bag) */
+  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(), transparent: true, depthWrite: false, roughness: .6, clearcoat: .15, clearcoatRoughness: .5, envMapIntensity: .25, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.FrontSide }));
+  const backing = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xece6da, alphaMap: discAlpha(), transparent: true, depthWrite: false, roughness: .8, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.BackSide }));
+  sticker.castShadow = backing.castShadow = false; sticker.receiveShadow = backing.receiveShadow = true;
+  const hold = new THREE.Group(); hold.position.set(px, py, pz); hold.add(sticker, backing); top.add(hold); hold.visible = false;
+  let laid = -1;
+  const stickAt = k => {
+    if (k === laid) return; laid = k;
+    const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (k < .22) { const a = io(k / .22); lay(U0, .3, (1 - a) * .12); }            /* brought in, held at an angle, then its top edge touches the roll */
+    else { const a = io((k - .22) / .78); lay(U0 + (U1 - U0 + .01) * a, .3 - .26 * a, 0); } /* smoothed down over the roll and the fold onto the face */
+  };
 
   const state = { run: false, last: 0, sway: 0, squash: 0, vel: 0, stick: 0, press: 0 };
-  const back = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   function pose(dt) {
     /* the give: a damped spring, kicked by each card landing and by the press */
     state.vel += (-state.squash * 260 - state.vel * 16) * dt; state.squash += state.vel * dt;
     const q = state.squash + state.press * .05;
     pivot.scale.set(1 + q * .5, 1 - q, 1 + q * .5);
     const k = clamp(state.stick);
-    /* pressed on: it settles from a touch larger and fades in, without leaving the paper */
-    hold.visible = state.stick > 0; hold.scale.setScalar(1 + (1 - back(k)) * .06); sticker.material.opacity = Math.min(1, k * 1.6);
+    /* stuck on from the top edge down (and peeled back off the same way when the order is edited) */
+    hold.visible = state.stick > 0; stickAt(k); sticker.material.opacity = backing.material.opacity = Math.min(1, k * 10);
     pivot.rotation.y = -.3 + Math.sin(state.sway) * .05;
     shape();
   }
@@ -162,8 +199,8 @@ export async function createBag(canvas, base) {
       await tween(st, 'fold', 1, 700);
       await tween(st, 'roll', 1, 1500);
       await tween(state, 'press', 1, 220, lin); await tween(state, 'press', 0, 200, lin); state.vel += 1.2;
-      await tween(state, 'stick', 1, 520, lin);
+      await tween(state, 'stick', 1, 1150, lin); state.vel += .5;
     },
-    async unseal() { await tween(state, 'stick', 0, 220, lin); await tween(st, 'roll', 0, 1000); await tween(st, 'fold', 0, 500); },
+    async unseal() { await tween(state, 'stick', 0, 600, lin); await tween(st, 'roll', 0, 1000); await tween(st, 'fold', 0, 500); },
   };
 }

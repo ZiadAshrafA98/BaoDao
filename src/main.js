@@ -343,3 +343,12 @@ if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(c
 if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id);
 const warm=()=>{const id=q.shift();if(!id)return;try{const m=modelFor('hero',id);if(m!==heroModel&&m!==hero.out){heroS.add(m);heroR.compile(heroS,heroCam);heroS.remove(m);m.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const x of ms)for(const k of ["map","normalMap","roughnessMap","alphaMap","aoMap","bumpMap"])if(x[k])heroR.initTexture(x[k])})}}catch(e){}idle(warm)};
 (window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>idle(warm),3000))}
+
+/* top bar: mark the section in view (a line 40% down the screen), drawing a zigzag under its link sized to the bold text */
+{const links=[...document.querySelectorAll('header nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
+const zig=a=>{const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(!w)return;let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
+const n=Math.max(2,Math.round(w/6)),st=w/n;let d='M0 4.5';for(let i=1;i<=n;i++)d+=` L${(i*st).toFixed(1)} ${i%2?1.5:4.5}`;sv.setAttribute('width',w);sv.setAttribute('viewBox',`0 0 ${w} 6`);sv.firstChild.setAttribute('d',d)};
+const draw=()=>links.forEach(zig);(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);addEventListener('resize',draw);
+const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);let cur=null;
+const mark=()=>{const y=innerHeight*.4;let on=null;for(const s of secs){const r=s.getBoundingClientRect();if(r.top<=y&&r.bottom>y)on=s}if(on===cur)return;cur=on;links.forEach(a=>{if(on&&a.getAttribute('href')==='#'+on.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})};
+let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()})},{passive:true});mark()}
