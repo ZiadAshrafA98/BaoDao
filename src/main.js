@@ -183,7 +183,7 @@ let dPhoto=false;function setView(p,anim){dPhoto=p;$('#view').classList.toggle('
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
 function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo);b.setAttribute('aria-pressed',!!explodeTo)}
 $('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
-function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const st=$('#side .step').children;st[0].disabled=cur.q<=1;st[2].disabled=cur.q>=20}
+function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const lo=$('#side [data-q="-1"]'),hi=$('#side [data-q="1"]');if(lo)lo.disabled=cur.q<=1;if(hi)hi.disabled=cur.q>=20}
 wireWin(dishDlg);
 dishDlg.addEventListener('click',e=>{
 const b=e.target.closest('[data-o]');if(b&&b.getAttribute('aria-pressed')!=='true'){cur.o=b.dataset.o;dishDlg.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));seg(b.parentElement,true);paintAdd();if(gl&&byId[cur.id].model){const keep=explodeTo;showModel(keep);explodeT=keep}}
