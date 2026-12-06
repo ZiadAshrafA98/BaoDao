@@ -552,3 +552,11 @@ body{overflow-x:clip}
 html:has(dialog[open]){overflow:hidden}
 html{scrollbar-gutter:stable}
 dialog,dialog .sheet,dialog .cbody,dialog .cin{overscroll-behavior:contain}
+
+/* card to window: while the surface grows, its content is hidden, then fades in */
+dialog > :not(.flyplate){transition:opacity .3s var(--out)}
+dialog.m-hide > :not(.flyplate){opacity:0;transition:opacity .12s ease-out}
+/* the plate's view: Take it apart on the left, 3D / Photo on the right, one line */
+#dish .vseg{left:auto;right:16px;translate:none;bottom:18px;top:auto}
+#dish .vbar{left:16px;right:auto;bottom:18px}
+@media(max-width:820px){#dish .vseg{right:14px;bottom:14px}#dish .vbar{left:14px;bottom:14px}}

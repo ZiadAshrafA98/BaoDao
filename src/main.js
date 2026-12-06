@@ -134,7 +134,9 @@ $('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article
 :'<p class="empty">No dishes match all of these. Try turning one filter off.</p>';
 document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,false));
 if(gl)document.querySelectorAll('.card').forEach(el=>{const id=el.dataset.open,cv=el.querySelector('canvas');if(!cv)return;const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
-el.onpointerenter=()=>c.hover=true;el.onpointerleave=()=>c.hover=false;cards.push(c);io.observe(el)})}
+el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>{try{const md=modelFor('dish',id,defOpt(id));/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}catch(e){}},60)}};el.onpointerleave=()=>c.hover=false;cards.push(c);io.observe(el)})}
+/* once the page is idle, get the dish window's 3D ready (first plate built and prepared on the graphics card), so the first opening never stalls */
+if(gl)setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id||!dR)return;const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500);
 /* the card's Add morphs in place into a stepper, for the dish's default choice with no note */
 const BIN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 const lineOf=id=>cart.find(x=>same(x,id,defOpt(id),''));
@@ -173,7 +175,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
-const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
+const card=from&&from.classList.contains('card')&&matchMedia('(min-width:821px)').matches?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
