@@ -76,7 +76,7 @@ let last=performance.now(),heroVisible=true;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
-hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.9);const s=hero.slide,e=s*s*s,w=2.6*hero.dir;heroModel.position.x=w*e;if(hero.out){hero.out.position.x=-w*(1-e);hero.out.rotation.y=hero.rot;if(!s){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
+hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
 for(const c of cards){if(!c.vis||c.photo||!c.model||!(c.dirty||c.hover&&!reduce))continue;c.dirty=false;if(c.hover)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
 if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
@@ -88,6 +88,7 @@ function plateRect(model,cam,el){model.updateMatrixWorld(true);box3.setFromObjec
 for(let i=0;i<8;i++){v3.set(i&1?box3.max.x:box3.min.x,i&2?box3.max.y:box3.min.y,i&4?box3.max.z:box3.min.z).project(cam);const x=r.left+(v3.x*.5+.5)*r.width,y=r.top+(-v3.y*.5+.5)*r.height;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
 return{left:x0,top:y0,width:x1-x0,height:y1-y0}}
 /* the card's picture, placed so its plate lands exactly on the window's live plate (same size, same spot) */
+/* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){cc.rot=dish.rot;cc.dirty=true}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
 function plateLanding(card,mr){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto)return null;
 fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();
 cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;const cv=card.querySelector('.media canvas');if(!cv)return null;
@@ -146,7 +147,7 @@ document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,false));
 if(gl)document.querySelectorAll('.card').forEach(el=>{const id=el.dataset.open,cv=el.querySelector('canvas');if(!cv)return;const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
 el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>{try{const md=modelFor('dish',id,defOpt(id));/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}catch(e){}},60)}};el.onpointerleave=()=>c.hover=false;cards.push(c);io.observe(el)})}
 /* once the page is idle, get the dish window's 3D ready (first plate built and prepared on the graphics card), so the first opening never stalls */
-if(gl)setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id||!dR)return;const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500);
+if(gl)(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id||!dR)return;const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500));
 /* the card's Add morphs in place into a stepper, for the dish's default choice with no note */
 const BIN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 const lineOf=id=>cart.find(x=>same(x,id,defOpt(id),''));
@@ -185,7 +186,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
-const card=from&&from.classList.contains('card')&&matchMedia('(min-width:821px)').matches?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr)}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
+const card=from&&from.classList.contains('card')&&matchMedia('(min-width:821px)').matches?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
@@ -313,10 +314,10 @@ addEventListener('resize',()=>{if(packDlg.open&&bag)bag.resize()});
 document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATSAPP;a.textContent=WA_SHOWN});
 /* the first visit of a session opens with 饱到 being written (index.html sets .intro before paint) */
 const intro=document.documentElement.classList.contains('intro');
-/* the intro itself runs from index.html; the hero plate rises when the page starts to build (window.__introBuildAt) */
+/* the intro runs from index.html; the 3D starts when 饱到 has landed (window.__introGate), so it never stalls the drawing */
 
 filters();
-if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');if(intro&&window.__introBuildAt)hero.rise=1+Math.max(0,(window.__introBuildAt+160-performance.now())/1000)*1.6;requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
+if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop)}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();
 /* modelled dishes load after the page is up; swap them in where they are showing */
@@ -324,4 +325,4 @@ if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(c
 /* the other hero plates are built and prepared on the graphics card in idle moments, one at a time, so picking one never stalls */
 if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id);
 const warm=()=>{const id=q.shift();if(!id)return;try{const m=modelFor('hero',id);if(m!==heroModel&&m!==hero.out){heroS.add(m);heroR.compile(heroS,heroCam);heroS.remove(m);m.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const x of ms)for(const k of ["map","normalMap","roughnessMap","alphaMap","aoMap","bumpMap"])if(x[k])heroR.initTexture(x[k])})}}catch(e){}idle(warm)};
-setTimeout(()=>idle(warm),Math.max(3500,(window.__introBuildAt||0)-performance.now()+1800))}
+(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>idle(warm),3000))}

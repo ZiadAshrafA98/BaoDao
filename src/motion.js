@@ -93,6 +93,14 @@ function fly(d, media, from, to, ms, ease, fadeOut, fadeAt = .8) {
   return an;
 }
 const hideIn = (d, on) => d.classList.toggle('m-hide', on);
+/* the transform that puts the window's live plate exactly over the card's plate (same size, same place) */
+function livePlate(from, back) {
+  const p = from.live && from.plate && from.plate(back); if (!p) return null;
+  const c = from.live.getBoundingClientRect(), { a, b } = p, k = a.width / b.width;
+  from.live.style.transformOrigin = '0 0';
+  const tx = a.left + a.width / 2 - (c.left + (b.left + b.width / 2 - c.left) * k), ty = a.top + a.height / 2 - (c.top + (b.top + b.height / 2 - c.top) * k);
+  return `translate(${tx}px,${ty}px) scale(${k})`;
+}
 export function openWin(d, btn, from) {
   opener.set(d, btn || document.activeElement); source.set(d, from || null);
   d.classList.remove('closing'); d.style.transform = ''; d.style.removeProperty('--scrim');
@@ -104,6 +112,14 @@ export function openWin(d, btn, from) {
     const tgt = from.target; if (tgt) tgt.style.opacity = 0;
     d.animate([{ clipPath: clip[0] }, { clipPath: clip[1] }], { duration: 560, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
     setTimeout(() => hideIn(d, false), 300);
+    /* the live plate itself travels from the card, on the same curve as the clip, so there is only ever one plate */
+    const lv = livePlate(from, false);
+    if (lv) {
+      if (tgt) tgt.style.opacity = ''; from.media.style.visibility = 'hidden';
+      const an = from.live.animate([{ transform: lv }, { transform: 'none' }], { duration: 560, easing: EASE_OPEN });
+      const show = () => { from.media.style.visibility = '' }; an.finished.then(show, show);
+      return;
+    }
     const land = () => { if (tgt) tgt.style.opacity = '' };
     const a = from.media && from.media.getBoundingClientRect();
     if (a && a.width && tgt) {
@@ -123,8 +139,16 @@ export function closeWin(d) {
   const from = source.get(d), card = from && from.card;
   const clip = card && card.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && clipFor(d, card);
   if (clip) {
+    hideIn(d, true); if (from.scroller) from.scroller.scrollTop = 0;
     d.classList.add('morphing');
-    const tgt = from.target;
+    const tgt = from.target, lv = from.media && from.media.isConnected && livePlate(from, true);
+    if (lv) {
+      from.media.style.visibility = 'hidden';
+      const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
+      const a = d.animate([{ clipPath: clip[1] }, { clipPath: clip[0] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
+      a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel() };
+      return;
+    }
     if (from.media && tgt && from.media.isConnected) {
       const a = from.media.getBoundingClientRect();
       if (a.width) {

@@ -477,23 +477,42 @@ dialog.morphing{box-shadow:none!important}
 .how li::before{display:none}
 .ill{display:block;width:100%;max-width:200px;height:120px;margin:0 0 14px;fill:none;stroke:var(--red);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 .ill .fillw{fill:var(--card)}.ill .fillr{fill:var(--red);stroke:none}.ill .thin{stroke-width:1.6}
-.ill .b1{animation:drop1 5s var(--out) infinite}.ill .b2{animation:drop2 5s var(--out) infinite}
-@keyframes drop1{0%,8%{transform:translateY(-12px);opacity:0}18%{opacity:1}32%,70%{transform:translateY(54px);opacity:1}78%,100%{transform:translateY(54px);opacity:0}}
-@keyframes drop2{0%,30%{transform:translateY(-14px);opacity:0}40%{opacity:1}54%,70%{transform:translateY(46px);opacity:1}78%,100%{transform:translateY(46px);opacity:0}}
-.ill .i-flap{transform-origin:80px 44px;transform:scaleY(0);animation:flap 5s var(--out) infinite}
-@keyframes flap{0%,60%{transform:scaleY(0)}70%,88%{transform:scaleY(1)}96%,100%{transform:scaleY(0)}}
-.ill .w{stroke-dasharray:44;stroke-dashoffset:44;animation:write 6s linear infinite}
-.ill .l2{animation-delay:.8s}.ill .l3{animation-delay:1.6s}.ill .l4{animation-delay:2.4s}
-@keyframes write{0%{stroke-dashoffset:44}12%,80%{stroke-dashoffset:0}90%,100%{stroke-dashoffset:44;opacity:0}}
-.ill .pen{animation:pen 6s ease-in-out infinite}
-@keyframes pen{0%{transform:translate(56px,44px)}12%{transform:translate(98px,44px)}14%{transform:translate(56px,60px)}26%{transform:translate(90px,60px)}28%{transform:translate(56px,76px)}40%{transform:translate(96px,76px)}42%{transform:translate(56px,92px)}52%,80%{transform:translate(80px,92px)}100%{transform:translate(56px,44px)}}
-.ill .thumb{animation:tap 3.2s ease-in-out infinite;transform-origin:110px 110px}
-@keyframes tap{0%,40%{transform:translate(0,0)}52%{transform:translate(-14px,-14px)}60%{transform:translate(-14px,-12px)}74%,100%{transform:translate(0,0)}}
-.ill .snd{animation:snd 3.2s ease-in-out infinite;transform-origin:94px 88px}
-@keyframes snd{0%,52%{transform:scale(1)}58%{transform:scale(.85);fill:rgb(208 16 30/.15)}66%,100%{transform:scale(1)}}
-.ill .bub{animation:bub 3.2s ease-in-out infinite}
-@keyframes bub{0%,56%{transform:translateY(16px);opacity:0}68%,92%{transform:none;opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.ill *{animation:none!important}.ill .i-flap{transform:none}.ill .w{stroke-dashoffset:0}.ill .bub{opacity:1}}
+/* How ordering works: three phone screens, one per step, drawn in one line weight. Ink frame, muted content,
+   red only for what the step is about. Each loops slowly: add a dish (the bag gets a dot), fill the fields
+   (the button ticks), send (the order bubble goes up, two ticks, the kitchen replies). */
+.ill .fr{stroke:var(--ink);stroke-width:1.8}.ill .mu{stroke:#c9bdb8}.ill .thin{stroke-width:1.5}
+.ill .plus{fill:var(--card)}.ill .pl{stroke-width:1.6}
+.ill .plus,.ill .pl{animation:i-plus 4.4s var(--out) infinite}
+@keyframes i-plus{0%,18%,60%,100%{fill:var(--card);stroke:var(--red)}24%,52%{fill:var(--red);stroke:var(--red)}}
+.ill .pl{animation-name:i-pl}@keyframes i-pl{0%,18%,60%,100%{stroke:var(--red)}24%,52%{stroke:#fff}}
+.ill .tap{stroke-width:1.4;transform-origin:97px 51px;animation:i-tap 4.4s ease-out infinite;opacity:0}
+@keyframes i-tap{0%,18%{transform:scale(1);opacity:0}20%{opacity:.8}40%,100%{transform:scale(2.6);opacity:0}}
+.ill .badge{transform-origin:103px 19px;animation:i-badge 4.4s var(--spring) infinite}
+@keyframes i-badge{0%,26%{transform:scale(0)}34%,88%{transform:scale(1)}96%,100%{transform:scale(0)}}
+.ill .bag{transform-origin:97px 26px;animation:i-bag 4.4s var(--out) infinite}
+@keyframes i-bag{0%,26%,40%,100%{transform:none}31%{transform:rotate(-8deg)}35%{transform:rotate(5deg)}}
+.ill .w{stroke-dasharray:30;stroke-dashoffset:30;animation:i-write 6s linear infinite}
+.ill .l2{animation-name:i-write2}.ill .l3{animation-name:i-write3}
+@keyframes i-write{0%{stroke-dashoffset:30}14%,90%{stroke-dashoffset:0}96%,100%{stroke-dashoffset:30}}
+@keyframes i-write2{0%,16%{stroke-dashoffset:30}30%,90%{stroke-dashoffset:0}96%,100%{stroke-dashoffset:30}}
+@keyframes i-write3{0%,32%{stroke-dashoffset:30}46%,90%{stroke-dashoffset:0}96%,100%{stroke-dashoffset:30}}
+.ill .pin{transform-origin:97px 78px;animation:i-pin 6s var(--spring) infinite}
+@keyframes i-pin{0%,44%{transform:translateY(-6px);opacity:0}52%,90%{transform:none;opacity:1}96%,100%{opacity:0}}
+.ill .btn{animation:i-btn 6s var(--out) infinite}
+@keyframes i-btn{0%,56%,96%,100%{fill:none}62%,90%{fill:var(--red)}}
+.ill .ok{stroke:#fff;stroke-width:2;stroke-dasharray:14;stroke-dashoffset:14;animation:i-ok 6s var(--out) infinite}
+@keyframes i-ok{0%,62%{stroke-dashoffset:14}70%,90%{stroke-dashoffset:0}96%,100%{stroke-dashoffset:14}}
+.ill .arw{stroke:#fff;stroke-width:1.6}
+.ill .snd,.ill .arw{transform-origin:99px 101.5px;animation:i-snd 5s var(--out) infinite}
+@keyframes i-snd{0%,12%,24%,100%{transform:none}17%{transform:scale(.82)}}
+.ill .out{animation:i-out 5s var(--out) infinite}
+@keyframes i-out{0%,16%{transform:translate(18px,58px) scale(.4);opacity:0}32%,90%{transform:none;opacity:1}97%,100%{opacity:0}}
+.ill .out{transform-origin:86px 53px}
+.ill .ticks{stroke-width:1.5;stroke-dasharray:16;stroke-dashoffset:16;animation:i-ticks 5s var(--out) infinite}
+@keyframes i-ticks{0%,38%{stroke-dashoffset:16}48%,90%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:16}}
+.ill .in{transform-origin:57px 83px;animation:i-in 5s var(--spring) infinite}
+@keyframes i-in{0%,56%{transform:scale(.3);opacity:0}64%,90%{transform:none;opacity:1}97%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.ill *{animation:none!important}.ill .w,.ill .ok,.ill .ticks{stroke-dashoffset:0}.ill .tap{opacity:0}}
 #pack.out .pk-cap{opacity:0}
 
 /* take it apart: the same frosted glass as the 3D / Photo switch; both labels share one cell, so the width never changes */
@@ -555,11 +574,8 @@ dialog.m-hide > :not(.flyplate){opacity:0;transition:opacity .12s ease-out}
 .imark{display:none}
 .intro .imark{display:grid;place-items:center;position:fixed;inset:0;z-index:100;pointer-events:none;color:var(--red)}
 .imark svg{width:min(74vw,780px);height:auto;overflow:visible;transform-origin:50% 50%}
-.imark .st{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;
-  animation:i-draw .8s cubic-bezier(.55,.1,.35,1) forwards;animation-delay:calc(.12s + var(--i) * .2s)}
-.imark .fl{fill:currentColor;opacity:0;animation:i-fill .5s ease-out 1.45s forwards}
-@keyframes i-draw{to{stroke-dashoffset:0}}
-@keyframes i-fill{to{opacity:1}}
+.imark .st{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.imark .fl{fill:currentColor;opacity:0}
 .intro header,.intro .hero>*,.intro main>section:not(.hero),.intro .mbar{opacity:0}
 .intro .hero .kicker{visibility:hidden}
 .intro.i-nav .hero .kicker{visibility:visible;opacity:1}
@@ -572,11 +588,17 @@ dialog.m-hide > :not(.flyplate){opacity:0;transition:opacity .12s ease-out}
 @keyframes i-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
 /* the dish window is exactly as tall as its plate view, so no strip of window shows under the view (the "chin") */
 @media(min-width:821px){#dish .sheet{max-height:min(92dvh,760px)}}
-/* while the window grows from the card, its surface already shows the grey stage on the left, not a blank white sheet */
-@media(min-width:821px){dialog#dish{background:linear-gradient(90deg,var(--soft) 56.52%,var(--card) 0)}}
+
 /* the view switch: labels change colour with the sliding highlight, not before it */
 .vseg button{transition:color .3s var(--out)}
 /* Take it apart is a real toggle: off is white glass, on is filled ink with white text */
 #explode{transition:background-color .35s var(--out),color .35s var(--out),box-shadow .35s var(--out),transform .2s var(--spring)}
 #explode.on{background:var(--ink);color:#fff;box-shadow:0 8px 24px -10px rgb(20 10 5/.55)}
 #explode.on:hover{background:#000}
+
+/* opening a card (desktop): the live plate itself travels from the card into the window, so the window's
+   plate view stays visible (its grey stage and canvas) while the text side and the controls wait */
+dialog#dish.m-hide>.sheet{opacity:1}
+dialog#dish .side,dialog#dish .view>:not(canvas){transition:opacity .3s var(--out)}
+dialog#dish.m-hide .side,dialog#dish.m-hide .view>:not(canvas){opacity:0;transition:opacity .12s ease-out}
+dialog#dish.morphing .sheet,dialog#dish.morphing .view{overflow:visible}
