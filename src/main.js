@@ -179,7 +179,7 @@ function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
 let dPhoto=false;function setView(p,anim){dPhoto=p;$('#view').classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
-function paintToggle(){blurSwap($('#explode'),explodeTo?'Put it together':'Take it apart')}
+function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo);b.setAttribute('aria-pressed',!!explodeTo)}
 $('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
 function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const st=$('#side .step').children;st[0].disabled=cur.q<=1;st[2].disabled=cur.q>=20}
 wireWin(dishDlg);
@@ -267,7 +267,7 @@ $('#pkRcpt').innerHTML='<div class="rc-head"><span>Bao Dao <span class="zh">ще▒х
    the bag glides to the middle of the left half and the receipt slides in from the right */
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
-receipt();packDlg.classList.remove('sealed','nogl');packDlg.classList.add('scene');
+receipt();packDlg.classList.remove('sealed','nogl','out');packDlg.classList.add('scene');
 openWin(packDlg);
 if(!gl){packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}
 if(!bag){try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}try{bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'))}catch(e){console.error(e);packDlg.classList.remove('scene');packDlg.classList.add('sealed','nogl');packing=false;return}}
@@ -285,8 +285,8 @@ const a=im.animate([{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) s
 a.onfinish=()=>{im.remove();bag.take();done()}})));
 await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
 function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';
-if(!instant)stagger(document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy'))}
-async function unpack(){if(packing)return;packDlg.classList.remove('sealed');packDlg.classList.add('scene');if(bag&&!still){await new Promise(r=>setTimeout(r,420));await bag.unseal()}closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
+if(!instant){const els=document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy');els.forEach(e=>e.style.opacity=0);setTimeout(()=>{els.forEach(e=>e.style.opacity='');stagger(els)},420)}}
+async function unpack(){if(packing)return;packDlg.classList.remove('sealed');packDlg.classList.add('scene','out');if(bag&&!still){await new Promise(r=>setTimeout(r,420));await bag.unseal()}closeWin(packDlg);setTimeout(()=>{bag&&bag.stop();stage='form';paintCart();openWin(cartDlg);stagger([...$('#cBody').children,...$('#cFoot').children])},still?0:220)}
 wireWin(packDlg);
 packDlg.addEventListener('cancel',()=>{bag&&bag.stop()});
 packDlg.addEventListener('close',()=>{bag&&bag.stop()});
