@@ -320,14 +320,14 @@ const d=new EXRLoader().parse(u.buffer);const t=new THREE.DataTexture(d.data,d.w
 t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.LinearSRGBColorSpace;t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=false;t.needsUpdate=true;return HDRTEX=t}
 /* food photography setup: large warm key from behind-left, cool soft fill from the front, soft shadow on the stage */
 export function stageScene(){const s=new THREE.Scene();
-const key=new THREE.DirectionalLight('#fff0dc',2.6);key.position.set(-3,5.6,-3.2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
-Object.assign(key.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4,near:1,far:15});key.shadow.radius=9;key.shadow.blurSamples=20;key.shadow.bias=-.0005;s.add(key);
+const key=new THREE.DirectionalLight('#fff0dc',2.6);key.position.set(-3,5.6,-3.2);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4,near:1,far:15});key.shadow.radius=4.5;key.shadow.blurSamples=12;key.shadow.bias=-.0005;s.add(key);
 const fill=new THREE.DirectionalLight('#eef3ff',.6);fill.position.set(2.6,3,4.6);s.add(fill);
 s.add(new THREE.HemisphereLight('#ffffff','#d8d2c8',.35));
 const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.1}));gr.position.y=-.035;gr.receiveShadow=true;s.add(gr);return s}
 export function renderer(canvas,scene,cam){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
 const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();r.draw=()=>r.render(scene,cam);return r}
-export function fit(r,cam,el){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setPixelRatio(Math.min(devicePixelRatio,1.75));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+export function fit(r,cam,el){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
 /* pull the camera back on narrow screens so the whole plate stays in frame */
 const u=cam.userData;u.k=Math.max(1,(u.minAspect||0)/cam.aspect);if(u.base){cam.position.copy(u.base).multiplyScalar(u.k);cam.lookAt(u.target)}}

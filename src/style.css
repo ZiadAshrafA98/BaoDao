@@ -398,16 +398,6 @@ dialog.morphing .sheet,dialog.morphing .cbody{overflow:hidden}
 .pickinfo{height:104px}.hero .hook{font-size:14px}
 }
 
-/* the intro: 饱到 writes itself large, settles into place, then the hero rises under it */
-.intro .hero .kicker{animation:k-move .9s cubic-bezier(.65,0,.25,1) 1.3s both;transform-origin:50% 40%}
-.intro .hero .kicker span{display:inline-block;-webkit-mask-image:linear-gradient(100deg,#000 42%,transparent 58%);mask-image:linear-gradient(100deg,#000 42%,transparent 58%);-webkit-mask-size:260% 100%;mask-size:260% 100%;animation:k-write .75s cubic-bezier(.5,0,.3,1) both}
-.intro .hero .kicker span:nth-child(1){animation-delay:.15s}.intro .hero .kicker span:nth-child(2){animation-delay:.62s}
-@keyframes k-write{from{-webkit-mask-position:100% 0;mask-position:100% 0;filter:blur(1.5px)}to{-webkit-mask-position:0 0;mask-position:0 0;filter:none}}
-@keyframes k-move{from{transform:translateY(calc(38vh - 110px)) scale(2.8)}to{transform:none}}
-.intro .hero>:not(.kicker),.intro header,.intro main>section:not(.hero){animation:h-rise .9s var(--out) both}
-.intro .hero h1{animation-delay:1.75s}.intro .hero>p{animation-delay:1.9s}.intro .stage{animation-delay:2s}.intro .picker{animation-delay:2.1s}
-.intro .pickinfo{animation-delay:2.15s}.intro .heroact{animation-delay:2.2s}.intro .info,.intro header,.intro main>section:not(.hero){animation-delay:2.3s}
-@keyframes h-rise{from{opacity:0;transform:translateY(24px);filter:blur(4px)}}
 #vseg{position:absolute;width:auto;display:flex}
 #vseg[hidden]{display:none}
 @media(min-width:821px){#dish .view{position:sticky;top:0;align-self:start;height:min(92dvh,760px);min-height:0}}
@@ -481,8 +471,6 @@ dialog.morphing{box-shadow:none!important}
 #toast{inset:auto;margin:0;border:0;padding:12px 20px;overflow:visible;left:50%;bottom:24px;width:max-content;max-width:calc(100vw - 32px)}
 #toast:not(:popover-open){display:none}
 
-/* intro: the nav slides down as the page builds */
-.intro header{animation:nav-in .8s var(--out) 1.6s both}
 @keyframes nav-in{from{opacity:0;transform:translateY(-130%)}}
 
 /* how ordering works: three slow line drawings in the brand red */
@@ -560,3 +548,35 @@ dialog.m-hide > :not(.flyplate){opacity:0;transition:opacity .12s ease-out}
 #dish .vseg{left:auto;right:16px;translate:none;bottom:18px;top:auto}
 #dish .vbar{left:16px;right:auto;bottom:18px}
 @media(max-width:820px){#dish .vseg{right:14px;bottom:14px}#dish .vbar{left:14px;bottom:14px}}
+
+/* ── intro: 饱到 is drawn large in red, stroke by stroke, fills, glides into its place above the title;
+   then the nav slides down, then the hero and the rest rise in. index.html runs the steps. ── */
+.hero .kicker svg{display:block;height:1.1em;width:auto;margin:0 auto;fill:currentColor}
+.imark{display:none}
+.intro .imark{display:grid;place-items:center;position:fixed;inset:0;z-index:100;pointer-events:none;color:var(--red)}
+.imark svg{width:min(74vw,780px);height:auto;overflow:visible;transform-origin:50% 50%}
+.imark .st{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;
+  animation:i-draw .8s cubic-bezier(.55,.1,.35,1) forwards;animation-delay:calc(.12s + var(--i) * .2s)}
+.imark .fl{fill:currentColor;opacity:0;animation:i-fill .5s ease-out 1.45s forwards}
+@keyframes i-draw{to{stroke-dashoffset:0}}
+@keyframes i-fill{to{opacity:1}}
+.intro header,.intro .hero>*,.intro main>section:not(.hero),.intro .mbar{opacity:0}
+.intro .hero .kicker{visibility:hidden}
+.intro.i-nav .hero .kicker{visibility:visible;opacity:1}
+.intro.i-nav header{animation:i-nav .65s var(--out) both}
+@keyframes i-nav{from{opacity:0;transform:translateY(-130%)}to{opacity:1;transform:none}}
+.intro.i-build .hero>:not(.kicker),.intro.i-build main>section:not(.hero){animation:i-rise .8s var(--out) both}
+.intro.i-build .hero>p{animation-delay:.08s}.intro.i-build .hero .stage{animation-delay:.16s}.intro.i-build .hero .picker{animation-delay:.26s}
+.intro.i-build .hero .pickinfo{animation-delay:.32s}.intro.i-build .hero .heroact{animation-delay:.38s}.intro.i-build .hero .info{animation-delay:.44s}
+.intro.i-build main>section:not(.hero){animation-delay:.5s}
+@keyframes i-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+/* the dish window is exactly as tall as its plate view, so no strip of window shows under the view (the "chin") */
+@media(min-width:821px){#dish .sheet{max-height:min(92dvh,760px)}}
+/* while the window grows from the card, its surface already shows the grey stage on the left, not a blank white sheet */
+@media(min-width:821px){dialog#dish{background:linear-gradient(90deg,var(--soft) 56.52%,var(--card) 0)}}
+/* the view switch: labels change colour with the sliding highlight, not before it */
+.vseg button{transition:color .3s var(--out)}
+/* Take it apart is a real toggle: off is white glass, on is filled ink with white text */
+#explode{transition:background-color .35s var(--out),color .35s var(--out),box-shadow .35s var(--out),transform .2s var(--spring)}
+#explode.on{background:var(--ink);color:#fff;box-shadow:0 8px 24px -10px rgb(20 10 5/.55)}
+#explode.on:hover{background:#000}

@@ -108,7 +108,7 @@ export function openWin(d, btn, from) {
     const a = from.media && from.media.getBoundingClientRect();
     if (a && a.width && tgt) {
       from.media.style.visibility = 'hidden';
-      const an = fly(d, from.media, a, landing(tgt, a), 600, EASE_OPEN, 'over');
+      const an = fly(d, from.media, a, (from.land && from.land(a)) || landing(tgt, a), 600, EASE_OPEN, 'over');
       const done = () => { from.media.style.visibility = ''; land() };
       if (an) an.finished.then(done, done); else done();
     } else land();
@@ -129,7 +129,7 @@ export function closeWin(d) {
       const a = from.media.getBoundingClientRect();
       if (a.width) {
         from.media.style.visibility = 'hidden'; tgt.style.opacity = 0;
-        const an = fly(d, from.media, landing(tgt, a), a, 380, EASE_SHUT, false);
+        const an = fly(d, from.media, (from.land && from.land(a)) || landing(tgt, a), a, 380, EASE_SHUT, false);
         const show = () => { from.media.style.visibility = ''; tgt.style.opacity = '' }; if (an) an.finished.then(show, show); else show();
       }
     }
