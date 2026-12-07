@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {build,stageScene,renderer,fit,preload,shadowSpan} from './kit3d.js';
 import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from './motion.js';
 import {createBag} from './bag3d.js';
+import {ZH} from './zhpaths.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
 
@@ -57,18 +58,27 @@ function setHero(id){const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d
 if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
 /* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
 if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
-heroModel=next;heroModel.position.x=0;heroS.add(heroModel)}
+heroModel=next;heroModel.position.x=0;/* the bowl is taller and narrower than the plates, so it read as sitting higher: bring it a little forward to line up */heroModel.position.z=id==='hotcracker'?.5:0;heroS.add(heroModel)}
 /* the hero's words: Chinese name, English name, description, then the price. Each has a fixed one-line (or two-line) box,
    so nothing reflows. On a change the old words slide out toward the leaving plate and the new ones in with the new plate;
    the new words are only put in while hidden, so they are never seen before their entrance */
-function paintPick(d){$('#heroZh').textContent=d.zh;$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').innerHTML='<span class="n">'+d.price.toLocaleString('en-US')+'</span><span class="c"> EGP</span>'}
+/* the Chinese name is drawn from the brush font's own outlines: on a change it is written stroke by stroke, the way the
+   饱到 of the intro is, then the ink fills in */
+function zhSvg(t){const cs=[...t];if(!cs.every(c=>ZH[c]))return null;const adv=930;
+return '<svg viewBox="-20 -880 '+(cs.length*adv+40)+' 980" aria-hidden="true">'+cs.map((c,i)=>'<g transform="translate('+i*adv+' 0) scale(1 -1)">'+ZH[c].c.map(d=>'<path class="zs" pathLength="1" d="'+d+'"/>').join('')+'<path class="zf" d="'+ZH[c].c.join('')+'"/></g>').join('')+'</svg>'}
+function writeZh(el,t,anim){const sv=zhSvg(t);if(!sv){el.textContent=t;return}el.innerHTML='<span class="vh">'+esc(t)+'</span>'+sv;if(!anim||still)return;
+const gs=[...el.querySelectorAll('svg g')],st=gs.flatMap(g=>[...g.querySelectorAll('.zs')]),n=st.length,T=Math.min(1250,320+n*70),D=Math.min(420,T*.5),step=n>1?(T-D)/(n-1):0;let k=0;
+gs.forEach(g=>{const ps=[...g.querySelectorAll('.zs')];let last=0;ps.forEach(p=>{last=k*step;p.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:D,delay:last,easing:'cubic-bezier(.55,.1,.35,1)',fill:'backwards'});k++});
+g.querySelector('.zf').animate([{opacity:0},{opacity:1}],{duration:380,delay:last+D*.6,easing:'ease-out',fill:'backwards'})})}
+function paintPick(d,anim){writeZh($('#heroZh'),d.zh,anim);$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').innerHTML='<span class="n">'+d.price.toLocaleString('en-US')+'</span><span class="c"> EGP</span>'}
 let pickT=0;
 function setPick(id,dir){const d=byId[id];document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
-const els=[$('#heroPi'),$('#heroPrice')];if(!dir||still){paintPick(d);return}const t=++pickT,x=24*dir;
-els.forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
-els[0].animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
-els[1].animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})
-.finished.then(()=>{if(t!==pickT)return;paintPick(d);els.forEach((e,i)=>{e.getAnimations().forEach(a=>a.cancel());e.animate([{opacity:0,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*60,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'})})}).catch(()=>{})}
+const zh=$('#heroZh'),els=[$('#heroName'),$('#heroHook'),$('#heroPrice')];if(!dir||still){paintPick(d,false);return}const t=++pickT,x=24*dir;
+[zh,...els].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+/* the Chinese name does not slide: the old one fades into a soft blur, the new one is written in its place */
+zh.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+els.forEach((e,i)=>{const a=e.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+if(i===2)a.finished.then(()=>{if(t!==pickT)return;[zh,...els].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));paintPick(d,true);els.forEach((e,i)=>e.animate([{opacity:0,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*60,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'}))}).catch(()=>{})})}
 const CW=760,CH=640;let cardR,cardS,cardCam;const cards=[];
 let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
 /* take apart and put together: one eased 0.9 s move between the two, from wherever it is */
@@ -202,7 +212,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
-const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children)}
+const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children);dSheet.scrollTop=0;dbReset();dbMeasure();dishScroll()}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
@@ -212,6 +222,28 @@ function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo
 $('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
 function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const lo=$('#side [data-q="-1"]'),hi=$('#side [data-q="1"]');if(lo)lo.disabled=cur.q<=1;if(hi)hi.disabled=cur.q>=20}
 wireWin(dishDlg);
+/* phones: scrolling the dish window shrinks the plate view into a small square at the top right while the dish's name
+   settles into a bar across the top, and a tap on the bar scrolls back up so everything grows back into place.
+   The view and the name are sticky (the browser pins them, in step with the scroll); only their size follows the scroll,
+   so they are the same elements throughout, never copies. */
+const dSheet=$('#dish .sheet'),dView=$('#view'),phone=matchMedia('(max-width:820px)'),dBar=document.createElement('div');
+dBar.className='dbar';dBar.setAttribute('aria-hidden','true');dishDlg.append(dBar);
+let dbOn=false,dbNat=[];const clamp01=v=>v<0?0:v>1?1:v,ease=t=>t*t*(3-2*t);
+function dbMeasure(){dbNat=[...$('#side').querySelectorAll(':scope>h2,:scope>.zh')].map(el=>{let y=0,n=el;el.style.scale='';while(n&&n!==dSheet){y+=n.offsetTop;n=n.offsetParent}return{el,y,fs:parseFloat(getComputedStyle(el).fontSize)}})}
+function dbReset(){dView.style.transform=dView.style.clipPath='';dView.style.removeProperty('--vp');dView.classList.remove('thumb');dbNat.forEach(o=>o.el.style.scale='');dBar.style.opacity=0;dBar.classList.remove('on');dbOn=false}
+function dishScroll(){if(!phone.matches||!dishDlg.open){if(dbOn)dbReset();return}dbOn=true;
+const sc=dSheet.scrollTop,W=dView.offsetWidth,H=dView.offsetHeight,BAR=68,T=52,p=clamp01(sc/(H-BAR));
+if(!p){dbReset();dbOn=true}else{
+/* crop to a square, scale it down, and slide it to the bar's right side (left of the close button) */
+const sd=Math.min(W,H)*.66,cw=W+(sd-W)*p,ch=H+(sd-H)*p,k=(W+(T-W)*p)/cw,cx=(W-cw)/2,cy=(H-ch)/2,L=(W-14-36-10-T)*p,Tp=8*p;
+dView.style.transform=`translate(${L-cx*k}px,${Tp-cy*k}px) scale(${k})`;dView.style.clipPath=`inset(${cy}px ${cx}px ${cy}px ${cx}px round ${(12*p+0.001)/k}px)`;
+dView.style.setProperty('--vp',p);dView.classList.toggle('thumb',p>.35);
+const b=clamp01((p-.55)/.4);dBar.style.opacity=b;dBar.classList.toggle('on',p>.95)}
+/* the name and its Chinese line shrink as they reach the top, where they stay */
+for(const [i,o] of dbNat.entries()){const n=o.y-sc,q=ease(clamp01((130-n)/(130-(i?40:12)))),to=i?15:18;o.el.style.scale=q?String(1+(to/o.fs-1)*q):''}}
+dSheet.addEventListener('scroll',dishScroll,{passive:true});phone.addEventListener('change',()=>{dbReset();dbMeasure();dishScroll()});
+dishDlg.addEventListener('click',e=>{if(!dBar.classList.contains('on')||e.target.closest('.close'))return;if(e.clientY-dishDlg.getBoundingClientRect().top<68){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
+dView.addEventListener('click',e=>{if(dView.classList.contains('thumb')){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
 dishDlg.addEventListener('click',e=>{
 const b=e.target.closest('[data-o]');if(b&&b.getAttribute('aria-pressed')!=='true'){cur.o=b.dataset.o;dishDlg.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));seg(b.parentElement,true);paintAdd();if(gl&&byId[cur.id].model){const keep=explodeTo;showModel(keep);explodeT=keep}}
 const q=e.target.closest('[data-q]');if(q&&!q.disabled){cur.q=Math.max(1,Math.min(20,cur.q+ +q.dataset.q));paintAdd()}

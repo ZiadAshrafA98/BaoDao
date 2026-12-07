@@ -100,8 +100,10 @@ const hideIn = (d, on) => d.classList.toggle('m-hide', on);
 function ghost(d, el, back, ms) {
   const a = el.getBoundingClientRect(), g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
   g.className += ' m-ghost'; g.style.visibility = 'visible'; g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
-  Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' }); d.appendChild(g);
-  const f = back ? [{ opacity: 0, filter: 'blur(6px)', offset: 0 }, { opacity: 0, filter: 'blur(6px)', offset: .55 }, { opacity: 1, filter: 'blur(0)' }] : [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(6px)', offset: .3 }, { opacity: 0, filter: 'blur(6px)' }];
+  /* the copy keeps the pill's own layout (it is styled as part of the bar, which the copy is not inside) */
+  const cs = getComputedStyle(el); for (const k of ['display', 'justifyContent', 'alignItems', 'gap', 'paddingLeft', 'paddingRight', 'fontSize', 'fontWeight', 'lineHeight', 'color', 'letterSpacing', 'boxSizing', 'borderRadius', 'whiteSpace']) g.style[k] = cs[k];
+  Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', minHeight: '0px' }); d.appendChild(g);
+  const f = back ? [{ opacity: 0, filter: 'blur(5px)', offset: 0 }, { opacity: 0, filter: 'blur(5px)', offset: .5 }, { opacity: 1, filter: 'blur(0)' }] : [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(5px)', offset: .28 }, { opacity: 0, filter: 'blur(5px)' }];
   const an = g.animate(f, { duration: ms, easing: 'linear', fill: 'forwards' }); return { an, g };
 }
 /* the transform that puts the window's live plate exactly over the card's plate (same size, same place) */
@@ -113,6 +115,8 @@ function livePlate(from, back) {
   return `translate(${tx}px,${ty}px) scale(${k})`;
 }
 export function openWin(d, btn, from) {
+  /* a close still running would shut the window as soon as it finishes: stop it first */
+  if (d.classList.contains('closing')) { d.getAnimations({ subtree: true }).forEach(a => a.cancel()); d.querySelectorAll('.m-ghost,.flyplate').forEach(n => n.remove()); const f = source.get(d); if (f && f.pill) f.card.style.visibility = ''; d.classList.remove('morphing', 'm-hide') }
   opener.set(d, btn || document.activeElement); source.set(d, from || null);
   d.classList.remove('closing'); d.style.transform = ''; d.style.removeProperty('--scrim');
   if (!d.open) d.showModal();
@@ -120,10 +124,15 @@ export function openWin(d, btn, from) {
   const clip = from && from.card && clipFor(d, from.card);
   if (clip) {
     d.classList.add('morphing'); hideIn(d, true);
-    if (from.pill) { from.card.style.visibility = 'hidden'; const gh = ghost(d, from.card, false, 560); gh.an.finished.then(() => gh.g.remove(), () => gh.g.remove()) }
+    if (from.pill) { from.card.style.visibility = 'hidden'; const gh = ghost(d, from.card, false, 620); gh.an.finished.then(() => gh.g.remove(), () => gh.g.remove()) }
     const tgt = from.target; if (tgt) tgt.style.opacity = 0;
     /* the surface starts as the card itself, in the card's colour, and becomes the window as it grows */
     const bg = [getComputedStyle(from.card).backgroundColor, getComputedStyle(d).backgroundColor];
+    if (from.pill) {
+      /* the shape grows on the window's curve; the colour holds as the pill's for a beat, then turns slowly, so it never snaps */
+      d.animate([{ clipPath: clip[0] }, { clipPath: clip[1] }], { duration: 620, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
+      d.animate([{ backgroundColor: bg[0] }, { backgroundColor: bg[0], offset: .12 }, { backgroundColor: bg[1], offset: .62 }, { backgroundColor: bg[1] }], { duration: 620, easing: 'linear' });
+    } else
     d.animate([{ clipPath: clip[0], backgroundColor: bg[0] }, { clipPath: clip[1], backgroundColor: bg[1] }], { duration: 560, easing: EASE_OPEN }).onfinish = () => d.classList.remove('morphing');
     setTimeout(() => hideIn(d, false), 300);
     /* the live plate itself travels from the card, on the same curve as the clip, so there is only ever one plate */
@@ -175,10 +184,11 @@ export function closeWin(d) {
       }
     }
     hideIn(d, true);
-    const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor], ms = from.pill ? 460 : 380;
+    const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor], ms = from.pill ? 540 : 380;
     const gh = from.pill && ghost(d, card, true, ms);
-    const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: ms, easing: from.pill ? EASE_LAND : EASE_SHUT, fill: 'forwards' });
-    a.onfinish = () => { if (from.pill) card.style.visibility = ''; a.cancel(); if (gh) gh.g.remove(); done() };
+    const a = d.animate(from.pill ? [{ clipPath: clip[1] }, { clipPath: clip[0] }] : [{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: ms, easing: from.pill ? EASE_LAND : EASE_SHUT, fill: 'forwards' });
+    if (from.pill) d.animate([{ backgroundColor: bg[0] }, { backgroundColor: bg[0], offset: .3 }, { backgroundColor: bg[1], offset: .85 }, { backgroundColor: bg[1] }], { duration: ms, easing: 'linear', fill: 'forwards' });
+    a.onfinish = () => { if (from.pill) card.style.visibility = ''; d.getAnimations().forEach(x => x.cancel()); if (gh) gh.g.remove(); done() };
     return;
   }
   const s = isSheet(d), a = d.animate(closeFrames(d), { duration: s ? 260 : d.dataset.side != null ? 240 : 180, easing: OUT_IN, fill: 'forwards' });
