@@ -485,10 +485,23 @@ Object.assign(key.shadow.camera,{left:-3.6,right:3.6,top:3.6,bottom:-3.6,near:1,
 const fill=new THREE.DirectionalLight('#eef3ff',.6);fill.position.set(2.6,3,4.6);s.add(fill);
 s.add(new THREE.HemisphereLight('#ffffff','#d8d2c8',.35));
 const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.1}));gr.position.y=-.035;gr.receiveShadow=true;s.add(gr);return s}
-export function renderer(canvas,scene,cam){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
+/* ONE graphics context for the whole site. Every 3D view (hero, cards, dish window, bag) is a plain 2D canvas: the shared
+   renderer draws the view into the top-left corner of its own hidden canvas and the view copies that corner. Shaders and
+   textures are compiled and uploaded once, for all views, instead of once per view. */
+let CORE=null,ENV=null;
+function core(){if(CORE)return CORE;const r=new THREE.WebGLRenderer({canvas:document.createElement('canvas'),antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
-const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();/* the shadow map (a VSM with blur passes) is the heaviest part of a frame; a slow idle spin only redraws it now and then */
-r.shadowMap.autoUpdate=false;r.draw=(sh=true)=>{if(sh)r.shadowMap.needsUpdate=true;r.render(scene,cam)};return r}
+/* the shadow map (a VSM with blur passes) is the heaviest part of a frame; views ask for it only when something moved */
+r.shadowMap.autoUpdate=false;r.setPixelRatio(1);r.setSize(16,16,false);r.setScissorTest(true);
+const pm=new THREE.PMREMGenerator(r);ENV=pm.fromEquirectangular(hdr()).texture;pm.dispose();return CORE=r}
+export function renderer(canvas,scene,cam){const R=core();scene.environment=ENV;const ctx=canvas.getContext('2d');let pr=1;
+const blit=(s,c)=>{const w=canvas.width,h=canvas.height;if(!w||!h)return;const C=R.domElement;
+if(C.width<w||C.height<h)R.setSize(Math.max(C.width,w),Math.max(C.height,h),false);const H=C.height;
+R.setViewport(0,H-h,w,h);R.setScissor(0,H-h,w,h);R.render(s,c);ctx.clearRect(0,0,w,h);ctx.drawImage(C,0,0,w,h,0,0,w,h)};
+return {domElement:canvas,shadowMap:R.shadowMap,core:R,
+setPixelRatio(p){pr=p},getPixelRatio(){return pr},setSize(w,h){canvas.width=Math.floor(w*pr);canvas.height=Math.floor(h*pr)},
+render:blit,draw(sh=true){if(sh)R.shadowMap.needsUpdate=true;blit(scene,cam)},
+compile:(s,c)=>R.compile(s,c),compileAsync:R.compileAsync?(s,c)=>R.compileAsync(s,c):undefined,initTexture:t=>R.initTexture(t)}}
 /* the key light's shadow covers a box around the middle; on the wide hero a plate sliding in or out passed its edge and lost
    its shadow along a diagonal line, so the hero's box is sized to the whole visible width (bigger map, same sharpness) */
 export function shadowSpan(scene,half){const k=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);if(!k)return;half=Math.max(3.6,half);const c=k.shadow.camera;if(Math.abs(c.right-half)<.05)return;

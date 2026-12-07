@@ -96,6 +96,7 @@ const zh=$('#heroZh'),els=[$('#heroName'),$('#heroHook'),$('#heroPrice')];if(!di
 zh.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
 els.forEach((e,i)=>{const a=e.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
 if(i===2)a.finished.then(()=>{if(t!==pickT)return;[zh,...els].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));paintPick(d,true);els.forEach((e,i)=>e.animate([{opacity:0,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*60,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'}))}).catch(()=>{})})}
+const LITE=matchMedia('(hover: none)').matches;
 const CW=760,CH=640;let cardR,cardS,cardCam;const cards=[];
 let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
 /* take apart and put together: one eased 0.9 s move between the two, from wherever it is */
@@ -247,6 +248,9 @@ function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.in
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);
 if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:null,rot:id.length,vis:false,dirty:true};
+/* the card first shows a picture of its own plate (public/cards, rendered from this same view), so it appears at once; the live plate
+   replaces it pixel for pixel when it is built. Phones never build card plates in the background, only for a card that is opened */
+{const im=new Image();im.decoding='async';im.onload=()=>{if(c.model)return;c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(im,0,0,CW,CH);if(!c.shown){c.shown=1;cv.classList.add('on')}};im.onerror=()=>{c.want=true;warmCards()};im.src=B+'cards/'+id+'.webp'}
 el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel&&!dishDlg.open){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
 return el}
 /* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
@@ -254,7 +258,7 @@ return el}
 let warming=0,warmOK=false;/* then the dish window's plates, so a tap on a card (no hover to warm it up on a phone) opens without a stall */
 let dq=null;function warmDishes(){if(dq===null)dq=D.filter(d=>d.model).map(d=>d.id);const id=dq.shift();if(!id||!gl)return;ensureDR();
 modelForAsync('dish',id,defOpt(id),true).then(m=>m!==dModel&&!dishDlg.open?prep(dR,dS,dCam,m):m).catch(()=>{}).finally(()=>idleP().then(warmDishes))}
-function warmCards(){if(warming||!gl||!warmOK)return;const live=cards.filter(c=>!c.model&&c.el.isConnected),next=live.find(c=>c.vis)||live[0];if(!next)return warmDishes();warming=1;
+function warmCards(){if(warming||!gl||!warmOK)return;const live=cards.filter(c=>!c.model&&c.el.isConnected&&(!LITE||c.want)),next=live.find(c=>c.vis)||live[0];if(!next)return warmDishes();warming=1;
 idleP().then(()=>{if(!cardR){ensureCardR();warming=0;return warmCards()}modelForAsync('card',next.id,'',true).then(m=>prep(cardR,cardS,cardCam,m)).then(m=>{if(!next.model){next.model=m;next.dirty=true}},e=>console.error(e)).finally(()=>{warming=0;warmCards()})})}
 const watch=el=>{const c=cards.find(c=>c.el===el);if(c){c.dirty=true;io.observe(el)}},unwatch=el=>{io.unobserve(el);const c=cards.find(c=>c.el===el);if(c)c.vis=false};
 /* every card keeps the same row sizes whichever cards share its row, so filtering never resizes what is inside a card */
@@ -308,7 +312,7 @@ $('#grid').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('
 
 /* ---------- dish sheet ---------- */
 const dishDlg=$('#dish');let cur={};
-function openDish(id,apart,from){ensureDR();const d=byId[id];cur={id,o:defOpt(id),q:1};
+function openDish(id,apart,from){ensureDR();if(LITE){const cc=cards.find(c=>c.id===id);if(cc&&!cc.model){cc.want=true;warmCards()}}const d=byId[id];cur={id,o:defOpt(id),q:1};
 const kc=[d.n[1]*4,d.n[2]*4,d.n[3]*9],kt=kc.reduce((a,b)=>a+b,0),share=kc.map(v=>Math.round(v/kt*100));
 const macro=(k,name,g,i)=>'<div class="tile m-'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+g+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
 $('#side').innerHTML=(d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
