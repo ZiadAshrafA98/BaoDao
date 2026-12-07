@@ -144,3 +144,10 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Card press dip is a JS class `.prs`, added only when the press is on the card itself (not buttons, the 3D/Photo switch or the stepper).
 - Mobile order pill gets `.away` (slides down) while the dish window is open and not closing.
 - Desktop hero stage: `height:clamp(340px,min(44vw,100svh - 330px),560px)`; the Chinese name writes itself when it first scrolls into view if it was off screen at load.
+
+## Round I (order window and packing)
+- The bag is no longer created when the order window opens. `warmPack()` runs 2.5s after the cart first has items (after the intro), 900ms after the order window opens, and after going to checkout; each step waits for `idleP()`.
+- `warmPack` builds every ordered plate (`modelForAsync('pack',…,bg)`) and `bag.warm(m)` prepares it in the bag's own graphics context: shaders, textures, and one draw so its buffers are uploaded. The first packing uses that prepared copy (`packModel`); later packs use cheap `shared()` clones. `bag.fill` takes `{id,o,m}` where `m()` supplies the plate.
+- `createBag` compiles asynchronously, including the sticker, chopsticks and napkins (compiling skips hidden objects), uploads textures in idle time and draws one frame.
+- Bag frames redraw the shadow map only while a tween/drop runs or the bag springs (`state.busy`); idle sway every 6th frame.
+- `fit(r,cam,el,maxPr)`: the bag renders at 1.25× on phones (narrow or coarse pointer), 1.5× elsewhere.

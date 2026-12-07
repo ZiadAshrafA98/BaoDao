@@ -157,7 +157,7 @@ export async function createBag(canvas, base) {
     else { const a = io((k - .22) / .78); lay(U0 + (U1 - U0 + .01) * a, .3 - .26 * a, 0); } /* smoothed down over the roll and the fold onto the face */
   };
 
-  const state = { run: false, last: 0, sway: 0, squash: 0, vel: 0, stick: 0, press: 0 };
+  const state = { run: false, last: 0, sway: 0, squash: 0, vel: 0, stick: 0, press: 0, busy: 0, f: 0 };
   function pose(dt) {
     /* the give: a damped spring, kicked by each card landing and by the press; damped close to critical, so it gives once and settles instead of wobbling */
     state.vel += (-state.squash * 260 - state.vel * 28) * dt; state.squash += state.vel * dt;
@@ -172,11 +172,13 @@ export async function createBag(canvas, base) {
   function frame(now) {
     if (!state.run) return;
     const dt = Math.min(.05, (now - (state.last || now)) / 1000); state.last = now;
-    state.sway += dt * .6; pose(dt); r.draw(); requestAnimationFrame(frame);
+    state.sway += dt * .6; pose(dt);
+    /* the shadow map (the heaviest part of a frame) is redrawn only while something moves; during the slow idle sway, every 6th frame */
+    r.draw(state.busy > 0 || Math.abs(state.vel) > .002 || Math.abs(state.squash) > .0005 || state.f++ % 6 === 0); requestAnimationFrame(frame);
   }
   const tween = (obj, key, to, ms, ease = inOut) => new Promise(done => {
-    const from = obj[key], t0 = performance.now();
-    const step = now => { const k = Math.min(1, (now - t0) / ms); obj[key] = from + (to - from) * ease(k); if (k < 1) requestAnimationFrame(step); else done(); };
+    const from = obj[key], t0 = performance.now(); state.busy++;
+    const step = now => { const k = Math.min(1, (now - t0) / ms); obj[key] = from + (to - from) * ease(k); if (k < 1) requestAnimationFrame(step); else { state.busy--; done(); } };
     requestAnimationFrame(step);
   });
   const lin = k => k;
@@ -197,9 +199,9 @@ export async function createBag(canvas, base) {
   })());
   /* drop one object from above the frame to its resting height, settling with a small give */
   const drop = (o, y1, ms, tilt) => new Promise(done => {
-    const y0 = H * 1.6, t0 = performance.now(), r0 = o.rotation.x, rz = o.rotation.z; o.position.y = y0; inside.add(o);
+    const y0 = H * 1.6, t0 = performance.now(), r0 = o.rotation.x, rz = o.rotation.z; o.position.y = y0; inside.add(o); state.busy++;
     const step = now => { const k = Math.min(1, (now - t0) / ms), f = k * k; o.position.y = y0 + (y1 - y0) * f; o.rotation.x = r0 * (1 - f); o.rotation.z = rz + tilt * (1 - f);
-      if (k < 1) requestAnimationFrame(step); else { state.vel += .4; done(); } };
+      if (k < 1) requestAnimationFrame(step); else { state.busy--; state.vel += .4; done(); } };
     requestAnimationFrame(step);
   });
   const clearInside = () => { for (const c of [...inside.children]) inside.remove(c); inside.visible = true; };
@@ -208,7 +210,7 @@ export async function createBag(canvas, base) {
     const put = (o, h, x, z) => { o.scale.multiplyScalar(s); o.position.set(x, 0, z); o.rotation.set((Math.random() - .5) * .5, Math.random() * 6.28, 0);
       o.traverse(m => { if (m.isMesh) m.castShadow = false; }); drops.push(drop(o, y, 650, (Math.random() - .5) * .4)); y += h * s; };
     for (const l of lines) {
-      const m = build(l.id, l.o), dips = (m.userData.layers || []).filter(k => /Soy|Chili oil/.test(k.name));
+      const m = l.m ? l.m() : build(l.id, l.o), dips = (m.userData.layers || []).filter(k => /Soy|Chili oil/.test(k.name));
       /* the dumplings' sauce dishes travel as their own little dishes on top */
       for (const d of dips) m.remove(d.obj);
       put(m, .55, 0, 0);
@@ -224,9 +226,19 @@ export async function createBag(canvas, base) {
   }
   shape();
   /* prepare the shaders and upload the paper textures now (this runs in the background, ahead of Pack my order) */
-  try { r.compile(scene, cam); for (const m of [body, top, print]) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) r.initTexture(m.material[k]); } catch (e) {}
+  const idle = () => new Promise(res => (window.requestIdleCallback || setTimeout)(res, { timeout: 400 }));
+  /* the sticker, chopsticks and napkins are prepared too (compiling skips hidden things), then one frame is drawn so every buffer is already on the graphics card */
+  const ex = extras(); hold.visible = true; inside.add(ex.sticks, ex.napkins);
+  try { await (r.compileAsync ? r.compileAsync(scene, cam) : r.compile(scene, cam)); for (const m of [body, top, print]) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) { await idle(); r.initTexture(m.material[k]); } await idle(); r.draw(); } catch (e) {} finally { inside.remove(ex.sticks, ex.napkins); hold.visible = false; }
+  const small = matchMedia('(max-width: 620px), (pointer: coarse)');
   return {
-    resize() { fit(r, cam, canvas.parentElement); },
+    /* phones draw the finale a little below their full density: hardly visible, much less work per frame */
+    resize() { fit(r, cam, canvas.parentElement, small.matches ? 1.25 : 1.5); },
+    /* get a plate ready in this graphics context (shaders, textures) before it is packed, so its first frame never stalls */
+    async warm(m) { if (m.userData.bagReady) return; inside.add(m); try { await (r.compileAsync ? r.compileAsync(scene, cam) : r.compile(scene, cam)); } catch (e) {} finally { inside.remove(m); }
+      const tx = new Set(); m.traverse(o => { if (o.isMesh) for (const mt of [].concat(o.material)) for (const k in mt) { const v = mt[k]; if (v && v.isTexture) tx.add(v); } });
+      for (const t of tx) { await idle(); r.initTexture(t); }
+      await idle(); inside.add(m); try { r.render(scene, cam); } finally { inside.remove(m); } m.userData.bagReady = true; },
     start() { if (state.run) return; state.run = true; state.last = 0; requestAnimationFrame(frame); },
     stop() { state.run = false; },
     reset(sealed) { clearInside(); st.fold = st.roll = sealed ? 1 : 0; state.stick = sealed ? 1 : 0; state.press = 0; state.squash = state.vel = 0; pose(0); },

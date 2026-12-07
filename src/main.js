@@ -52,7 +52,7 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
    Each view keeps one model per dish and reuses it. They used to be rebuilt on every filter
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
 const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
-const cache={hero:{},card:{},dish:{},base:{}};
+const cache={hero:{},card:{},dish:{},base:{},pack:{}};
 /* a plate is built once and shared: the hero and the menu card each get a light copy (same geometry and materials)
    instead of building it again; the dish window keeps its own, since it lifts the pieces and fades their shadows */
 const shared=(id,o)=>{const k=id+'|'+o,b=cache.base[k]||(cache.base[k]=build(id,o)),u=b.userData;b.userData={};const m=b.clone();b.userData=u;m.userData={top:u.top,s:u.s};return m};
@@ -162,7 +162,10 @@ function addItem(id,o,q,n=''){const l=cart.find(x=>same(x,id,o,n));if(l)l.q=Math
 const b=$('#count');if(!still){b.animate([{scale:1},{scale:1.28},{scale:1}],{duration:460,easing:'cubic-bezier(.34,1.56,.64,1)'});/* the bag takes it: a small dip, as if something dropped in */$('.cb-bag svg').animate([{transform:'none'},{transform:'translateY(2px) scaleY(.92)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'})}}
 /* persist, then update every number in place so it rolls instead of re-rendering */
 function save(){cart=cart.filter(l=>l.q>0);store.set('bd-cart',cart);const c=count();tick($('#count'),c);const ob=$('#openCart');ob.classList.toggle('has',!!c);tick($('#cbTot'),egp(total()));ob.setAttribute('aria-label',c?'Open your order, '+c+(c===1?' item, ':' items, ')+egp(total()):'Open your order, empty');
-const mb=$('#mbar');mb.classList.toggle('on',!!c);mb.inert=!c;tick($('#mbarTot'),egp(total()));blurSwap($('#mbarN'),c===1?'1 item':c+' items');syncCards()}
+const mb=$('#mbar');mb.classList.toggle('on',!!c);mb.inert=!c;tick($('#mbarTot'),egp(total()));blurSwap($('#mbarN'),c===1?'1 item':c+' items');syncCards();
+/* once there is an order, the finale's bag and plates get ready a few seconds later, in calm moments, so neither the order window nor packing waits on them */
+if(c&&gl&&!packT)packT=setTimeout(()=>(window.__introEnd||Promise.resolve()).then(()=>{packT=0;warmPack()}),2500)}
+let packT=0;
 /* a manual popover: re-shown each time so it sits above whatever window is open */
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
@@ -371,7 +374,7 @@ if(n){$('#dNote').value=''}if(cur.q>1){cur.q=1;paintAdd()}}});
 
 /* ---------- cart ---------- */
 const cartDlg=$('#cart');let stage='items',tried=false,draft=null;const me=store.get('bd-me',null);wireWin(cartDlg);
-const openCart=e=>{if(gl&&!bagP)(window.requestIdleCallback||setTimeout)(()=>prepBag().catch(()=>{}),{timeout:1500});stage='items';tried=false;paintCart();const ob=e&&e.currentTarget;openWin(cartDlg,ob,ob&&ob.id==='mbarBtn'?{card:ob,pill:true}:null);stagger([...$('#cBody').children,...$('#cFoot').children])};$('#openCart').onclick=openCart;$('#mbarBtn').onclick=openCart;
+const openCart=e=>{/* never during the opening morph: the bag and the packed plates get ready once it has settled and the page is calm */if(gl)setTimeout(warmPack,900);stage='items';tried=false;paintCart();const ob=e&&e.currentTarget;openWin(cartDlg,ob,ob&&ob.id==='mbarBtn'?{card:ob,pill:true}:null);stagger([...$('#cBody').children,...$('#cFoot').children])};$('#openCart').onclick=openCart;$('#mbarBtn').onclick=openCart;
 const lineName=l=>{const o=opt(l.id,l.o);return byId[l.id].en+(o?' ('+o.l.toLowerCase()+')':'')};
 const minus=l=>l.q>1?'<span aria-hidden="true">−</span>':BIN;
 function paintLine(row,l){tick(row.querySelector('output'),l.q);const m=row.querySelector('[data-d="-1"]');
@@ -413,7 +416,7 @@ if(e.target.closest('[data-ncancel]'))return paintCart();
 const s=e.target.closest('[data-d]');if(s&&!s.disabled){const row=s.closest('.ci'),l=cart[+row.dataset.i];if(!l)return;l.q=Math.min(20,l.q+ +s.dataset.d);
 if(l.q<=0){s.disabled=true;collapse(row,()=>{save();paintCart();if(!cart.length)stagger([...$('#cBody').children,...$('#cFoot').children])});return}
 save();paintLine(row,l);tick($('#sub'),egp(total()))}
-if(e.target.id==='toCheckout')goStage('form');
+if(e.target.id==='toCheckout'){goStage('form');setTimeout(warmPack,700)}
 if(e.target.id==='back')goStage('items');
 if(e.target.closest('#packIt')){const m=check();if(m)pack(m)}
 const cp=e.target.closest('#copy');if(cp){const m=check();if(m)navigator.clipboard.writeText(m).then(()=>{confirmBtn(cp,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))}});
@@ -445,6 +448,13 @@ $('#pkRcpt').innerHTML='<div class="rc-head"><span>Bao Dao <span class="zh">饱�
 /* the finale: first only the bag, filling the window, while the order goes in; once it is sealed
    the bag glides to the middle of the left half and the receipt slides in from the right */
 /* the bag (model, paper textures, its own graphics context) is prepared in the background as soon as the order window opens, so Pack my order never waits on a download */
+/* the finale's plates: copies of the shared builds (cheap), with the dish's layers mapped onto the copy so the dumplings' sauce dishes still travel apart */
+const packModel=l=>{const o=l.o||'',k=l.id+'|'+o,b=cache.base[k];if(!b)return build(l.id,l.o);
+/* the first time, the copy that was prepared in the bag's context goes in itself (its buffers are already uploaded) */
+const w=cache.pack[k];if(w&&w.userData.bagReady&&!w.userData.used){w.userData.used=true;delete cache.pack[k];const ls=b.userData.layers||[];w.userData.layers=ls.map(x=>({...x,obj:w.children[b.children.indexOf(x.obj)]})).filter(x=>x.obj);return w}
+const m=shared(l.id,o),ls=b.userData.layers||[];m.userData.layers=ls.map(x=>({...x,obj:m.children[b.children.indexOf(x.obj)]})).filter(x=>x.obj);return m};
+/* ahead of Pack my order: the bag, then every ordered plate built and prepared in the bag's graphics context, a piece at a time while the page is calm */
+let packW=null;function warmPack(){if(!gl||packW)return;packW=(async()=>{try{await idleP();await prepBag();for(const l of cart.slice(0,8)){await idleP();const m=await modelForAsync('pack',l.id,l.o||'',true);await bag.warm(m)}}catch(e){}finally{packW=null}})()}
 let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
@@ -456,7 +466,7 @@ bag.resize();bag.reset(false);bag.start();
 if(still){bag.reset(true);packDlg.classList.remove('scene');seal(true);return}
 await new Promise(r=>setTimeout(r,420));
 /* the ordered dishes go in as their own 3D plates, then chopsticks and napkins (bag3d.js fill) */
-await bag.fill(cart.slice(0,8).map(l=>({id:l.id,o:l.o})));
+await bag.fill(cart.slice(0,8).map(l=>({id:l.id,o:l.o,m:()=>packModel(l)})));
 await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
 function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';setTimeout(()=>{const sc=$('.pk-scroll');sc.classList.toggle('more',sc.scrollHeight>sc.clientHeight+1)},950);
 if(!instant){const els=document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy');els.forEach(e=>e.style.opacity=0);setTimeout(()=>{els.forEach(e=>e.style.opacity='');stagger(els)},420)}}
