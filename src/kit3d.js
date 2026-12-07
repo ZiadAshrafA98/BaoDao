@@ -211,8 +211,12 @@ const dummy=new THREE.Object3D(),tmpC=new THREE.Color(),_q=new THREE.Quaternion(
    is lowered until it touches what is below, and keeps the pose whose centre of mass ends lowest. That is what
    gravity does: pieces lie on their broad side, nestle into gaps and spread into a layer instead of balancing on a tip */
 const _M=new THREE.Matrix4();
-function placeAll(){const SH=[];JOBS.sort((a,b)=>a.late-b.late||a.key-b.key);const placed=[];HF0=HF.slice();let TA=new Float32Array(1600),TB=new Float32Array(1600);
-for(const j of JOBS){const {p,o,geo}=j;const [s0,s1]=o.s||[.85,1.15],sc=s0+(s1-s0)*R(),fl=o.flat??.35;
+/* plate building can run in small slices (buildAsync) so the page keeps drawing: it pauses between pieces once its
+   slice of time is used up. DEAD is the end of the current slice; a normal build() never pauses. */
+let DEAD=Infinity;const late=()=>performance.now()>DEAD;
+function placeAll(){return drain(placeAllG())}
+function* placeAllG(){const SH=[];JOBS.sort((a,b)=>a.late-b.late||a.key-b.key);const placed=[];HF0=HF.slice();let TA=new Float32Array(1600),TB=new Float32Array(1600);
+for(const j of JOBS){if(late())yield;const {p,o,geo}=j;const [s0,s1]=o.s||[.85,1.15],sc=s0+(s1-s0)*R(),fl=o.flat??.35;
 const S=samp(geo),n=S.length/3;let best=1e9,x,z,rest,lo,hi,rad,cm=null;
 for(let c=0,ok=0;c<28&&ok<(o.top?3:8);c++){const rr=p.rad*(o.spread??.92)*Math.pow(R(),o.center??.5),a=R()*6.283;let cx=p.x+rr*Math.cos(a),cz=p.z+rr*Math.sin(a);[cx,cz]=slide(cx,cz,p);
 const av=p.avoid;if(av&&Math.hypot(cx-av.x,cz-av.z)<av.rad+.1)continue;ok++;
@@ -357,15 +361,16 @@ if(ix){const keep=[],ok=i=>{const x=p.getX(i)+o.x,y=p.getY(i)+o.y,z=p.getZ(i)+o.
 for(let i=0;i<ix.count;i+=3){const a=ix.getX(i),b=ix.getX(i+1),c=ix.getX(i+2);if(ok(a)&&ok(b)&&ok(c))keep.push(a,b,c)}
 if(keep.length<ix.count){out=g.clone();out.setIndex(keep);out.computeBoundingSphere();out.computeBoundingBox()}}
 trimmed.set(g,out);return out}
-function fromModel(id){const src=loaded[id].clone(true),root=new THREE.Group(),byName={};
+function fromModel(id){return drain(fromModelG(id))}
+function* fromModelG(id){const src=loaded[id].clone(true),root=new THREE.Group(),byName={};
 const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.shadow,transparent:true,depthWrite:false}));sh.position.y=-.03;root.add(sh);
 /* the studio light lifts baked colour a little; warm the cooked layers back to how they bake */
 const TINT={'Diced chicken':[.92,.7,.5],Peanuts:[.85,.66,.5]};
-for(const c of [...src.children]){const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n]);if(n!=='Plate')m.geometry=onPlate(m.geometry,c.position);
+for(const c of [...src.children]){if(late())yield;const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n]);if(n!=='Plate')m.geometry=onPlate(m.geometry,c.position);
 }});byName[n]=c}
 /* the model's baked rice read grey and gritty under the studio light (like rice stuck to a dark bowl), and floated a little:
    it gets the same steamed-rice dome as every other plate, in the same place */
-if(byName['Steamed rice']){R=rng(61);hPlate(PLATE_TOP);byName['Steamed rice']=rice(RICE)}
+if(late())yield;if(byName['Steamed rice']){R=rng(61);hPlate(PLATE_TOP);byName['Steamed rice']=rice(RICE)}
 if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
 layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:0})}
@@ -452,13 +457,21 @@ ls[i]={name:'Egg noodles',color:'#a8692f',obj:g,base:true,lift:0};return root}
 /* opt: the dish's choice, from main.js. 'noodles' swaps the rice; 'meat' is the dumpling filling */
 /* "Take it apart": raised layers share a fixed height (top one at most 2.0 above the plate) so even an eight-part dish stays in frame */
 function lifts(layers){const up=layers.filter(l=>!l.base),st=Math.min(.34,1.45/Math.max(1,up.length-1));let k=0;for(const l of layers)l.lift=l.base?0:.55+(k++)*st}
-export function build(id,opt){if(!ready){makeTextures();makeGeos();ready=true}
+function* buildG(id,opt){if(!ready){if(!T)makeTextures();if(late())yield;makeGeos();ready=true;if(late())yield}
 if(id==='dumplings'){R=rng(41);const root=new THREE.Group();root.add(plate('plate'));const layers=dumplingPlate(opt);for(const l of layers)root.add(l.obj);lifts(layers);root.userData.layers=layers;return root}
-if(loaded[id])return opt==='noodles'?toNoodles(fromModel(id)):fromModel(id);
+if(loaded[id]){const m=yield* fromModelG(id);return opt==='noodles'?toNoodles(m):m}
 R=rng(id.length*977+id.charCodeAt(0));JOBS=[];const bowl=id==='hotcracker';hPlate(bowl?[[0,.05],[.7,.05],[.95,.16],[1.18,.42],[1.3,.62],[1.33,.645]]:[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]]);
-const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));
-const layers=RECIPES[id]();root.add(placeAll());for(const l of layers)root.add(l.obj);lifts(layers);
+const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));if(late())yield;
+const layers=RECIPES[id]();if(late())yield;root.add(yield* placeAllG());for(const l of layers)root.add(l.obj);lifts(layers);
 JOBS=[];root.userData.layers=layers;return opt==='noodles'?toNoodles(root):root}
+function drain(g){const d=DEAD;DEAD=Infinity;try{let r;do r=g.next();while(!r.done);return r.value}finally{DEAD=d}}
+/* one sliced build at a time; any other build first finishes it, so the shared state (random stream, pieces, height map) is never mixed */
+let pending=null;function flush(){const p=pending;if(!p)return;pending=null;p.res(drain(p.g))}
+export function build(id,opt){flush();return drain(buildG(id,opt))}
+/* background builds (bg) pause while the visitor is touching, scrolling or typing (gate from main.js), so a tap is never kept waiting */
+let gate=null;export function setGate(f){gate=f}
+export function buildAsync(id,opt,slice=6,bg=false){flush();return new Promise(res=>{const p={g:buildG(id,opt),res};pending=p;
+const step=()=>{if(pending!==p)return;if(bg&&gate&&!gate()){setTimeout(step,120);return}DEAD=performance.now()+slice;let r;try{r=p.g.next()}catch(e){DEAD=Infinity;pending=null;throw e}DEAD=Infinity;if(r.done){pending=null;res(r.value)}else setTimeout(step,0)};step()})}
 
 /* ---------- lighting and renderer ---------- */
 let HDRTEX;

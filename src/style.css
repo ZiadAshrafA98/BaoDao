@@ -206,7 +206,7 @@ dialog#dish{margin:auto 0 0;border-radius:var(--r-tile) var(--r-tile) 0 0;max-he
 button,.pill,.card{-webkit-tap-highlight-color:transparent}
 button,.pill{transition:background-color .16s ease,color .16s ease,scale .16s var(--out),opacity .2s}
 button:not(:disabled):active,.pill:active{scale:.96}
-.card:active{scale:.99}
+.card{transition:background-color .35s var(--ease),scale .18s var(--out)}.card.prs{scale:.99}
 button:disabled{opacity:.4;cursor:not-allowed;scale:1}
 .pill.red:not(:disabled):hover{background:var(--redh)}
 .plus{min-width:72px;position:relative}
@@ -828,3 +828,7 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 .cartbtn.has .cb-tot{grid-template-columns:1fr}.cartbtn.has .cb-tot>span{opacity:1;padding-right:16px;transition:opacity .35s .12s,padding .5s var(--out)}
 /* a card's plate is built in idle time; it fades in the first time it is drawn instead of popping in */
 .card .media canvas{opacity:0;transition:opacity .5s var(--out)}.card .media canvas.on{opacity:1}
+
+/* desktop: the stage gives way on shorter screens so the dish name sits nearer the fold */
+@media(min-width:900px){.stage{height:clamp(340px,min(44vw,100svh - 330px),560px)}}
+@media(max-width:620px){.mbar.on.away{transform:translateY(calc(100% + 28px));transition:transform .3s cubic-bezier(.4,0,1,1)}}

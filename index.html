@@ -75,9 +75,9 @@
 <script>(function(){var h=document.documentElement,go0,gate=new Promise(function(r){go0=r}),bgo,build=new Promise(function(r){bgo=r});function go(){go0();bgo()}
 /* the 3D is set up once the strokes are drawn (everything after that moves on the compositor),
    and the hero plate waits for __introBuild to rise in with the rest of the page */
-window.__introGate=gate;window.__introBuild=build;
+var eGo,ended=new Promise(function(r){eGo=r});window.__introGate=gate;window.__introBuild=build;window.__introEnd=ended;
 var m=document.getElementById('imark');
-if(!h.classList.contains('intro')||!m||!m.animate){if(m)m.remove();h.classList.remove('intro');go();return}
+if(!h.classList.contains('intro')||!m||!m.animate){if(m)m.remove();h.classList.remove('intro');go();eGo();return}
 /* the whole intro runs on one clock (Web Animations), each step starting when the last one finishes,
    so a slow load or a busy moment delays it but can never put it out of order */
 if('scrollRestoration' in history)history.scrollRestoration='manual';
@@ -88,7 +88,7 @@ var st=[].slice.call(m.querySelectorAll('.st')),fl=[].slice.call(m.querySelector
 function an(el,f,o){var a=el.animate(f,o);A.push(a);return a}
 function wait(ms){return new Promise(function(r){T.push(setTimeout(r,ms))})}
 function off(){ev.forEach(function(t){removeEventListener(t,end)})}
-function finish(){done=true;off();if(m.parentNode)m.remove();h.classList.remove('intro','i-nav','i-build');go();/* opened on a link to a section: go there once the intro is over */if(hash)try{history.replaceState(history.state,'',location.pathname+location.search+hash);var t=document.querySelector(hash);if(t)t.scrollIntoView()}catch(e){}}
+function finish(){done=true;off();setTimeout(eGo,0);if(m.parentNode)m.remove();h.classList.remove('intro','i-nav','i-build');go();/* opened on a link to a section: go there once the intro is over */if(hash)try{history.replaceState(history.state,'',location.pathname+location.search+hash);var t=document.querySelector(hash);if(t)t.scrollIntoView()}catch(e){}}
 function end(){if(done)return;A.forEach(function(a){a.cancel()});T.forEach(clearTimeout);finish()}
 ev.forEach(function(t){addEventListener(t,end,{passive:true})});
 function run(){if(done)return;
