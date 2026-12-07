@@ -190,18 +190,26 @@ $('#fClear').onclick=()=>{if(!free.size&&sortBy==='rec')return;free.clear();sort
 const fBtn=$('#fBtn'),fPanel=$('#fPanel'),fBody=fPanel.firstElementChild,MORPH='cubic-bezier(.22,1,.36,1)';
 function btnClip(){const R=fBtn.getBoundingClientRect(),P=fBody.getBoundingClientRect(),q=R.height*.03;
 return 'inset('+(R.top-P.top+q)+'px '+(P.right-R.right+q)+'px '+(P.bottom-R.bottom+q)+'px '+(R.left-P.left+q)+'px round '+(R.height/2)+'px)'}
+const small=matchMedia('(max-width:620px)'),fScrim=document.createElement('div');fScrim.className='fscrim';fScrim.hidden=true;document.body.appendChild(fScrim);
 function panel(open){const isOpen=!fPanel.hidden&&!fPanel._closing;if(open===isOpen)return;fBtn.setAttribute('aria-expanded',open);
-fBody.getAnimations({subtree:true}).forEach(a=>a.cancel());const kids=[...fBody.children];
-if(open){fPanel._closing=false;fPanel.hidden=false;fPanel.classList.add('on');
-if(still)return;const bg=[getComputedStyle(fBtn).backgroundColor,getComputedStyle(fBody).backgroundColor];
-fBody.animate([{clipPath:btnClip(),backgroundColor:bg[0]},{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[1]}],{duration:480,easing:MORPH});
-kids.forEach((k,i)=>k.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:70+i*26,easing:MORPH,fill:'backwards'}));
-/* on a phone the panel may run under the order bar: bring it up into view */
-requestAnimationFrame(()=>{const b=fBody.getBoundingClientRect().bottom,lim=innerHeight-(phone.matches?96:16);if(b>lim)scrollBy({top:b-lim,behavior:'smooth'})})}
-else{if(still){fPanel.hidden=true;fPanel.classList.remove('on');return}fPanel._closing=true;
-const bg=[getComputedStyle(fBody).backgroundColor,getComputedStyle(fBtn).backgroundColor];
+[fBody,fScrim].forEach(x=>x.getAnimations({subtree:true}).forEach(a=>a.cancel()));const kids=[...fBody.children],pop=small.matches;
+const end=()=>{fPanel._closing=false;fPanel.hidden=true;fScrim.hidden=true;fPanel.classList.remove('on');document.documentElement.style.overflow='';[fBody,fScrim].forEach(x=>x.getAnimations({subtree:true}).forEach(a=>a.cancel()))};
+if(open){fPanel._closing=false;fPanel.hidden=false;fPanel.classList.add('on');if(pop){fScrim.hidden=false;document.documentElement.style.overflow='hidden'}
+if(still)return;
+if(pop){/* phones: the same popup as the other windows, rising in over a dimmed page */
+fScrim.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
+fBody.animate([{transform:'translateY(calc(100% + 24px))'},{transform:'none'}],{duration:520,easing:MORPH})}
+else{const bg=[getComputedStyle(fBtn).backgroundColor,getComputedStyle(fBody).backgroundColor];
+fBody.animate([{clipPath:btnClip(),backgroundColor:bg[0]},{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[1]}],{duration:480,easing:MORPH})}
+kids.forEach((k,i)=>k.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:(pop?120:70)+i*26,easing:MORPH,fill:'backwards'}))}
+else{if(still)return end();fPanel._closing=true;let a;
+if(pop){fScrim.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-in',fill:'forwards'});
+a=fBody.animate([{transform:'none'},{transform:'translateY(calc(100% + 24px))'}],{duration:300,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})}
+else{const bg=[getComputedStyle(fBody).backgroundColor,getComputedStyle(fBtn).backgroundColor];
 kids.forEach(k=>k.animate([{opacity:1},{opacity:0}],{duration:120,easing:'linear',fill:'forwards'}));
-fBody.animate([{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[0]},{clipPath:btnClip(),backgroundColor:bg[1]}],{duration:380,easing:MORPH,fill:'forwards'}).onfinish=()=>{if(!fPanel._closing)return;fPanel._closing=false;fPanel.hidden=true;fPanel.classList.remove('on');fBody.getAnimations({subtree:true}).forEach(a=>a.cancel())}}}
+a=fBody.animate([{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[0]},{clipPath:btnClip(),backgroundColor:bg[1]}],{duration:380,easing:MORPH,fill:'forwards'})}
+a.onfinish=()=>{if(fPanel._closing)end()}}}
+small.addEventListener('change',()=>{if(!fPanel.hidden)end_()});const end_=()=>{fPanel._closing=false;fPanel.hidden=true;fScrim.hidden=true;fPanel.classList.remove('on');document.documentElement.style.overflow='';fBtn.setAttribute('aria-expanded',false)};
 fBtn.onclick=()=>panel(true);$('#fDone').onclick=()=>{panel(false);fBtn.focus({preventScroll:true})};
 document.addEventListener('pointerdown',e=>{if(!fPanel.hidden&&!fPanel._closing&&!e.target.closest('.fbody'))panel(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fPanel.hidden&&!fPanel._closing){panel(false);fBtn.focus()}});
@@ -228,8 +236,9 @@ const keep=ds.map(d=>{let el=cardEl.get(d.id);if(!el){el=makeCard(d);cardEl.set(
 for(const el of [...g.children]){if(ks.has(el)||el._leaving)continue;if(!anim||!el.classList.contains('card')){el.remove();unwatch(el);continue}
 const a=before.get(el);Object.assign(el.style,{position:'absolute',left:a.left-gr.left+'px',top:a.top-gr.top+'px',width:a.width+'px',height:a.height+'px',zIndex:0,pointerEvents:'none'});
 el._leaving=el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.95)'}],{duration:220,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
-el._leaving.onfinish=()=>{el._leaving=null;el.remove();el.removeAttribute('style');unwatch(el)}}
-for(const el of keep){if(el._leaving){el._leaving.cancel();el._leaving=null;el.removeAttribute('style')}g.appendChild(el);watch(el)}
+const lv=el._leaving;lv.onfinish=()=>{if(el._leaving!==lv)return;el._leaving=null;el.remove();lv.cancel();el.removeAttribute('style');unwatch(el)}}
+/* a card coming back starts clean: no leftover fade or move from an earlier change can keep it hidden */
+for(const el of keep){if(el._leaving||!el.isConnected){el._leaving=null;el.getAnimations().forEach(x=>x.cancel());el.removeAttribute('style')}g.appendChild(el);watch(el)}
 let em=g.querySelector('.empty');if(!ds.length&&!em){em=document.createElement('p');em.className='empty';em.textContent='No dishes match all of these. Try turning one off.';g.appendChild(em);if(anim)em.animate([{opacity:0},{opacity:1}],{duration:300,delay:140,fill:'backwards'})}else if(ds.length&&em)em.remove();
 document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));
 if(!anim)return;
