@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
-import {stageScene,renderer,fit} from './kit3d.js';
+import {stageScene,renderer,fit,build} from './kit3d.js';
 
 function printTex() {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
@@ -180,6 +180,52 @@ export async function createBag(canvas, base) {
     requestAnimationFrame(step);
   });
   const lin = k => k;
+
+  /* what goes in: each ordered dish as its own 3D plate, shrunk to fit the bag, lowered in one after another
+     (each is built just before it drops, so the work is spread out), then chopsticks in their paper sleeve and
+     napkins on top. Once the bag is sealed they are hidden, so the closed bag costs no more to draw than before */
+  const inside = new THREE.Group(); pivot.add(inside);
+  const FIT = Math.min(size.x, size.z) * .78, PLATE = 3.3;
+  const sleeveTex = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 512; const x = c.getContext('2d');
+    x.fillStyle = '#c8102e'; x.fillRect(0, 0, 64, 512); x.fillStyle = '#fff'; x.font = '300 52px "Zhi Mang Xing", serif'; x.textAlign = 'center';
+    x.fillText('饱', 32, 130); x.fillText('到', 32, 190); x.fillRect(8, 440, 48, 3);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  let EXTRA = null;
+  const extras = () => EXTRA || (EXTRA = (() => {
+    const wood = new THREE.MeshStandardMaterial({ color: '#d8b98a', roughness: .65 }), sticks = new THREE.Group(), L2 = H * .62;
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.008, .014, L2, 10), wood); c.position.set(sx * .016, 0, 0); sticks.add(c); }
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(.075, L2 * .7, .03), new THREE.MeshStandardMaterial({ map: sleeveTex(), roughness: .8 })); sl.position.y = -L2 * .12; sticks.add(sl);
+    const paper = new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: .95 }), napkins = new THREE.Group();
+    for (let i = 0; i < 2; i++) { const n = new THREE.Mesh(new THREE.BoxGeometry(FIT * .72, .012, FIT * .72), paper); n.position.y = i * .014; n.rotation.y = i * .35; napkins.add(n); }
+    return { sticks, napkins };
+  })());
+  /* drop one object from above the frame to its resting height, settling with a little bounce */
+  const drop = (o, y1, ms, tilt) => new Promise(done => {
+    const y0 = H * 1.6, t0 = performance.now(), r0 = o.rotation.x, rz = o.rotation.z; o.position.y = y0; inside.add(o);
+    const step = now => { const k = Math.min(1, (now - t0) / ms), f = k * k; o.position.y = y0 + (y1 - y0) * f; o.rotation.x = r0 * (1 - f); o.rotation.z = rz + tilt * (1 - f);
+      if (k < 1) requestAnimationFrame(step); else { state.vel += .9; done(); } };
+    requestAnimationFrame(step);
+  });
+  const clearInside = () => { for (const c of [...inside.children]) inside.remove(c); inside.visible = true; };
+  async function fill(lines) {
+    clearInside(); let y = .03; const s = FIT / PLATE, drops = [], yieldNow = () => new Promise(r => setTimeout(r, 0));
+    const put = (o, h, x, z) => { o.scale.multiplyScalar(s); o.position.set(x, 0, z); o.rotation.set((Math.random() - .5) * .5, Math.random() * 6.28, 0);
+      o.traverse(m => { if (m.isMesh) m.castShadow = false; }); drops.push(drop(o, y, 650, (Math.random() - .5) * .4)); y += h * s; };
+    for (const l of lines) {
+      const m = build(l.id, l.o), dips = (m.userData.layers || []).filter(k => /Soy|Chili oil/.test(k.name));
+      /* the dumplings' sauce dishes travel as their own little dishes on top */
+      for (const d of dips) m.remove(d.obj);
+      put(m, .55, 0, 0);
+      for (const [i, d] of dips.entries()) { await new Promise(r => setTimeout(r, 180)); d.obj.position.set(0, 0, 0); put(d.obj, i ? .2 : 0, (i ? 1 : -1) * FIT * .2, 0); }
+      await yieldNow(); await new Promise(r => setTimeout(r, 300));
+    }
+    const { sticks, napkins } = extras();
+    await new Promise(r => setTimeout(r, 120));
+    sticks.position.set(size.x * .28, 0, -size.z * .15); sticks.rotation.set(0, 0, .35); drops.push(drop(sticks, Math.max(H * .32, y * .5), 600, .3));
+    await new Promise(r => setTimeout(r, 260));
+    napkins.position.set(0, 0, 0); napkins.rotation.set(.3, 0, 0); drops.push(drop(napkins, y + .01, 700, -.2));
+    await Promise.all(drops);
+  }
   shape();
   /* prepare the shaders and upload the paper textures now (this runs in the background, ahead of Pack my order) */
   try { r.compile(scene, cam); for (const m of [body, top, print]) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) r.initTexture(m.material[k]); } catch (e) {}
@@ -187,16 +233,17 @@ export async function createBag(canvas, base) {
     resize() { fit(r, cam, canvas.parentElement); },
     start() { if (state.run) return; state.run = true; state.last = 0; requestAnimationFrame(frame); },
     stop() { state.run = false; },
-    reset(sealed) { st.fold = st.roll = sealed ? 1 : 0; state.stick = sealed ? 1 : 0; state.press = 0; state.squash = state.vel = 0; pose(0); },
+    reset(sealed) { clearInside(); st.fold = st.roll = sealed ? 1 : 0; state.stick = sealed ? 1 : 0; state.press = 0; state.squash = state.vel = 0; pose(0); },
     /* the open top on screen, where the cards go in */
     mouth() { const v = new THREE.Vector3(CX, Y1, CZ); bag.updateMatrixWorld(); v.applyMatrix4(top.matrixWorld).project(cam); const el = canvas.getBoundingClientRect(); return { x: (v.x * .5 + .5) * el.width, y: (-v.y * .5 + .5) * el.height }; },
     /* a card has gone in */
     take() { state.vel += .9; },
+    fill,
     async seal() {
       await tween(st, 'fold', 1, 700);
       await tween(st, 'roll', 1, 1500);
       await tween(state, 'press', 1, 220, lin); await tween(state, 'press', 0, 200, lin); state.vel += 1.2;
-      await tween(state, 'stick', 1, 1150, lin); state.vel += .5;
+      await tween(state, 'stick', 1, 1150, lin); state.vel += .5; inside.visible = false;
     },
     async unseal() { await tween(state, 'stick', 0, 600, lin); await tween(st, 'roll', 0, 1000); await tween(st, 'fold', 0, 500); },
   };

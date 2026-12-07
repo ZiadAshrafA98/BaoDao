@@ -280,8 +280,8 @@ return['Hi Bao Dao, I would like to order:','Order ref: '+ref,'',...cart.flatMap
 'Name: '+v.fn,'Phone: '+v.ph,'Address: '+addr,v.lm?'Landmark: '+v.lm:null,val('nt')?'Order notes: '+val('nt').slice(0,300):null].filter(x=>typeof x==='string').join('\n')}
 
 /* ---------- the finale: the order is packed into the bag, sealed, then sent ----------
-   The cards of the ordered dishes fall into the bag's opening (clipped at the opening's line,
-   so they go in rather than over), the top folds over and the sticker presses on. Edit order
+   The ordered dishes drop into the bag's opening as small 3D plates,
+   followed by chopsticks and napkins, the top folds over and the sticker presses on. Edit order
    runs it backwards and returns to the cart with everything kept: items, notes, details. */
 const packDlg=$('#pack');let bag=null,packMsg='',packing=false,lastRef='';
 /* the receipt: who, where, every line with its choice and note, and the total */
@@ -304,15 +304,8 @@ if(!bag){try{await prepBag()}catch(e){console.error(e);packDlg.classList.remove(
 bag.resize();bag.reset(false);bag.start();
 if(still){bag.reset(true);packDlg.classList.remove('scene');seal(true);return}
 await new Promise(r=>setTimeout(r,420));
-/* each card drops from above into the top of the bag, shrinking and fading as it goes in */
-const fly=$('#pkFly'),m=bag.mouth(),W=fly.clientWidth;fly.innerHTML='';
-const lines=cart.slice(0,8);
-await Promise.all(lines.map((l,i)=>new Promise(done=>{const im=document.createElement('img');im.decoding='async';im.src=byId[l.id].photo;im.alt='';fly.appendChild(im);
-const sx=W*(.2+.6*(lines.length>1?i/(lines.length-1):.5)),rot=(i%2?1:-1)*(8+i*3);
-const a=im.animate([{transform:`translate(${sx-36}px,-150px) rotate(${rot}deg) scale(1)`,opacity:0},{transform:`translate(${sx-36}px,-110px) rotate(${rot}deg) scale(1)`,opacity:1,offset:.12},
-{transform:`translate(${m.x-36}px,${m.y-130}px) rotate(${rot/3}deg) scale(1)`,opacity:1,offset:.62},
-{transform:`translate(${m.x-36}px,${m.y-36}px) rotate(0deg) scale(.32)`,opacity:0}],{duration:1050,delay:i*260,easing:'cubic-bezier(.5,0,.35,1)',fill:'both'});
-a.onfinish=()=>{im.remove();bag.take();done()}})));
+/* the ordered dishes go in as their own 3D plates, then chopsticks and napkins (bag3d.js fill) */
+await bag.fill(cart.slice(0,8).map(l=>({id:l.id,o:l.o})));
 await new Promise(r=>setTimeout(r,250));await bag.seal();await new Promise(r=>setTimeout(r,300));seal(false)}
 function seal(instant){packing=false;packDlg.classList.remove('scene');packDlg.classList.add('sealed');$('#pkTitle').textContent='Packed and sealed.';setTimeout(()=>{const sc=$('.pk-scroll');sc.classList.toggle('more',sc.scrollHeight>sc.clientHeight+1)},950);
 if(!instant){const els=document.querySelectorAll('#pkTitle,.rcpt,.pk-act,#pkCopy');els.forEach(e=>e.style.opacity=0);setTimeout(()=>{els.forEach(e=>e.style.opacity='');stagger(els)},420)}}
