@@ -159,3 +159,12 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 ## Empty order and in-page links
 - Empty order: an isometric open, empty paper bag (same flat warm-grey style as the How-ordering illustrations) with the red seal hovering over it (`.ebag`, gentle bob, still under reduced motion), "Your bag is empty", and Browse the menu, which closes the window and then glides to the menu (`data-go="menu"`, runs on the dialog's `close`).
 - In-page links (`a[href^="#"]`: brand, Menu, How to order) scroll smoothly without writing the # into the address bar. On load the # is always stripped; only a fresh visit to a link like `/#menu` goes to that section after the intro. A refresh (navigation type `reload`) always starts at the top.
+
+## SEO
+- `index.html` head: description, canonical, Open Graph and Twitter tags. All absolute URLs point at https://ziadashrafa98.github.io/BaoDao/.
+- `public/og.jpg` (1200x630) is the link-preview image: logo, name, tagline and the yuxiang photo. It was made with PIL from `public/photos/yuxiang.jpg` and `public/logo.png`.
+- `vite.config.js` plugin `bao-seo` reads the dishes from `src/main.js` (regex on `{id:'..',en:'..',zh:'..',price:N ... desc:'..'}`) and injects:
+  - Restaurant + Menu JSON-LD;
+  - a `<noscript>` plain menu before `#menu`.
+  Keep that dish field order, or the regex misses dishes. Check `dist/index.html` after a build.
+- `public/sitemap.xml` is for Search Console. A robots.txt under /BaoDao/ would be ignored, because robots only counts at the domain root.
