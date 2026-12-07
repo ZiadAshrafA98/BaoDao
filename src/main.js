@@ -94,6 +94,7 @@ for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
 if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
 const e=explodeT;for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
+/* the pieces' contact shadows stay on the plate, so they fade as the pieces lift off */for(const c of dModel.children)if(c.userData.pieceShadow){c.material.opacity=c.userData.pieceShadow*Math.max(0,1-e*5);c.visible=e<.2}
 dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3.lerpVectors(camA.t,camB.t,e);dCam.lookAt(v3);dR.draw();placeLabels(e)}
 requestAnimationFrame(loop)}
 /* where the plate sits on screen: its box projected through a camera onto a canvas */
@@ -108,7 +109,7 @@ cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;const cv=card.querySelecto
 const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));if(!a.width||!b.width)return null;
 const k=b.width/a.width,ax=a.left+a.width/2,ay=a.top+a.height/2,bx=b.left+b.width/2,by=b.top+b.height/2;return{left:bx+(mr.left-ax)*k,top:by+(mr.top-ay)*k,width:mr.width*k,height:mr.height*k}}
 function placeLabels(e){const el=labelsEl(),W=el.clientWidth,H=el.clientHeight;if(e<.02){for(const lab of el.children)lab.style.opacity=0;return}dModel.updateMatrixWorld();
-dModel.userData.layers.forEach((l,i)=>{const lab=el.children[i];if(!lab)return;const o=Math.max(0,Math.min(1,(e-.45-i*.05)/.3));lab.style.opacity=o;lab.style.filter=o<1?'blur('+((1-o)*4).toFixed(1)+'px)':'';
+const LS=dModel.userData.layers,gap=Math.min(.05,.2/LS.length);LS.forEach((l,i)=>{const lab=el.children[i];if(!lab)return;const o=e>.995?1:Math.max(0,Math.min(1,(e-.45-i*gap)/.3));lab.style.opacity=o;lab.style.filter=o<.98?'blur('+((1-o)*3).toFixed(1)+'px)':'';
 box3.setFromObject(l.obj);const c=box3.getCenter(v3);c.x=box3.max.x;const p=c.project(dCam);
 lab.style.transform='translate('+Math.round(Math.min(W-lab.offsetWidth-8,(p.x*.5+.5)*W+14))+'px,'+Math.round((-p.y*.5+.5)*H-12)+'px)'})}
 

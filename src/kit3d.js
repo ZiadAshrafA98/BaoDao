@@ -238,7 +238,7 @@ for(const a of placed){let occ=0;for(const b of placed){if(b===a||b.y<=a.y+a.t*.
 const o=a.j.o,ao=.5+.5/(1+.8*occ),l=(1-R()*(o.vary??.18))*ao,w=R()*(o.brown??.4);tmpC.setRGB(l,l*(1-.07*w),l*(1-.15*w));a.j.m.setColorAt(a.j.i,tmpC)}
 for(const m of new Set(JOBS.map(j=>j.m))){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingBox();m.computeBoundingSphere()}
 /* contact shadows: a soft dark patch on whatever each piece rests on, where the soft shadow map is too blurry to show contact */
-const sm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),(mats.pshadow||=new THREE.MeshBasicMaterial({map:T.contact,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})),SH.length);sm.renderOrder=1;
+const sm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.contact,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),SH.length);sm.renderOrder=1;sm.userData.pieceShadow=.5;
 SH.forEach(([sx,sy,sz,w,d,gx,gz],i)=>{_n.set(-gx/.08,1,-gz/.08).normalize();dummy.quaternion.setFromUnitVectors(UP,_n);dummy.position.set(sx,sy+.004,sz);dummy.scale.set(w,1,d);dummy.updateMatrix();sm.setMatrixAt(i,dummy.matrix)});
 return sm}
 
@@ -356,8 +356,8 @@ const TINT={'Diced chicken':[.92,.7,.5],Peanuts:[.85,.66,.5]};
 for(const c of [...src.children]){const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n])}});byName[n]=c}
 if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
-layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:base?0:.55+(k++)*.34})}
-root.userData.layers=layers;return root}
+layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:0})}
+lifts(layers);root.userData.layers=layers;return root}
 /* ---------- dumplings: pan-fried pleated crescents (public/photos/dumplings.jpg) ---------- */
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 /* one dumpling, the classic half-moon: a puffed body tapering to two points, the sealed edge
@@ -365,7 +365,7 @@ const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
    Parametric: t runs nose to tail along a curved spine, a runs round the cross-section
    (front, over the crest, back, then the flat fried base). */
 function dumplingGeo(seed,meat){const Rd=rng(seed),U=72,V=72,Lh=.44+.03*Rd(),Wd=.2+.015*Rd(),Hd=.17+.02*Rd(),Ch=.075+.015*Rd(),Rb=.62+.15*Rd(),pleats=6+Math.floor(Rd()*2),PI=Math.PI;
-const dough=new THREE.Color(meat?'#d9b67c':'#e4c88f'),toast=new THREE.Color('#cf8338'),fried=new THREE.Color('#9a5820'),deep=new THREE.Color('#6e3a14'),c=new THREE.Color();
+const dough=new THREE.Color(meat?'#cfa66a':'#d9b679'),toast=new THREE.Color('#c27428'),fried=new THREE.Color('#9a5820'),deep=new THREE.Color('#6e3a14'),c=new THREE.Color();
 const pos=[],col=[],idx=[];
 for(let i=0;i<=U;i++){const t=i/U*2-1,e=Math.max(0,1-t*t),tw=Math.pow(e,.55),tb=Math.pow(e,.62),tc=Math.pow(e,.38),phi=t*Lh/Rb;
 const ax=Rb*Math.sin(phi),az=Rb*(1-Math.cos(phi)),nx=-Math.sin(phi),nz=Math.cos(phi),u=(t+1)/2;
@@ -380,38 +380,42 @@ const w=Math.exp(-Math.pow((a-.34*PI)/.2,2))*tw,fold=Math.sin(u*PI*pleats*2-(PI/
 else{lat=Wd*tw*Math.cos(a);up=-.006*Math.sin(a-PI)*tw}
 pos.push(ax+nx*lat,up,az+nz*lat);
 /* pan-fried base, toasty spots on the puffed top, a paler seam */
-const f=1-smooth((up+.002)/.07),n1=n3(i*.09+seed,j*.11,seed*.7),sp=n3(i*.6+seed,j*.6,seed+3),spot=a<=PI?smooth((n1-.42)/.18)*(1-crest)*Math.min(1,up/Hd)*(.75+.5*sp):0;
+const f=1-smooth((up+.002)/.07),n1=n3(i*.09+seed,j*.11,seed*.7),sp=n3(i*.6+seed,j*.6,seed+3),spot=a<=PI?smooth((n1-.34)/.2)*(1-crest)*Math.min(1,up/Hd)*(.75+.5*sp):0;
 /* pan-fried patches: golden blotches with darker speckles, as in the photo */
 c.copy(dough).lerp(toast,Math.min(1,spot)*.9).lerp(fried,Math.max(0,spot-.7)*Math.max(0,sp-.55)*2.5).lerp(fried,f*.95).lerp(deep,f*f*.4);if(crest>.5)c.lerp(new THREE.Color('#f1e2c0'),.35);col.push(c.r,c.g,c.b)}}
 for(let i=0;i<U;i++)for(let j=0;j<V;j++){const a=i*(V+1)+j,b=a+V+1;idx.push(a,b,a+1,b,b+1,a+1)}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
 g.translate(-Rb*Math.sin(Lh/Rb)*0,.004,-Rb*(1-Math.cos(Lh/Rb))*.5);g.userData.top=Hd+Ch;return g}
 function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group();
-const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.48,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
+const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.5,sheen:.12,sheenRoughness:.6,sheenColor:new THREE.Color('#f3dcae'),clearcoat:.2,clearcoatRoughness:.35,envMapIntensity:.4});
 /* matte: a glossy coat here mirrors the overhead studio light */
 /* seven round the edge, three in the middle, as they come out of the pan */
-/* six round the front and sides, four in the middle; the back of the plate is left for the two dipping dishes */
-const spots=[];for(let i=0;i<6;i++){const a=(-25+i*46)*Math.PI/180;spots.push([Math.cos(a)*.9,Math.sin(a)*.9,a+Math.PI/2+(R()-.5)*.25])}
-for(const [x,z] of [[-.31,.06],[.31,.06],[-.02,.4],[.02,-.27]])spots.push([x,z,Math.PI+(R()-.5)*.35]);
-const DIPS=[[-.3,-.8],[.32,-.78]],offDip=(x,z)=>DIPS.every(([u,w])=>Math.hypot(x-u,z-w)>.27);
-spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.position.set(x,.055,z);d.rotation.y=rot;const s=.95+R()*.12;d.scale.set(s,s*(.95+R()*.1),s);d.castShadow=d.receiveShadow=true;grp.add(d);
+/* in rows, as plated in the owner's photo: 2, 3, 3, 2 from the back, the two dipping dishes behind them */
+const spots=[];for(const [z,xs] of [[-.44,[-.36,.36]],[-.08,[-.69,0,.69]],[.28,[-.67,0,.67]],[.64,[-.33,.33]]])for(const x of xs)spots.push([x+(R()-.5)*.04,z+(R()-.5)*.04,Math.PI+(spots.length%2?1:-1)*(.08+R()*.14)]);
+const DIPS=[[-.3,-.9],[.32,-.88]],offDip=(x,z)=>DIPS.every(([u,w])=>Math.hypot(x-u,z-w)>.27);
+/* the plate's surface height at a radius (flat to 1.0, then the rim rises); a dumpling reaching the rim sits up on it instead of sinking in */
+const plateY=r=>r<=1?.055:.055+Math.min(1,(r-1)/.24)*.045;
+spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.rotation.y=rot;const s=.76+R()*.05;d.scale.set(s,s*(.95+R()*.1),s);let y=.055;for(const [u,w] of [[-.44,-.28],[.44,-.28],[-.44,.14],[.44,.14]]){const c=Math.cos(rot),sn=Math.sin(rot),wx=x+(u*c+w*sn)*s,wz=z+(-u*sn+w*c)*s;y=Math.max(y,plateY(Math.hypot(wx,wz)))}d.position.set(x,y,z);d.castShadow=d.receiveShadow=true;grp.add(d);
 });
 /* as in the owner's photo: no lacy skirt, just scallion rings and sesame scattered over the plate and the dumplings */
 const gar=new THREE.Group(),SES=G.seed[0],sm=mat('sesame',{color:'#efe2bf',roughness:.4,sheen:.4,sheenColor:new THREE.Color('#fff')}),RING=G.scal[0],rm=veg('#5fa634',{side:THREE.DoubleSide});
 const sIn=new THREE.InstancedMesh(SES,sm,140),rIn=new THREE.InstancedMesh(RING,rm,34);let si=0,ri=0;
 const onTop=(x,z)=>{let y=.058;for(const d of grp.children){const dx=x-d.position.x,dz=z-d.position.z,c=Math.cos(d.rotation.y),sn=Math.sin(d.rotation.y),u=dx*c-dz*sn,v=dx*sn+dz*c;if(Math.abs(u)<.2&&Math.abs(v)<.1)y=Math.max(y,.055+d.geometry.userData.top*d.scale.y*(1-Math.pow(u/.22,2))*.9)}return y};
 for(let i=0;i<140;i++){let x,z;do{const r=1.15*Math.sqrt(R()),a=R()*6.283;x=r*Math.cos(a);z=r*Math.sin(a)}while(!offDip(x,z));dummy.position.set(x,onTop(x,z)+.004,z);dummy.rotation.set(0,R()*6.283,(R()-.5)*.4);dummy.scale.setScalar(.8+.4*R());dummy.updateMatrix();sIn.setMatrixAt(si++,dummy.matrix)}
-for(let i=0;i<34;i++){let x,z;do{const r=1.1*Math.sqrt(R()),a=R()*6.283;x=r*Math.cos(a);z=r*Math.sin(a)}while(!offDip(x,z));dummy.position.set(x,onTop(x,z)+.02,z);dummy.rotation.set((R()-.5)*.6,R()*6.283,Math.PI/2+(R()-.5)*.6);dummy.scale.setScalar(.75+.3*R());dummy.updateMatrix();rIn.setMatrixAt(ri++,dummy.matrix)}
-sIn.castShadow=rIn.castShadow=true;sIn.receiveShadow=rIn.receiveShadow=true;gar.add(sIn,rIn);grp.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.4));
+for(let i=0;i<34;i++){let x,z;do{const r=1.1*Math.sqrt(R()),a=R()*6.283;x=r*Math.cos(a);z=r*Math.sin(a)}while(!offDip(x,z));dummy.position.set(x,onTop(x,z)+.02,z);dummy.rotation.set((R()-.5)*.6,R()*6.283,Math.PI/2+(R()-.5)*.6);dummy.scale.setScalar(.5+.2*R());dummy.updateMatrix();rIn.setMatrixAt(ri++,dummy.matrix)}
+sIn.castShadow=rIn.castShadow=true;sIn.receiveShadow=rIn.receiveShadow=true;gar.add(sIn,rIn);grp.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.22));
 return[L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp,1),L('Scallion and sesame','#6fae3a',gar),L('Soy sauce','#5a2a10',dipDish(...DIPS[0],'soy'),1),L('Chili oil','#b8280c',dipDish(...DIPS[1],'chili'),1)]}
 /* dipping sauces served with the dumplings: two small porcelain dishes (about 4 cm across) on the plate, soy sauce and chili oil */
 function dipDish(x,z,kind){const g=new THREE.Group(),Y=.055;
 const prof=[[0,0],[.2,0],[.215,.012],[.3,.07],[.36,.11],[.37,.118],[.36,.122],[.34,.11],[.28,.07],[.2,.03],[0,.03]].map(([a,b])=>new THREE.Vector2(a,b));
 const dish=new THREE.Mesh(new THREE.LatheGeometry(prof,64),mat('dip',{color:'#f7f5f0',roughness:.18,clearcoat:1,clearcoatRoughness:.05,side:THREE.DoubleSide,envMapIntensity:.8}));dish.castShadow=dish.receiveShadow=true;
-const soy=kind==='soy',liq=new THREE.Mesh(new THREE.CircleGeometry(.335,48).rotateX(-Math.PI/2),mat(soy?'soy':'chilioil',soy?{color:'#40190a',roughness:.45,envMapIntensity:.12,specularIntensity:.35}:{color:'#b8280c',roughness:.45,envMapIntensity:.12,specularIntensity:.35}));liq.position.y=.097;liq.receiveShadow=true;
-g.add(contact({x:0,y:0,z:0,rad:.4},1.3,.5),dish,liq);
+const soy=kind==='soy',lg=new THREE.CircleGeometry(.335,48,0).rotateX(-Math.PI/2),lp=lg.attributes.position,lc=new Float32Array(lp.count*3);
+/* deeper toward the dish wall, where the sauce is thicker and in the wall's shade */
+for(let i=0;i<lp.count;i++){const r=Math.hypot(lp.getX(i),lp.getZ(i))/.335,v=1-.45*r*r;lc[i*3]=lc[i*3+1]=lc[i*3+2]=v}lg.setAttribute('color',new THREE.BufferAttribute(lc,3));
+const liq=new THREE.Mesh(lg,mat(soy?'soy2':'chilioil2',{color:soy?'#2c1206':'#701404',vertexColors:true,roughness:.3,envMapIntensity:.06,specularIntensity:.25}));liq.position.y=.097;liq.receiveShadow=true;
+g.add(contact({x:0,y:0,z:0,rad:.4},1.08,.28),dish,liq);
 if(!soy){/* flakes and seeds settle in the oil, a few float at the top */
-const fl=new THREE.InstancedMesh(G.bit[0],veg('#7a1208',{roughness:.4}),46),se=new THREE.InstancedMesh(G.seed[0],soft('#e9d9b0',.4),18);
+const fl=new THREE.InstancedMesh(G.bit[0],veg('#5e0e04',{roughness:.3,clearcoat:.6}),46),se=new THREE.InstancedMesh(G.seed[0],soft('#e9d9b0',.4),18);
 for(let i=0;i<46;i++){const r=.26*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.09+R()*.006,r*Math.sin(a));dummy.rotation.set(R()*6,R()*6,R()*6);dummy.scale.set(.9+R()*.6,.5,.9+R()*.6);dummy.updateMatrix();fl.setMatrixAt(i,dummy.matrix)}
 for(let i=0;i<18;i++){const r=.24*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.098,r*Math.sin(a));dummy.rotation.set(0,R()*6,0);dummy.scale.setScalar(.9);dummy.updateMatrix();se.setMatrixAt(i,dummy.matrix)}
 g.add(fl,se)}
@@ -422,12 +426,14 @@ function toNoodles(root){const ls=root.userData.layers,i=ls.findIndex(l=>l.name=
 root.remove(ls[i].obj);R=rng(97);hPlate(PLATE_TOP);const P={...RICE,rad:.52,h:.3,bedK:.55};const g=new THREE.Group();g.add(contact(P,1.25,.45),noodles('#cf9446',110,P,.022,{dark:'#6e3a10'}));root.add(g);
 ls[i]={name:'Egg noodles',color:'#a8692f',obj:g,base:true,lift:0};return root}
 /* opt: the dish's choice, from main.js. 'noodles' swaps the rice; 'meat' is the dumpling filling */
+/* "Take it apart": raised layers share a fixed height (top one at most 2.0 above the plate) so even an eight-part dish stays in frame */
+function lifts(layers){const up=layers.filter(l=>!l.base),st=Math.min(.34,1.45/Math.max(1,up.length-1));let k=0;for(const l of layers)l.lift=l.base?0:.55+(k++)*st}
 export function build(id,opt){if(!ready){makeTextures();makeGeos();ready=true}
-if(id==='dumplings'){R=rng(41);const root=new THREE.Group();root.add(plate('plate'));const layers=dumplingPlate(opt);let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}root.userData.layers=layers;return root}
+if(id==='dumplings'){R=rng(41);const root=new THREE.Group();root.add(plate('plate'));const layers=dumplingPlate(opt);for(const l of layers)root.add(l.obj);lifts(layers);root.userData.layers=layers;return root}
 if(loaded[id])return opt==='noodles'?toNoodles(fromModel(id)):fromModel(id);
 R=rng(id.length*977+id.charCodeAt(0));JOBS=[];const bowl=id==='hotcracker';hPlate(bowl?[[0,.05],[.7,.05],[.95,.16],[1.18,.42],[1.3,.62],[1.33,.645]]:[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]]);
 const root=new THREE.Group();root.add(plate(bowl?'bowl':'plate',RIMS[id]));
-const layers=RECIPES[id]();root.add(placeAll());let k=0;for(const l of layers){root.add(l.obj);l.lift=l.base?0:.55+(k++)*.34}
+const layers=RECIPES[id]();root.add(placeAll());for(const l of layers)root.add(l.obj);lifts(layers);
 JOBS=[];root.userData.layers=layers;return opt==='noodles'?toNoodles(root):root}
 
 /* ---------- lighting and renderer ---------- */
