@@ -186,15 +186,11 @@ export async function createBag(canvas, base) {
      napkins on top. Once the bag is sealed they are hidden, so the closed bag costs no more to draw than before */
   const inside = new THREE.Group(); pivot.add(inside);
   const FIT = Math.min(size.x, size.z) * .78, PLATE = 3.3;
-  const sleeveTex = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 512; const x = c.getContext('2d');
-    x.fillStyle = '#c8102e'; x.fillRect(0, 0, 64, 512); x.fillStyle = '#fff'; x.font = '300 52px "Zhi Mang Xing", serif'; x.textAlign = 'center';
-    x.fillText('饱', 32, 130); x.fillText('到', 32, 190); x.fillRect(8, 440, 48, 3);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   let EXTRA = null;
   const extras = () => EXTRA || (EXTRA = (() => {
-    const wood = new THREE.MeshStandardMaterial({ color: '#d8b98a', roughness: .65 }), sticks = new THREE.Group(), L2 = H * .62;
-    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.008, .014, L2, 10), wood); c.position.set(sx * .016, 0, 0); sticks.add(c); }
-    const sl = new THREE.Mesh(new THREE.BoxGeometry(.075, L2 * .7, .03), new THREE.MeshStandardMaterial({ map: sleeveTex(), roughness: .8 })); sl.position.y = -L2 * .12; sticks.add(sl);
+    /* a plain pair of wooden chopsticks, as the kitchen sends them: about 21 cm, square-ish and tapered, laid flat across the top */
+    const wood = new THREE.MeshStandardMaterial({ color: '#e2c595', roughness: .7 }), sticks = new THREE.Group(), L2 = Math.min(H * .66, Math.hypot(size.x, size.z) * .78);
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.009, .016, L2, 4).rotateY(Math.PI / 4).rotateZ(Math.PI / 2), wood); c.position.set(0, 0, sx * .02); c.rotation.y = sx * .03; sticks.add(c); }
     const paper = new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: .95 }), napkins = new THREE.Group();
     for (let i = 0; i < 2; i++) { const n = new THREE.Mesh(new THREE.BoxGeometry(FIT * .72, .012, FIT * .72), paper); n.position.y = i * .014; n.rotation.y = i * .35; napkins.add(n); }
     return { sticks, napkins };
@@ -221,9 +217,9 @@ export async function createBag(canvas, base) {
     }
     const { sticks, napkins } = extras();
     await new Promise(r => setTimeout(r, 120));
-    sticks.position.set(size.x * .28, 0, -size.z * .15); sticks.rotation.set(0, 0, .35); drops.push(drop(sticks, Math.max(H * .32, y * .5), 600, .3));
-    await new Promise(r => setTimeout(r, 260));
-    napkins.position.set(0, 0, 0); napkins.rotation.set(.3, 0, 0); drops.push(drop(napkins, y + .01, 700, -.2));
+    napkins.position.set(0, 0, 0); napkins.rotation.set(.3, 0, 0); drops.push(drop(napkins, Math.min(y + .01, H * .5), 700, -.2));
+    await new Promise(r => setTimeout(r, 300));
+    sticks.position.set(0, 0, 0); sticks.rotation.set(0, Math.atan2(size.z, size.x) * .8, 0); drops.push(drop(sticks, Math.min(y + .05, H * .5), 650, .25));
     await Promise.all(drops);
   }
   shape();

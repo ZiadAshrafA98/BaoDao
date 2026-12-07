@@ -390,30 +390,32 @@ function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group();
 const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.48,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
 /* matte: a glossy coat here mirrors the overhead studio light */
 /* seven round the edge, three in the middle, as they come out of the pan */
-const spots=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+.3;spots.push([Math.cos(a)*.86,Math.sin(a)*.86,a+Math.PI/2+(R()-.5)*.3])}
-for(let i=0;i<3;i++){const a=i/3*Math.PI*2+1;spots.push([Math.cos(a)*.3,Math.sin(a)*.3,a+Math.PI/2+(R()-.5)*.5])}
+/* six round the front and sides, four in the middle; the back of the plate is left for the two dipping dishes */
+const spots=[];for(let i=0;i<6;i++){const a=(-25+i*46)*Math.PI/180;spots.push([Math.cos(a)*.9,Math.sin(a)*.9,a+Math.PI/2+(R()-.5)*.25])}
+for(const [x,z] of [[-.31,.06],[.31,.06],[-.02,.4],[.02,-.27]])spots.push([x,z,Math.PI+(R()-.5)*.35]);
+const DIPS=[[-.3,-.8],[.32,-.78]],offDip=(x,z)=>DIPS.every(([u,w])=>Math.hypot(x-u,z-w)>.27);
 spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.position.set(x,.055,z);d.rotation.y=rot;const s=.95+R()*.12;d.scale.set(s,s*(.95+R()*.1),s);d.castShadow=d.receiveShadow=true;grp.add(d);
 });
 /* as in the owner's photo: no lacy skirt, just scallion rings and sesame scattered over the plate and the dumplings */
 const gar=new THREE.Group(),SES=G.seed[0],sm=mat('sesame',{color:'#efe2bf',roughness:.4,sheen:.4,sheenColor:new THREE.Color('#fff')}),RING=G.scal[0],rm=veg('#5fa634',{side:THREE.DoubleSide});
 const sIn=new THREE.InstancedMesh(SES,sm,140),rIn=new THREE.InstancedMesh(RING,rm,34);let si=0,ri=0;
 const onTop=(x,z)=>{let y=.058;for(const d of grp.children){const dx=x-d.position.x,dz=z-d.position.z,c=Math.cos(d.rotation.y),sn=Math.sin(d.rotation.y),u=dx*c-dz*sn,v=dx*sn+dz*c;if(Math.abs(u)<.2&&Math.abs(v)<.1)y=Math.max(y,.055+d.geometry.userData.top*d.scale.y*(1-Math.pow(u/.22,2))*.9)}return y};
-for(let i=0;i<140;i++){const r=1.15*Math.sqrt(R()),a=R()*6.283,x=r*Math.cos(a),z=r*Math.sin(a);dummy.position.set(x,onTop(x,z)+.004,z);dummy.rotation.set(0,R()*6.283,(R()-.5)*.4);dummy.scale.setScalar(.8+.4*R());dummy.updateMatrix();sIn.setMatrixAt(si++,dummy.matrix)}
-for(let i=0;i<34;i++){const r=1.1*Math.sqrt(R()),a=R()*6.283,x=r*Math.cos(a),z=r*Math.sin(a);dummy.position.set(x,onTop(x,z)+.02,z);dummy.rotation.set((R()-.5)*.6,R()*6.283,Math.PI/2+(R()-.5)*.6);dummy.scale.setScalar(.75+.3*R());dummy.updateMatrix();rIn.setMatrixAt(ri++,dummy.matrix)}
+for(let i=0;i<140;i++){let x,z;do{const r=1.15*Math.sqrt(R()),a=R()*6.283;x=r*Math.cos(a);z=r*Math.sin(a)}while(!offDip(x,z));dummy.position.set(x,onTop(x,z)+.004,z);dummy.rotation.set(0,R()*6.283,(R()-.5)*.4);dummy.scale.setScalar(.8+.4*R());dummy.updateMatrix();sIn.setMatrixAt(si++,dummy.matrix)}
+for(let i=0;i<34;i++){let x,z;do{const r=1.1*Math.sqrt(R()),a=R()*6.283;x=r*Math.cos(a);z=r*Math.sin(a)}while(!offDip(x,z));dummy.position.set(x,onTop(x,z)+.02,z);dummy.rotation.set((R()-.5)*.6,R()*6.283,Math.PI/2+(R()-.5)*.6);dummy.scale.setScalar(.75+.3*R());dummy.updateMatrix();rIn.setMatrixAt(ri++,dummy.matrix)}
 sIn.castShadow=rIn.castShadow=true;sIn.receiveShadow=rIn.receiveShadow=true;gar.add(sIn,rIn);grp.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.4));
-return[L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp,1),L('Scallion and sesame','#6fae3a',gar),L('Soy sauce','#5a2a10',dipDish(-.9,-1.98,'soy'),1),L('Chili oil','#b8280c',dipDish(.82,-1.98,'chili'),1)]}
-/* dipping sauces served with the dumplings: two small porcelain dishes behind the plate, soy sauce and chili oil */
-function dipDish(x,z,kind){const g=new THREE.Group(),Y=-.033;
+return[L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp,1),L('Scallion and sesame','#6fae3a',gar),L('Soy sauce','#5a2a10',dipDish(...DIPS[0],'soy'),1),L('Chili oil','#b8280c',dipDish(...DIPS[1],'chili'),1)]}
+/* dipping sauces served with the dumplings: two small porcelain dishes (about 4 cm across) on the plate, soy sauce and chili oil */
+function dipDish(x,z,kind){const g=new THREE.Group(),Y=.055;
 const prof=[[0,0],[.2,0],[.215,.012],[.3,.07],[.36,.11],[.37,.118],[.36,.122],[.34,.11],[.28,.07],[.2,.03],[0,.03]].map(([a,b])=>new THREE.Vector2(a,b));
 const dish=new THREE.Mesh(new THREE.LatheGeometry(prof,64),mat('dip',{color:'#f7f5f0',roughness:.18,clearcoat:1,clearcoatRoughness:.05,side:THREE.DoubleSide,envMapIntensity:.8}));dish.castShadow=dish.receiveShadow=true;
-const soy=kind==='soy',liq=new THREE.Mesh(new THREE.CircleGeometry(.29,48).rotateX(-Math.PI/2),mat(soy?'soy':'chilioil',soy?{color:'#40190a',roughness:.08,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:.9}:{color:'#b8280c',roughness:.1,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8}));liq.position.y=.072;liq.receiveShadow=true;
+const soy=kind==='soy',liq=new THREE.Mesh(new THREE.CircleGeometry(.335,48).rotateX(-Math.PI/2),mat(soy?'soy':'chilioil',soy?{color:'#40190a',roughness:.45,envMapIntensity:.12,specularIntensity:.35}:{color:'#b8280c',roughness:.45,envMapIntensity:.12,specularIntensity:.35}));liq.position.y=.097;liq.receiveShadow=true;
 g.add(contact({x:0,y:0,z:0,rad:.4},1.3,.5),dish,liq);
 if(!soy){/* flakes and seeds settle in the oil, a few float at the top */
 const fl=new THREE.InstancedMesh(G.bit[0],veg('#7a1208',{roughness:.4}),46),se=new THREE.InstancedMesh(G.seed[0],soft('#e9d9b0',.4),18);
-for(let i=0;i<46;i++){const r=.26*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.066+R()*.008,r*Math.sin(a));dummy.rotation.set(R()*6,R()*6,R()*6);dummy.scale.set(.9+R()*.6,.5,.9+R()*.6);dummy.updateMatrix();fl.setMatrixAt(i,dummy.matrix)}
-for(let i=0;i<18;i++){const r=.24*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.073,r*Math.sin(a));dummy.rotation.set(0,R()*6,0);dummy.scale.setScalar(.9);dummy.updateMatrix();se.setMatrixAt(i,dummy.matrix)}
+for(let i=0;i<46;i++){const r=.26*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.09+R()*.006,r*Math.sin(a));dummy.rotation.set(R()*6,R()*6,R()*6);dummy.scale.set(.9+R()*.6,.5,.9+R()*.6);dummy.updateMatrix();fl.setMatrixAt(i,dummy.matrix)}
+for(let i=0;i<18;i++){const r=.24*Math.sqrt(R()),a=R()*6.283;dummy.position.set(r*Math.cos(a),.098,r*Math.sin(a));dummy.rotation.set(0,R()*6,0);dummy.scale.setScalar(.9);dummy.updateMatrix();se.setMatrixAt(i,dummy.matrix)}
 g.add(fl,se)}
-g.position.set(x,Y,z);return g}
+g.position.set(x,Y,z);g.scale.setScalar(.62);return g}
 /* switching a rice dish to noodles: the rice dome goes, a nest of noodles takes its place */
 const PLATE_TOP=[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]];
 function toNoodles(root){const ls=root.userData.layers,i=ls.findIndex(l=>l.name==='Steamed rice');if(i<0)return root;
