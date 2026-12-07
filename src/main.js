@@ -156,7 +156,7 @@ $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.curren
 const F=[['all','All',()=>true],['rice','Rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','Protein',d=>d.n[1]>=50],
 ['np','Peanuts',d=>!d.al.includes('peanuts'),1],['ne','Egg',d=>!d.al.includes('egg'),1],['ns','Sesame',d=>!d.al.includes('sesame'),1]];let f='all';
 /* sorting: the kitchen's own order first, then by price, protein or calories */
-const SORTS=[['rec','Recommended',null],['price','Price',(a,b)=>a.price-b.price],['protein','Protein',(a,b)=>b.n[1]-a.n[1]],['light','Lightest',(a,b)=>a.n[0]-b.n[0]]];let sortBy='rec';
+const SORTS=[['rec','Recommended',null],['price','Lowest price',(a,b)=>a.price-b.price],['protein','Most protein',(a,b)=>b.n[1]-a.n[1]],['light','Lightest',(a,b)=>a.n[0]-b.n[0]]];let sortBy='rec';
 /* one kind of dish at a time, but any number of allergies at once: free-from chips stack */
 const free=new Set();
 /* the menu's controls: what kind of dish is one sliding switch; sorting and allergies live in one small panel behind a
@@ -168,34 +168,76 @@ $('#frows').innerHTML=F.filter(x=>x[3]).map(x=>'<label class="sw"><span>'+x[1]+'
 document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
 document.querySelectorAll('#sorts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sortBy));
 document.querySelectorAll('#frows input').forEach(i=>i.checked=free.has(i.dataset.free));
-const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').classList.toggle('set',!!n);
-seg($('#kinds'),anim);seg($('#sorts'),anim)}
-const regrid=()=>{/* the menu re-sorts smoothly: cards that stay glide to their new places, the others fade out or in */
-if(document.startViewTransition&&!still)document.startViewTransition(()=>grid());else grid()};
+const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').classList.toggle('set',!!n);$('#fClear').classList.toggle('on',!!n);
+seg($('#kinds'),anim);tags(anim)}
+/* what is set shows under the bar as small tags, each with its own x, so nobody has to open the panel to see (or undo) it */
+const X='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+function tags(anim){const box=$('#fTags'),want=[];if(sortBy!=='rec')want.push(['s',SORTS.find(x=>x[0]===sortBy)[1]]);for(const x of F)if(x[3]&&free.has(x[0]))want.push([x[0],'No '+x[1].toLowerCase()]);
+const have=new Map([...box.children].filter(t=>!t._out).map(t=>[t.dataset.k,t]));
+for(const [k,t] of have)if(!want.some(w=>w[0]===k&&w[1]===t.dataset.l)){t._out=1;if(!anim||still){t.remove();continue}
+const w=t.offsetWidth;t.animate([{width:w+'px',opacity:1,transform:'none'},{width:'0px',marginRight:'-6px',opacity:0,transform:'scale(.85)'}],{duration:240,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>t.remove()}
+let prev=null;for(const [k,l] of want){let t=have.get(k);if(t&&t.dataset.l!==l)t=null;if(!t){t=document.createElement('button');t.className='ftag';t.dataset.k=k;t.dataset.l=l;t.setAttribute('aria-label','Remove '+l);t.innerHTML='<span>'+l+'</span>'+X;
+box.insertBefore(t,prev?prev.nextSibling:box.firstChild);if(anim&&!still){const w=t.offsetWidth;t.animate([{width:'0px',opacity:0,transform:'scale(.85)'},{width:w+'px',opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'})}}prev=t}}
+$('#fTags').onclick=e=>{const t=e.target.closest('.ftag');if(!t||t._out)return;if(t.dataset.k==='s')sortBy='rec';else free.delete(t.dataset.k);filters(true);regrid()};
+const regrid=()=>grid(false);
 $('#kinds').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.f===f)return;f=b.dataset.f;filters(true);regrid()};
 $('#sorts').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.s===sortBy)return;sortBy=b.dataset.s;filters(true);regrid()};
 $('#frows').onchange=e=>{const i=e.target.closest('[data-free]');if(!i)return;i.checked?free.add(i.dataset.free):free.delete(i.dataset.free);filters(true);regrid()};
 $('#fClear').onclick=()=>{if(!free.size&&sortBy==='rec')return;free.clear();sortBy='rec';filters(true);regrid()};
-/* the panel: opens from its button with a small spring, closes fast; outside tap or Esc closes it */
-const fBtn=$('#fBtn'),fPanel=$('#fPanel');
-function panel(open){if(open===!fPanel.hidden)return;fBtn.setAttribute('aria-expanded',open);
-if(open){fPanel.hidden=false;seg($('#sorts'),false);if(!still)fPanel.animate([{opacity:0,transform:phone.matches&&innerWidth<=620?'translateY(24px) scale(.97)':'translateY(-6px) scale(.97)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.36,.64,1)'});stagger(fPanel.children)}
-else if(still)fPanel.hidden=true;else fPanel.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-4px) scale(.98)'}],{duration:150,easing:'cubic-bezier(.4,0,1,1)'}).onfinish=()=>fPanel.hidden=true}
-fBtn.onclick=()=>panel(fPanel.hidden);$('#fDone').onclick=()=>panel(false);
-document.addEventListener('pointerdown',e=>{if(!fPanel.hidden&&!e.target.closest('.fmore'))panel(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fPanel.hidden){panel(false);fBtn.focus()}});
+/* the panel is the button, grown: one shape whose outline opens from the button's own rounded rect out to the panel
+   (and its colour turns from the button's to the panel's on the way), then the contents arrive one after another.
+   Closing runs the same shape back into the button. The curve lands without overshoot, so the corners never wobble. */
+const fBtn=$('#fBtn'),fPanel=$('#fPanel'),fBody=fPanel.firstElementChild,MORPH='cubic-bezier(.22,1,.36,1)';
+function btnClip(){const R=fBtn.getBoundingClientRect(),P=fBody.getBoundingClientRect(),q=R.height*.03;
+return 'inset('+(R.top-P.top+q)+'px '+(P.right-R.right+q)+'px '+(P.bottom-R.bottom+q)+'px '+(R.left-P.left+q)+'px round '+(R.height/2)+'px)'}
+function panel(open){const isOpen=!fPanel.hidden&&!fPanel._closing;if(open===isOpen)return;fBtn.setAttribute('aria-expanded',open);
+fBody.getAnimations({subtree:true}).forEach(a=>a.cancel());const kids=[...fBody.children];
+if(open){fPanel._closing=false;fPanel.hidden=false;fPanel.classList.add('on');
+if(still)return;const bg=[getComputedStyle(fBtn).backgroundColor,getComputedStyle(fBody).backgroundColor];
+fBody.animate([{clipPath:btnClip(),backgroundColor:bg[0]},{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[1]}],{duration:480,easing:MORPH});
+kids.forEach((k,i)=>k.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:70+i*26,easing:MORPH,fill:'backwards'}));
+/* on a phone the panel may run under the order bar: bring it up into view */
+requestAnimationFrame(()=>{const b=fBody.getBoundingClientRect().bottom,lim=innerHeight-(phone.matches?96:16);if(b>lim)scrollBy({top:b-lim,behavior:'smooth'})})}
+else{if(still){fPanel.hidden=true;fPanel.classList.remove('on');return}fPanel._closing=true;
+const bg=[getComputedStyle(fBody).backgroundColor,getComputedStyle(fBtn).backgroundColor];
+kids.forEach(k=>k.animate([{opacity:1},{opacity:0}],{duration:120,easing:'linear',fill:'forwards'}));
+fBody.animate([{clipPath:'inset(0px 0px 0px 0px round 26px)',backgroundColor:bg[0]},{clipPath:btnClip(),backgroundColor:bg[1]}],{duration:380,easing:MORPH,fill:'forwards'}).onfinish=()=>{if(!fPanel._closing)return;fPanel._closing=false;fPanel.hidden=true;fPanel.classList.remove('on');fBody.getAnimations({subtree:true}).forEach(a=>a.cancel())}}}
+fBtn.onclick=()=>panel(true);$('#fDone').onclick=()=>{panel(false);fBtn.focus({preventScroll:true})};
+document.addEventListener('pointerdown',e=>{if(!fPanel.hidden&&!fPanel._closing&&!e.target.closest('.fbody'))panel(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fPanel.hidden&&!fPanel._closing){panel(false);fBtn.focus()}});
 const io=new IntersectionObserver(es=>es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}}),{rootMargin:'120px'});
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
-function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';io.disconnect();cards.length=0;
-$('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" style="view-transition-name:card-'+d.id+'" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
+/* each card is built once and kept: filtering and sorting move the same cards (their plates stay drawn) instead of
+   rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
+const cardEl=new Map(),EASE_GRID='cubic-bezier(.22,1,.36,1)';
+function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
-'<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>'}).join('')
-:'<p class="empty">No dishes match all of these. Try turning one filter off.</p>';
-document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,false));
-if(gl)document.querySelectorAll('.card').forEach(el=>{const id=el.dataset.open,cv=el.querySelector('canvas');if(!cv)return;const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
-el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>{try{const md=modelFor('dish',id,defOpt(id));/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}catch(e){}},60)}};el.onpointerleave=()=>c.hover=false;cards.push(c);io.observe(el)})}
+'<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);
+if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
+el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>{try{const md=modelFor('dish',id,defOpt(id));/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}catch(e){}},60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
+return el}
+const watch=el=>{const c=cards.find(c=>c.el===el);if(c){c.dirty=true;io.observe(el)}},unwatch=el=>{io.unobserve(el);const c=cards.find(c=>c.el===el);if(c)c.vis=false};
+function grid(rebuild){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';tick($('#fDoneN'),ds.length);$('#fDoneW').textContent=ds.length===1?'dish':'dishes';
+const g=$('#grid');if(rebuild){io.disconnect();cards.length=0;cardEl.clear();g.innerHTML=''}
+const anim=!rebuild&&!still&&g.children.length>0,gr=g.getBoundingClientRect(),h0=g.offsetHeight,before=new Map();
+if(anim)for(const el of g.children)if(!el._leaving)before.set(el,el.getBoundingClientRect());
+const keep=ds.map(d=>{let el=cardEl.get(d.id);if(!el){el=makeCard(d);cardEl.set(d.id,el)}return el}),ks=new Set(keep);
+/* cards that no longer match fade where they stood, out of the flow, while the rest close up */
+for(const el of [...g.children]){if(ks.has(el)||el._leaving)continue;if(!anim||!el.classList.contains('card')){el.remove();unwatch(el);continue}
+const a=before.get(el);Object.assign(el.style,{position:'absolute',left:a.left-gr.left+'px',top:a.top-gr.top+'px',width:a.width+'px',height:a.height+'px',zIndex:0,pointerEvents:'none'});
+el._leaving=el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.95)'}],{duration:220,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+el._leaving.onfinish=()=>{el._leaving=null;el.remove();el.removeAttribute('style');unwatch(el)}}
+for(const el of keep){if(el._leaving){el._leaving.cancel();el._leaving=null;el.removeAttribute('style')}g.appendChild(el);watch(el)}
+let em=g.querySelector('.empty');if(!ds.length&&!em){em=document.createElement('p');em.className='empty';em.textContent='No dishes match all of these. Try turning one off.';g.appendChild(em);if(anim)em.animate([{opacity:0},{opacity:1}],{duration:300,delay:140,fill:'backwards'})}else if(ds.length&&em)em.remove();
+document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));
+if(!anim)return;
+/* the rest glide from where they were; newcomers rise in once the space is there */
+for(const el of keep){const a=before.get(el),b=el.getBoundingClientRect();if(a){const dx=a.left-b.left,dy=a.top-b.top;if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:560,easing:EASE_GRID})}
+else el.animate([{opacity:0,transform:'translateY(14px) scale(.97)'},{opacity:1,transform:'none'}],{duration:460,delay:140,easing:EASE_GRID,fill:'backwards'})}
+/* the grid's height eases too, so the page under it (and the scroll position) never snaps */
+const h1=g.offsetHeight;if(Math.abs(h1-h0)>1)g.animate([{height:h0+'px'},{height:h1+'px'}],{duration:560,easing:EASE_GRID})}
 /* once the page is idle, get the dish window's 3D ready (first plate built and prepared on the graphics card), so the first opening never stalls */
 if(gl)(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id||!dR)return;const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500));
 /* the card's Add morphs in place into a stepper, for the dish's default choice with no note */
@@ -393,9 +435,9 @@ const intro=document.documentElement.classList.contains('intro');
 filters();addEventListener("resize",()=>filters(false));
 if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
-grid();save();
+grid(true);save();
 /* modelled dishes load after the page is up; swap them in where they are showing */
-if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];if(ids.includes(hero.id))setHero(hero.id);grid()});
+if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];if(ids.includes(hero.id))setHero(hero.id);grid(true)});
 /* the other hero plates are built and prepared on the graphics card in idle moments, one at a time, so picking one never stalls */
 if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id);
 const warm=()=>{const id=q.shift();if(!id)return;try{const m=modelFor('hero',id);if(m!==heroModel&&m!==hero.out){heroS.add(m);heroR.compile(heroS,heroCam);heroS.remove(m);m.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const x of ms)for(const k of ["map","normalMap","roughnessMap","alphaMap","aoMap","bumpMap"])if(x[k])heroR.initTexture(x[k])})}}catch(e){}idle(warm)};
