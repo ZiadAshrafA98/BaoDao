@@ -93,8 +93,11 @@ heroS=stageScene();heroCam=new THREE.PerspectiveCamera(28,1,.1,50);heroCam.posit
 heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);spinner(document.getElementById('heroCanvas'),hero);
 new ResizeObserver(()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1);heroR.draw()}).observe(document.getElementById('heroStage'));
 cardS=stageScene();cardCam=new THREE.PerspectiveCamera(27,CW/CH,.1,50);cardCam.position.set(0,3.5,5.5);cardCam.lookAt(0,.2,0);
-const oc=document.createElement('canvas');oc.width=CW;oc.height=CH;cardR=renderer(oc,cardS,cardCam);cardR.setPixelRatio(1);cardR.setSize(CW,CH,false);
-dS=stageScene();dCam=new THREE.PerspectiveCamera(30,1,.1,50);dCam.userData.minAspect=1.2;dR=renderer(document.getElementById('dCanvas'),dS,dCam);spinner(document.getElementById('dCanvas'),dish);
+dS=stageScene();dCam=new THREE.PerspectiveCamera(30,1,.1,50);dCam.userData.minAspect=1.2}
+/* the menu cards' and the dish window's renderers each cost a graphics context and an environment map: they are made
+   when first needed (or in an idle moment), not in the start-up block with the hero's */
+function ensureCardR(){if(cardR)return;const oc=document.createElement('canvas');oc.width=CW;oc.height=CH;cardR=renderer(oc,cardS,cardCam);cardR.setPixelRatio(1);cardR.setSize(CW,CH,false)}
+function ensureDR(){if(dR||!gl)return;dR=renderer(document.getElementById('dCanvas'),dS,dCam);spinner(document.getElementById('dCanvas'),dish);
 new ResizeObserver(()=>fit(dR,dCam,document.getElementById('view'))).observe(document.getElementById('view'))}
 const v3=new THREE.Vector3(),box3=new THREE.Box3(),camA={p:new THREE.Vector3(0,3.6,6),t:new THREE.Vector3(0,.2,0)},camB={p:new THREE.Vector3(0,3.4,7.4),t:new THREE.Vector3(0,1.3,0)};
 let last=performance.now(),heroVisible=true;
@@ -103,9 +106,9 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
 if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw(busy||hero.f%8===1)}
-for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
+if(cardR)for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);if(!c.shown){c.shown=1;c.ctx.canvas.classList.add('on')}break}
-if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
+if(dishDlg.open&&dModel&&!dPhoto&&dR){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
 const e=explodeT;for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
 /* the pieces' contact shadows stay on the plate, so they fade as the pieces lift off */for(const c of dModel.children)if(c.userData.pieceShadow){c.material.opacity=c.userData.pieceShadow*Math.max(0,1-e*5);c.visible=e<.2}
 dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3.lerpVectors(camA.t,camB.t,e);dCam.lookAt(v3);dish.f=(dish.f||0)+1;dR.draw(dish.held||Math.abs(dish.vel)>.0005||k<1||now<dish.hold||dish.f%6===0);placeLabels(e)}
@@ -232,7 +235,7 @@ return el}
 /* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
    (that froze the page for seconds); a card's plate fades in when it is first drawn */
 let warming=0,warmOK=false;function warmCards(){if(warming||!gl||!warmOK)return;const live=cards.filter(c=>!c.model&&c.el.isConnected),next=live.find(c=>c.vis)||live[0];if(!next)return;warming=1;
-(window.requestIdleCallback||setTimeout)(()=>{warming=0;if(!next.model){next.model=modelFor('card',next.id);next.dirty=true}warmCards()},{timeout:500})}
+(window.requestIdleCallback||setTimeout)(()=>{warming=0;if(!cardR){ensureCardR();return warmCards()}if(!next.model){next.model=modelFor('card',next.id);next.dirty=true}warmCards()},{timeout:500})}
 const watch=el=>{const c=cards.find(c=>c.el===el);if(c){c.dirty=true;io.observe(el)}},unwatch=el=>{io.unobserve(el);const c=cards.find(c=>c.el===el);if(c)c.vis=false};
 function grid(rebuild){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';tick($('#fDoneN'),ds.length);$('#fDoneW').textContent=ds.length===1?'dish':'dishes';
 const g=$('#grid');if(rebuild){io.disconnect();cards.length=0;cardEl.clear();g.innerHTML=''}
@@ -255,7 +258,7 @@ else el.animate([{opacity:0,transform:'translateY(14px) scale(.97)'},{opacity:1,
 /* the grid's height eases too, so the page under it (and the scroll position) never snaps */
 const h1=g.offsetHeight;if(Math.abs(h1-h0)>1)g.animate([{height:h0+'px'},{height:h1+'px'}],{duration:560,easing:EASE_GRID})}
 /* once the page is idle, get the dish window's 3D ready (first plate built and prepared on the graphics card), so the first opening never stalls */
-if(gl)(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id||!dR)return;const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500));
+if(gl)(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{try{const id=cards[0]&&cards[0].id;if(!id)return;ensureDR();const md=modelFor('dish',id,defOpt(id));if(md!==dModel){dS.add(md);dR.compile(dS,dCam);dR.render(dS,dCam);dS.remove(md)}}catch(e){}}),2500));
 /* the card's Add morphs in place into a stepper, for the dish's default choice with no note */
 const BIN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 const lineOf=id=>cart.find(x=>same(x,id,defOpt(id),''));
@@ -276,7 +279,7 @@ $('#grid').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('
 
 /* ---------- dish sheet ---------- */
 const dishDlg=$('#dish');let cur={};
-function openDish(id,apart,from){const d=byId[id];cur={id,o:defOpt(id),q:1};
+function openDish(id,apart,from){ensureDR();const d=byId[id];cur={id,o:defOpt(id),q:1};
 const kc=[d.n[1]*4,d.n[2]*4,d.n[3]*9],kt=kc.reduce((a,b)=>a+b,0),share=kc.map(v=>Math.round(v/kt*100));
 const macro=(k,name,g,i)=>'<div class="tile m-'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+g+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
 $('#side').innerHTML=(d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
@@ -449,7 +452,7 @@ const intro=document.documentElement.classList.contains('intro');
 /* the intro runs from index.html; the 3D starts when 饱到 has landed (window.__introGate), so it never stalls the drawing */
 
 filters();addEventListener("resize",()=>filters(false));
-if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
+if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));/* the first plate is built in its own task, so the page gets a frame in between */setTimeout(()=>{try{setHero('yuxiang')}catch(err){console.error(err)}requestAnimationFrame(loop)},0);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid(true);save();(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>{warmOK=true;warmCards()},400));
 /* modelled dishes load after the page is up; swap them in where they are showing */
