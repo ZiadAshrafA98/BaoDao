@@ -806,11 +806,13 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 /* ── the top bar forms with scroll (desktop): --hp runs 0 at the top to 1 a little way down ── */
 @property --hp{syntax:'<number>';inherits:true;initial-value:1}
 @media(min-width:621px){
+/* nothing in the bar changes size while scrolling (that re-laid out the page every frame): the island is a layer behind
+   the bar whose sides draw in and whose opacity rises, and the brand and order button slide inward with it */
 header{--hp:0;transition:--hp .3s var(--out)}
-.bar{max-width:calc(1208px - 300px * var(--hp));height:calc(64px - 8px * var(--hp));padding:0 calc(8px * var(--hp)) 0 calc(14px * var(--hp));
-background:rgb(252 251 249/calc(.8 * var(--hp)));
--webkit-backdrop-filter:saturate(calc(1 + .6 * var(--hp))) blur(calc(18px * var(--hp)));backdrop-filter:saturate(calc(1 + .6 * var(--hp))) blur(calc(18px * var(--hp)));
-box-shadow:0 0 0 1px rgb(60 30 20/calc(.07 * var(--hp))),0 10px 28px -16px rgb(60 30 20/calc(.28 * var(--hp)))}}
+.bar{--in:calc(150px * var(--hp));max-width:1208px;height:60px;padding:0 14px;position:relative;isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.bar::before{content:"";position:absolute;z-index:-1;top:2px;bottom:2px;left:var(--in);right:var(--in);border-radius:99px;opacity:var(--hp);
+background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 0 0 1px rgb(60 30 20/.07),0 10px 28px -16px rgb(60 30 20/.28)}
+.bar>.brand{transform:translateX(calc(var(--in) + 4px * var(--hp)))}.bar>.cartbtn{transform:translateX(calc(-1 * var(--in) + 6px * var(--hp)))}}
 @media(min-width:621px) and (prefers-reduced-motion:reduce){header{transition:none}}
 /* ── the order button: a paper bag (the same one the order is packed into). Empty, it is a quiet round button;
    with something in it, it turns ink, a small count sits on the bag's corner and the total slides out beside it ── */
@@ -824,3 +826,5 @@ box-shadow:0 0 0 1px rgb(60 30 20/calc(.07 * var(--hp))),0 10px 28px -16px rgb(6
 .cb-tot{display:grid;grid-template-columns:0fr;transition:grid-template-columns .5s var(--out)}
 .cb-tot>span{min-width:0;overflow:hidden;white-space:nowrap;padding-right:0;transition:opacity .3s,padding .5s var(--out);font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums;opacity:0}
 .cartbtn.has .cb-tot{grid-template-columns:1fr}.cartbtn.has .cb-tot>span{opacity:1;padding-right:16px;transition:opacity .35s .12s,padding .5s var(--out)}
+/* a card's plate is built in idle time; it fades in the first time it is drawn instead of popping in */
+.card .media canvas{opacity:0;transition:opacity .5s var(--out)}.card .media canvas.on{opacity:1}

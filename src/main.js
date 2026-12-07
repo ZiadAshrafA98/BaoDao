@@ -52,8 +52,11 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
    Each view keeps one model per dish and reuses it. They used to be rebuilt on every filter
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
 const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
-const cache={hero:{},card:{},dish:{}};
-const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=build(id,o));
+const cache={hero:{},card:{},dish:{},base:{}};
+/* a plate is built once and shared: the hero and the menu card each get a light copy (same geometry and materials)
+   instead of building it again; the dish window keeps its own, since it lifts the pieces and fades their shadows */
+const shared=(id,o)=>{const k=id+'|'+o,b=cache.base[k]||(cache.base[k]=build(id,o)),u=b.userData;b.userData={};const m=b.clone();b.userData=u;m.userData={top:u.top,s:u.s};return m};
+const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=view==='dish'?build(id,o):shared(id,o));
 function setHero(id){const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
 if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
 /* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
@@ -99,13 +102,13 @@ let last=performance.now(),heroVisible=true;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
-if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw()}
+if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw(busy||hero.f%8===1)}
 for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
-c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);break}
+c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);if(!c.shown){c.shown=1;c.ctx.canvas.classList.add('on')}break}
 if(dishDlg.open&&dModel&&!dPhoto){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
 const e=explodeT;for(const l of dModel.userData.layers)l.obj.position.y=l.lift*e;
 /* the pieces' contact shadows stay on the plate, so they fade as the pieces lift off */for(const c of dModel.children)if(c.userData.pieceShadow){c.material.opacity=c.userData.pieceShadow*Math.max(0,1-e*5);c.visible=e<.2}
-dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3.lerpVectors(camA.t,camB.t,e);dCam.lookAt(v3);dR.draw();placeLabels(e)}
+dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3.lerpVectors(camA.t,camB.t,e);dCam.lookAt(v3);dish.f=(dish.f||0)+1;dR.draw(dish.held||Math.abs(dish.vel)>.0005||k<1||now<dish.hold||dish.f%6===0);placeLabels(e)}
 requestAnimationFrame(loop)}
 /* where the plate sits on screen: its box projected through a camera onto a canvas */
 function plateRect(model,cam,el){model.updateMatrixWorld(true);box3.setFromObject(model);const r=el.getBoundingClientRect();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -213,7 +216,7 @@ small.addEventListener('change',()=>{if(!fPanel.hidden)end_()});const end_=()=>{
 fBtn.onclick=()=>panel(true);$('#fDone').onclick=()=>{panel(false);fBtn.focus({preventScroll:true})};
 document.addEventListener('pointerdown',e=>{if(!fPanel.hidden&&!fPanel._closing&&!e.target.closest('.fbody'))panel(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fPanel.hidden&&!fPanel._closing){panel(false);fBtn.focus()}});
-const io=new IntersectionObserver(es=>es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}}),{rootMargin:'120px'});
+const io=new IntersectionObserver(es=>{es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}});warmCards()},{rootMargin:'400px'});
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
 /* each card is built once and kept: filtering and sorting move the same cards (their plates stay drawn) instead of
    rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
@@ -223,9 +226,13 @@ function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.in
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);
-if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:modelFor('card',id),rot:id.length,vis:false,dirty:true};
+if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:null,rot:id.length,vis:false,dirty:true};
 el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>{try{const md=modelFor('dish',id,defOpt(id));/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}catch(e){}},60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
 return el}
+/* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
+   (that froze the page for seconds); a card's plate fades in when it is first drawn */
+let warming=0,warmOK=false;function warmCards(){if(warming||!gl||!warmOK)return;const live=cards.filter(c=>!c.model&&c.el.isConnected),next=live.find(c=>c.vis)||live[0];if(!next)return;warming=1;
+(window.requestIdleCallback||setTimeout)(()=>{warming=0;if(!next.model){next.model=modelFor('card',next.id);next.dirty=true}warmCards()},{timeout:500})}
 const watch=el=>{const c=cards.find(c=>c.el===el);if(c){c.dirty=true;io.observe(el)}},unwatch=el=>{io.unobserve(el);const c=cards.find(c=>c.el===el);if(c)c.vis=false};
 function grid(rebuild){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';tick($('#fDoneN'),ds.length);$('#fDoneW').textContent=ds.length===1?'dish':'dishes';
 const g=$('#grid');if(rebuild){io.disconnect();cards.length=0;cardEl.clear();g.innerHTML=''}
@@ -240,7 +247,7 @@ const lv=el._leaving;lv.onfinish=()=>{if(el._leaving!==lv)return;el._leaving=nul
 /* a card coming back starts clean: no leftover fade or move from an earlier change can keep it hidden */
 for(const el of keep){if(el._leaving||!el.isConnected){el._leaving=null;el.getAnimations().forEach(x=>x.cancel());el.removeAttribute('style')}g.appendChild(el);watch(el)}
 let em=g.querySelector('.empty');if(!ds.length&&!em){em=document.createElement('p');em.className='empty';em.textContent='No dishes match all of these. Try turning one off.';g.appendChild(em);if(anim)em.animate([{opacity:0},{opacity:1}],{duration:300,delay:140,fill:'backwards'})}else if(ds.length&&em)em.remove();
-document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));
+document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));warmCards();
 if(!anim)return;
 /* the rest glide from where they were; newcomers rise in once the space is there */
 for(const el of keep){const a=before.get(el),b=el.getBoundingClientRect();if(a){const dx=a.left-b.left,dy=a.top-b.top;if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:560,easing:EASE_GRID})}
@@ -444,9 +451,9 @@ const intro=document.documentElement.classList.contains('intro');
 filters();addEventListener("resize",()=>filters(false));
 if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
-grid(true);save();
+grid(true);save();(window.__introGate||Promise.resolve()).then(()=>setTimeout(()=>{warmOK=true;warmCards()},400));
 /* modelled dishes load after the page is up; swap them in where they are showing */
-if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];if(ids.includes(hero.id))setHero(hero.id);grid(true)});
+if(gl)preload(B).then(ids=>{if(!ids.length)return;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];if(ids.includes(hero.id))setHero(hero.id);/* the cards keep their places; only their plates are swapped, built again in idle time */for(const c of cards)if(ids.includes(c.id)&&c.model){c.model=null;c.dirty=true}warmCards()});
 /* the other hero plates are built and prepared on the graphics card in idle moments, one at a time, so picking one never stalls */
 if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id);
 const warm=()=>{const id=q.shift();if(!id)return;try{const m=modelFor('hero',id);if(m!==heroModel&&m!==hero.out){heroS.add(m);heroR.compile(heroS,heroCam);heroS.remove(m);m.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const x of ms)for(const k of ["map","normalMap","roughnessMap","alphaMap","aoMap","bumpMap"])if(x[k])heroR.initTexture(x[k])})}}catch(e){}idle(warm)};

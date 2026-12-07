@@ -474,7 +474,8 @@ s.add(new THREE.HemisphereLight('#ffffff','#d8d2c8',.35));
 const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.1}));gr.position.y=-.035;gr.receiveShadow=true;s.add(gr);return s}
 export function renderer(canvas,scene,cam){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
-const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();r.draw=()=>r.render(scene,cam);return r}
+const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();/* the shadow map (a VSM with blur passes) is the heaviest part of a frame; a slow idle spin only redraws it now and then */
+r.shadowMap.autoUpdate=false;r.draw=(sh=true)=>{if(sh)r.shadowMap.needsUpdate=true;r.render(scene,cam)};return r}
 /* the key light's shadow covers a box around the middle; on the wide hero a plate sliding in or out passed its edge and lost
    its shadow along a diagonal line, so the hero's box is sized to the whole visible width (bigger map, same sharpness) */
 export function shadowSpan(scene,half){const k=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);if(!k)return;half=Math.max(3.6,half);const c=k.shadow.camera;if(Math.abs(c.right-half)<.05)return;
