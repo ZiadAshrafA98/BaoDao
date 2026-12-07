@@ -77,7 +77,12 @@ npm run build    # production build to dist/
 - Sauce = glossy pool with a soft meniscus plus a sauced "bed" dome that gives the pile body. Rice = molded dome with 2,800 grains oriented along its surface. Noodles = strands that wander and pile into a nest over a noodle-coloured bed.
 - Cameras pull back on narrow aspect ratios (`cam.userData.minAspect`) so the whole plate stays in frame on phones.
 - Cards share one offscreen renderer and draw on demand (turn only on hover). Hero and dish sheet render live; the hero's idle spin draws every other frame. Pixel ratio is capped at 1.5 and the key light's soft shadow map is 1024 with 12 blur samples (2048/20 cost the GPU most of each frame).
-- Models are procedural. The next step is photoreal GLB models, see below.
+- Flat pieces (`flat` < 1) tilt to the local slope where they land so strips drape over the pile; a landing spot above the dish's dome shape (`p.h`) is penalised, so piles stay low like the photos.
+- Every procedural dish (all but Kung Pao, which is a Blender GLB) is matched to its photo in `public/photos/*-square.jpg` at real scale (1 unit is about 8 cm): chicken strips are long ribbons (`ribbon()`), peppers and onions are curved slabs cut from a ring with skin, flesh and edge vertex colours (`shell()`), carrots are crinkle-cut flowers (`flower()`), wood ear is a folded disc (`earGeo()`), batter balls are smooth noise with a crust bump map. The dumplings have no lace skirt; they get sesame and scallion and blotchy pan-fried browning.
+- Noodles (`noodles()`): each strand swirls round the dish with a random-walk curvature, rests on the height map, is capped by the dome but never sinks below the plate, then is smoothed. Tubes use parallel-transport frames with analytic normals and per-ring colour (height AO plus soy streaks); strands are merged in groups of 40. The rice-to-noodles option uses the same look.
+- Textures (`T`) and geometries (`G`) are lazy: each is built the first time a recipe uses it, so the first dish costs about 0.3 s instead of 2.4 s.
+- Tuning dishes: a local `lab.html`/`lab.js` (not in git, listed in `.git/info/exclude`) renders dishes beside their photos: `lab.html?d=yuxiang,lomein&v=hero|top|side|close&s=215&z=1&np=1&o=noodles`.
+- The next step after these is photoreal GLB models, see below.
 
 ## Next steps
 

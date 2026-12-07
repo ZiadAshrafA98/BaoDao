@@ -32,22 +32,30 @@ function radial(stops,size=256){const c=document.createElement('canvas');c.width
 for(const [o,a] of stops)g.addColorStop(o,'rgba(0,0,0,'+a+')');x.fillStyle=g;x.fillRect(0,0,size,size);return new THREE.CanvasTexture(c)}
 let T;
 function makeTextures(){const cl=x=>Math.max(0,Math.min(1,x));
-T={
+T=lazy({
 /* fried batter: golden base, darker browned ridges, tiny pores */
-crustC:tex((u,v)=>{const n=fbm(u,v,5,5),b=Math.pow(fbm(u,v,14,14,3),2.2),p=Math.pow(vn(u,v,46,46),6);return[cl(.86+.22*n-.28*b-.2*p),cl(.76+.22*n-.4*b-.25*p),cl(.6+.2*n-.5*b-.3*p)]},1,true),
-crustB:tex((u,v)=>cl(.25+fbm(u,v,12,12,5)*.55+Math.pow(vn(u,v,40,40),3)*.5-Math.pow(vn(u,v,70,70),8)*.6)),
+crustC:()=>tex((u,v)=>{const n=fbm(u,v,5,5),b=Math.pow(fbm(u,v,14,14,3),2.2),p=Math.pow(vn(u,v,46,46),6);return[cl(.86+.22*n-.28*b-.2*p),cl(.76+.22*n-.4*b-.25*p),cl(.6+.2*n-.5*b-.3*p)]},1,true),
+/* glazed batter: warm gold, deeper orange where the glaze pools, a few toasty spots */
+batC:()=>tex((u,v)=>{const n=fbm(u,v,6,6,4),g=Math.pow(fbm(u,v,3,3,3),1.5),t=Math.pow(vn(u,v,30,30),5);return[cl(.98+.1*n-.05*g-.15*t),cl(.78+.14*n-.2*g-.22*t),cl(.48+.12*n-.25*g-.2*t)]},1,true),
+crustB:()=>tex((u,v)=>cl(.25+fbm(u,v,12,12,5)*.55+Math.pow(vn(u,v,40,40),3)*.5-Math.pow(vn(u,v,70,70),8)*.6)),
 /* pulled meat fibres run along u */
-fiberC:tex((u,v)=>{const s=fbm(u,v,2,36,4);return[cl(.78+.35*s),cl(.7+.35*s),cl(.62+.32*s)]},1,true),
-fiberB:tex((u,v)=>fbm(u,v,3,48,4)),
+fiberC:()=>tex((u,v)=>{const s=fbm(u,v,2,36,4);return[cl(.78+.35*s),cl(.7+.35*s),cl(.62+.32*s)]},1,true),
+fiberB:()=>tex((u,v)=>fbm(u,v,3,48,4)),
+/* cooked chicken in sauce: faint fibres along the strip, soft golden browning in patches */
+/* seared breast slices: grill-browned edges and patches over pale meat */
+searC:()=>tex((u,v)=>{const f=fbm(u,v,2,40,3),e=Math.pow(Math.abs(v-.5)*2,3),b=Math.max(0,fbm(u,v,5,4,4)-.42)*1.8+e*.6;return[cl(1+.06*f-.32*b),cl(.94+.06*f-.45*b),cl(.82+.06*f-.62*b)]},1,true),
+meatC:()=>tex((u,v)=>{const f=fbm(u,v,2,40,3),b=Math.max(0,fbm(u,v,4,6,4)-.48)*2.2;return[cl(.96+.08*f-.22*b),cl(.9+.08*f-.32*b),cl(.82+.08*f-.42*b)]},1,true),
 /* glazed stoneware: faint iron specks */
-cer:tex((u,v)=>{const s=Math.pow(vn(u,v,120,40),18);return[cl(1-.35*s),cl(1-.38*s),cl(1-.42*s)]},1,true,512),
-cerB:tex((u,v)=>fbm(u,v,40,12,3)),
-sauceB:tex((u,v)=>fbm(u,v,4,4,4),2),
-skinB:tex((u,v)=>fbm(u,v,18,18,4)),
-nutC:tex((u,v)=>{const n=fbm(u,v,3,10,4),s=Math.pow(vn(u,v,30,10),5);return[cl(.86+.2*n-.25*s),cl(.66+.2*n-.25*s),cl(.44+.16*n-.2*s)]},1,true),
-riceB:tex((u,v)=>fbm(u,v,6,24,3)),
-shadow:radial([[0,.5],[.45,.24],[.75,.06],[1,0]]),
-contact:radial([[0,.55],[.55,.4],[.8,.12],[1,0]])}}
+cer:()=>tex((u,v)=>{const s=Math.pow(vn(u,v,120,40),18);return[cl(1-.35*s),cl(1-.38*s),cl(1-.42*s)]},1,true,512),
+cerB:()=>tex((u,v)=>fbm(u,v,40,12,3)),
+sauceB:()=>tex((u,v)=>fbm(u,v,4,4,4),2),
+skinB:()=>tex((u,v)=>fbm(u,v,18,18,4)),
+nutC:()=>tex((u,v)=>{const n=fbm(u,v,3,10,4),s=Math.pow(vn(u,v,30,10),5);return[cl(.86+.2*n-.25*s),cl(.66+.2*n-.25*s),cl(.44+.16*n-.2*s)]},1,true),
+riceB:()=>tex((u,v)=>fbm(u,v,6,24,3)),
+shadow:()=>radial([[0,.5],[.45,.24],[.75,.06],[1,0]]),
+contact:()=>radial([[0,.55],[.55,.4],[.8,.12],[1,0]])})}
+/* textures and shapes are made the first time a dish asks for them, so the first plate does not wait for the others */
+function lazy(defs,box){const o={};for(const k in defs)Object.defineProperty(o,k,{configurable:true,enumerable:true,get(){const v=defs[k]();if(box)for(const g of [].concat(v))g.computeBoundingBox();Object.defineProperty(o,k,{value:v,enumerable:true});return v}});return o}
 
 /* ---------- geometry helpers ---------- */
 function uvSphere(g){const p=g.attributes.position,uv=new Float32Array(p.count*2);g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
@@ -61,12 +69,16 @@ if(mask)d*=mask(x,y,z);p.setXYZ(i,x+n.getX(i)*d,y+n.getY(i)*d,z+n.getZ(i)*d)}geo
 function bend(g,k,kz=0){const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,p.getY(i)-k*x*x-kz*z*z)}g.computeVertexNormals();return g}
 const capT=(t,e=.06)=>Math.sqrt(Math.min(1,Math.min(t,1-t)/e));
 /* tube with a radius profile; flat < 1 squashes the cross section */
-function tube(pts,segs,rad,radial=8,flat=1){const c=new THREE.CatmullRomCurve3(pts);const fr=c.computeFrenetFrames(segs,false);const P=new THREE.Vector3();
-const pos=[],uv=[],idx=[];
-for(let i=0;i<=segs;i++){const t=i/segs;c.getPointAt(t,P);const r=rad(t),N=fr.normals[i],B=fr.binormals[i];
-for(let j=0;j<=radial;j++){const a=j/radial*6.2832,cs=Math.cos(a)*r,sn=Math.sin(a)*r*flat;pos.push(P.x+cs*N.x+sn*B.x,P.y+cs*N.y+sn*B.y,P.z+cs*N.z+sn*B.z);uv.push(t,j/radial)}}
-for(let i=0;i<segs;i++)for(let j=0;j<radial;j++){const a=i*(radial+1)+j,b=a+radial+1;idx.push(a,b,a+1,b,b+1,a+1)}
-const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
+function tube(pts,segs,rad,radial=8,flat=1){const c=new THREE.CatmullRomCurve3(pts),C=[];for(let i=0;i<=segs;i++)C.push(c.getPoint(i/segs));
+/* frames by parallel transport (cheap, and no sudden flips along long noodles) */
+const T=new THREE.Vector3(),N=new THREE.Vector3(),B=new THREE.Vector3(),pos=new Float32Array((segs+1)*(radial+1)*3),nor=new Float32Array(pos.length),uv=new Float32Array((segs+1)*(radial+1)*2),idx=[];let q=0,w=0;
+for(let i=0;i<=segs;i++){T.subVectors(C[Math.min(segs,i+1)],C[Math.max(0,i-1)]).normalize();
+if(i===0){N.set(0,1,0);if(Math.abs(T.y)>.9)N.set(1,0,0)}N.addScaledVector(T,-N.dot(T)).normalize();B.crossVectors(T,N);
+const t=i/segs,r=rad(t),P=C[i];for(let j=0;j<=radial;j++){const a=j/radial*6.2832,cs=Math.cos(a)*r,sn=Math.sin(a)*r*flat;
+const nc=Math.cos(a)*flat,ns=Math.sin(a),nl=Math.hypot(nc,ns);nor[q]=(nc*N.x+ns*B.x)/nl;nor[q+1]=(nc*N.y+ns*B.y)/nl;nor[q+2]=(nc*N.z+ns*B.z)/nl;
+pos[q++]=P.x+cs*N.x+sn*B.x;pos[q++]=P.y+cs*N.y+sn*B.y;pos[q++]=P.z+cs*N.z+sn*B.z;uv[w++]=t;uv[w++]=j/radial}}
+for(let i=0;i<segs;i++)for(let j=0;j<radial;j++){const a=i*(radial+1)+j,b=a+radial+1;idx.push(a,a+1,b,b,a+1,b+1)}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setIndex(idx);return g}
 function strand(seed,len,r,o={}){const R=rng(seed),pts=[];for(let i=0;i<6;i++)pts.push(new THREE.Vector3(-len/2+len*i/5,(R()-.5)*(o.wy??.03),(R()-.5)*(o.wz??.05)));
 return tube(pts,o.segs||28,t=>r*(o.taper?1-o.taper*t:1)*(.85+.3*n3(t*6+seed,seed,0))*capT(t),o.radial||8,o.flat??1)}
 /* cut vegetable slab: rounded irregular square, curved like the vegetable wall it came from */
@@ -74,32 +86,89 @@ function slab(w,th,d,k,seed){const g=new THREE.BoxGeometry(w,th,d,12,1,10);const
 for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);const nx=x/(w/2),nz=z/(d/2),sq=1-.16*Math.pow(Math.abs(nx*nz),2),j=1+.09*(n3(x*9+seed,z*9,seed)-.5);x*=sq*j;z*=sq*j;p.setX(i,x);p.setZ(i,z)}
 return uvSphere(bend(g,k,k*.25))}
 
+/* push vertices along their normals by 3D noise, keeping the uv; ridge turns the noise into crisp crags (fried batter) */
+function dispN(geo,amps,seed,ridge=0){geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal;
+for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let d=0;for(const [a,f] of amps){const v=(f3(x*f+seed*7.1,y*f+seed*3.3,z*f-seed*5.7)-.5)*2;d+=a*(ridge?Math.abs(v)*2-.5:v)}
+p.setXYZ(i,x+n.getX(i)*d,y+n.getY(i)*d,z+n.getZ(i)*d)}geo.computeVertexNormals();return geo}
+/* a closed box mesh with shared vertices, to be bent into a piece */
+function solid(w,h,d,sx,sy,sz){const g=new THREE.BoxGeometry(w,h,d,sx,sy,sz);g.deleteAttribute('normal');g.deleteAttribute('uv');return mergeVertices(g)}
+/* a strip of chicken or beef, or a battered tender: long along x, wide along z, thin in y. Pillowy cross section,
+   ends that narrow and thin out, a little bend and twist, ragged outline. u runs along the length (meat fibres) */
+function ribbon(len,w,th,seed,o={}){const g=solid(len,th,w,o.sx||24,4,o.sz||8),p=g.attributes.position,uv=new Float32Array(p.count*2);
+const tp=o.taper??.4,k=o.bend??0,tw=o.twist??0,cup=o.cup??0;
+for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const nx=x/(len/2),nz=z/(w/2),end=Math.pow(Math.abs(nx),o.ep||3);
+x*=1-.1*nz*nz*end;z*=(1-tp*end)*(1+(o.rag??.3)*(n3(x*9+seed,seed,1.7)-.5)*2+.12*(n3(x*31+seed,z*20,4.1)-.5)*2);y*=(.45+.55*Math.sqrt(Math.max(0,1-nz*nz)))*(1-.5*end)*(1+.3*(n3(x*6,seed*2,2.3)-.5));
+const a=tw*nx,c=Math.cos(a),sn=Math.sin(a),y2=y*c-z*sn,z2=y*sn+z*c;y=y2-k*x*x+cup*z2*z2*8;z=z2;
+uv[i*2]=x/len*(o.ru||1)+.5;uv[i*2+1]=nz*.5+.5;p.setXYZ(i,x,y,z)}
+g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();if(o.amps)dispN(g,o.amps,seed,o.ridge);return g}
+/* a cut piece of a hollow vegetable (pepper, onion): a slab wrapped round a cylinder of radius rc along its length,
+   skin side out. Vertex colours: skin outside, flesh inside, edge between */
+function shell(len,w,th,rc,seed,o={}){const g=solid(len,th,w,o.sx||16,2,o.sz||8),p=g.attributes.position,col=new Float32Array(p.count*3);
+const out=new THREE.Color(o.out||'#fff'),inn=new THREE.Color(o.inn||o.out||'#fff'),edge=new THREE.Color(o.edge||o.inn||o.out||'#fff'),c=new THREE.Color();
+for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const nx=x/(len/2),nz=z/(w/2),side=y/(th/2);
+const rx=1-(o.round??.18)*Math.pow(Math.abs(nz),4),rz=(1-(o.taper??0)*(nx*.5+.5))*(1-(o.round??.18)*Math.pow(Math.abs(nx),4));
+x*=rx*(1+.08*(n3(z*20+seed,seed,0)-.5));z*=rz*(1+.12*(n3(x*14+seed,seed,3)-.5));
+const a=z/rc,yy=(rc+y)*Math.cos(a)-rc,zz=(rc+y)*Math.sin(a);y=yy-(o.bend??0)*x*x;z=zz;p.setXYZ(i,x,y,z);
+const rim=Math.max(Math.abs(nx),Math.abs(nz));c.copy(side>.5?out:side<-.5?inn:edge);if(o.edge&&rim>.96&&Math.abs(side)<.99)c.copy(edge);col.set([c.r,c.g,c.b],i*3)}
+g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return uvSphere(g)}
+/* crinkle-cut carrot slice: a disc with a scalloped edge, deeper orange towards the rim */
+function flower(r,h,lobes){const g=new THREE.CylinderGeometry(r,r,h,lobes*10,1),p=g.attributes.position,col=new Float32Array(p.count*3),a0=new THREE.Color('#f8a04a'),a1=new THREE.Color('#e8620f'),c=new THREE.Color();
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),rr=Math.hypot(x,z),a=Math.atan2(z,x),f=1+.16*Math.pow(Math.cos(a*lobes/2),2)-.08;p.setX(i,x*f);p.setZ(i,z*f);c.copy(a0).lerp(a1,Math.min(1,rr/r));col.set([c.r,c.g,c.b],i*3)}
+g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
+/* wood ear: a thin, cupped, frilled disc */
+function earGeo(s){const g=new THREE.RingGeometry(.004,.17,64,8).rotateX(-Math.PI/2),p=g.attributes.position;
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),rr=Math.hypot(x,z)/.17,ca=Math.cos(a),sa=Math.sin(a),k=1+.36*(n3(ca*1.1+s,sa*1.1,s)-.5)*2,
+w=n3(ca*1.6+s*2,sa*1.6,s+5)*4;p.setXYZ(i,x*k,.04*Math.sin(a*3+w)*rr*rr*rr+.05*rr*rr-.04*Math.sin(a*2+s)*rr,z*k)}g.computeVertexNormals();return g}
+
 let G;
-function makeGeos(){const ico=(r,d)=>new THREE.IcosahedronGeometry(r,d);G={
-chunk:[1,2,3].map((s,i)=>displace(ico(.1,6).scale(...[[1.05,.78,.9],[1.2,.72,.85],[.92,.84,1.05]][i]),[[.04,4.5],[.02,11],[.008,30]],s)),
-nug:[4,5,6].map(s=>{const g=new THREE.BoxGeometry(.095,.072,.085,8,8,8);const p=g.attributes.position,v=new THREE.Vector3();
+function makeGeos(){const ico=(r,d)=>new THREE.IcosahedronGeometry(r,d);G=lazy({
+chunk:()=>[1,2,3].map((s,i)=>displace(ico(.1,6).scale(...[[1.05,.78,.9],[1.2,.72,.85],[.92,.84,1.05]][i]),[[.04,4.5],[.02,11],[.008,30]],s)),
+nug:()=>[4,5,6].map(s=>{const g=new THREE.BoxGeometry(.095,.072,.085,8,8,8);const p=g.attributes.position,v=new THREE.Vector3();
 for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const l=v.length();v.lerp(v.clone().normalize().multiplyScalar(l*.8),.45);p.setXYZ(i,v.x,v.y,v.z)}return displace(g,[[.006,16],[.003,40]],s)}),
-shred:[11,12,13,14,15].map(s=>strand(s,.13+.05*(s%3),.021,{flat:.45,wy:.012,wz:.018,radial:9})),
-strip:[1,2,3].map((s,i)=>bend(displace(new THREE.CapsuleGeometry(.036,.22,6,14).rotateZ(Math.PI/2).scale(1,.72,1.25),[[.014,12],[.008,30]],s+9),[1.1,-.8,.5][i])),
-pepSq:[[.15,.12,2.2],[.13,.11,2.6],[.17,.12,1.8]].map(([w,d,k],i)=>slab(w,.016,d,k,i)),
-pepStrip:[[.26,1.4],[.22,-1]].map(([w,k],i)=>slab(w,.014,.03,k,i+5)),
-petal:[[.2,.05,4],[.16,.045,5]].map(([w,d,k],i)=>slab(w,.011,d,k,i+8)),
-ear:[5,6].map(s=>{const g=new THREE.CircleGeometry(.1,40,0,6.2832).rotateX(-Math.PI/2);const p=g.attributes.position;
+shred:()=>[11,12,13,14,15].map(s=>strand(s,.13+.05*(s%3),.021,{flat:.45,wy:.012,wz:.018,radial:9})),
+strip:()=>[1,2,3].map((s,i)=>bend(displace(new THREE.CapsuleGeometry(.036,.22,6,14).rotateZ(Math.PI/2).scale(1,.72,1.25),[[.014,12],[.008,30]],s+9),[1.1,-.8,.5][i])),
+pepSq:()=>[[.15,.12,2.2],[.13,.11,2.6],[.17,.12,1.8]].map(([w,d,k],i)=>slab(w,.016,d,k,i)),
+pepStrip:()=>[[.26,1.4],[.22,-1]].map(([w,k],i)=>slab(w,.014,.03,k,i+5)),
+petal:()=>[[.2,.05,4],[.16,.045,5]].map(([w,d,k],i)=>slab(w,.011,d,k,i+8)),
+ear:()=>[5,6].map(s=>{const g=new THREE.CircleGeometry(.1,40,0,6.2832).rotateX(-Math.PI/2);const p=g.attributes.position;
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),k=1+.25*(n3(Math.cos(a)*2+s,Math.sin(a)*2,s)-.5)*2;const rr=Math.hypot(x,z)/.1;p.setXYZ(i,x*k,.012*Math.sin(a*3+s)*rr+.02*rr*rr,z*k)}g.computeVertexNormals();return g}),
-bit:[displace(ico(.028,2),[[.008,30]],6)],
-jul:[bend(new THREE.BoxGeometry(.18,.018,.018,10,1,1),.6)],
-pine:[displace(new THREE.CylinderGeometry(.12,.12,.075,3,3,false,0,Math.PI/2.6),[[.006,18]],7)],
-slice:[displace(new THREE.CylinderGeometry(.056,.06,.02,28,1),[[.003,30]],3)],
-nut:[1,2].map(s=>displace(new THREE.SphereGeometry(.043,20,14).scale(1,.78,1.32),[[.003,30]],s)),
-chili:[21,22,23].map(s=>strand(s,.15+.02*(s%2),.024,{flat:.7,taper:.55,wz:.06})),
-ring:[new THREE.CylinderGeometry(.022,.022,.026,18,1,true)],
-greens:[31,32].map(s=>strand(s,.12,.011,{flat:.4,radial:6})),
-bean:[41,42].map(s=>strand(s,.26,.019,{wz:.04,segs:24})),
-leaf:[8,9].map(s=>{const g=new THREE.PlaneGeometry(.24,.17,12,9).rotateX(-Math.PI/2);const p=g.attributes.position;
+bit:()=>[displace(ico(.028,2),[[.008,30]],6)],
+jul:()=>[bend(new THREE.BoxGeometry(.18,.018,.018,10,1,1),.6)],
+pine:()=>[displace(new THREE.CylinderGeometry(.12,.12,.075,3,3,false,0,Math.PI/2.6),[[.006,18]],7)],
+slice:()=>[displace(new THREE.CylinderGeometry(.056,.06,.02,28,1),[[.003,30]],3)],
+nut:()=>[1,2].map(s=>displace(new THREE.SphereGeometry(.043,20,14).scale(1,.78,1.32),[[.003,30]],s)),
+chili:()=>[21,22,23].map(s=>strand(s,.15+.02*(s%2),.024,{flat:.7,taper:.55,wz:.06})),
+ring:()=>[new THREE.CylinderGeometry(.022,.022,.026,18,1,true)],
+greens:()=>[31,32].map(s=>strand(s,.12,.011,{flat:.4,radial:6})),
+bean:()=>[41,42].map(s=>strand(s,.26,.019,{wz:.04,segs:24})),
+leaf:()=>[8,9].map(s=>{const g=new THREE.PlaneGeometry(.24,.17,12,9).rotateX(-Math.PI/2);const p=g.attributes.position;
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.035*Math.sin(x*28+s)*Math.cos(z*22)+.12*z*z*8-.6*x*x)}g.computeVertexNormals();return g}),
-seed:[new THREE.SphereGeometry(.011,8,5).scale(1,.55,1.7)],
-grain:new THREE.CapsuleGeometry(.014,.054,3,8).rotateZ(Math.PI/2).scale(1,.82,1)};
-for(const k in G)for(const g of [].concat(G[k]))g.computeBoundingBox()}
+seed:()=>[new THREE.SphereGeometry(.011,8,5).scale(1,.55,1.7)],
+grain:()=>new THREE.CapsuleGeometry(.014,.054,2,6).rotateZ(Math.PI/2).scale(1,.82,1),
+/* from the owner's photos: velveted chicken strips (Yuxiang), sliced seared breast (Lo Mein), battered tenders and beef strips */
+cstrip:()=>[1,2,3,4].map(s=>ribbon(.42+.08*(s%2),.1+.018*(s%3),.04,s,{sx:28,taper:.2,ep:6,rag:.35,bend:.5*(s%2?1:-1),twist:.18*(s-2.5),amps:[[.005,24]]})),
+breast:()=>[5,6,7].map(s=>ribbon(.46+.05*(s%2),.15,.045,s,{sx:28,sz:10,taper:.55,ep:2.5,bend:.2,twist:.05,cup:.12,rag:.15,amps:[[.004,24]]})),
+tender:()=>[8,9,10].map(s=>ribbon(.5+.06*(s%2),.14+.015*(s%3),.1,s,{sx:30,sz:12,taper:.3,ep:4,bend:.5*(s%2?1:-1),twist:.2,rag:.25,amps:[[.022,9],[.012,20]]})),
+beef:()=>[11,12,13].map(s=>ribbon(.44+.06*(s%2),.1,.065,s,{sx:28,sz:10,taper:.3,ep:4,bend:.8*(s%2?1:-1),twist:.3,rag:.3,amps:[[.014,12],[.008,26]]})),
+/* sweet and sour: knobbly battered chunks */
+batter:()=>[1,2,3].map((s,i)=>dispN(uvSphere(new THREE.IcosahedronGeometry(.15,10).scale(...[[1.15,.8,.95],[1.25,.75,.9],[1,.85,1.1]][i])),[[.05,3.2],[.024,7],[.01,15]],s+20)),
+/* peppers: long strips and squares off the curved wall; onion petals off the curved layers; scalloped carrot */
+pepStripR:()=>[1,2].map(s=>shell(.5,.085,.017,.12,s,{out:'#c3170e',inn:'#e6553f',edge:'#e64a38',bend:s===1?.8:-.6,sx:22,sz:4})),
+pepStripG:()=>[3,4].map(s=>shell(.48,.085,.017,.12,s,{out:'#2f7a1f',inn:'#7dae4c',edge:'#8bbb58',bend:s===3?.7:-.8,sx:22,sz:4})),
+pepStripY:()=>[5,6].map(s=>shell(.48,.085,.017,.12,s,{out:'#e8b416',inn:'#f4d45c',edge:'#f6da6a',bend:s===5?.7:-.5,sx:22,sz:4})),
+pepSqR:()=>[1,2,3].map(s=>shell(.2+.03*(s%2),.17,.02,.32,s,{out:'#c8180e',inn:'#e85a44',edge:'#ea5240',round:.12})),
+pepSqG:()=>[4,5].map(s=>shell(.19+.03*(s%2),.16,.02,.32,s,{out:'#2e7d20',inn:'#86b552',edge:'#90be5c',round:.12})),
+onionR:()=>[1,2,3].map(s=>shell(.3+.04*(s%2),.15,.026,.22,s,{out:'#7e2457',inn:'#efdde6',edge:'#c995b4',taper:.45,round:.25,sx:16,sz:10})),
+onionW:()=>[4,5].map(s=>shell(.3+.04*(s%2),.14,.018,.22,s,{out:'#efe6c8',inn:'#f6f1e0',edge:'#e9dfb8',taper:.4,round:.25,sx:16,sz:10})),
+sliverR:()=>[6,7].map(s=>shell(.38,.03,.014,.07,s,{out:'#86305e',inn:'#e8cfdc',edge:'#d7a9c2',bend:s===6?1.4:-1.2,sx:20,sz:3})),
+sliverW:()=>[8,9].map(s=>shell(.28,.024,.012,.06,s,{out:'#efe5c4',inn:'#f7f2e2',bend:s===8?1.3:-1.1,sx:20,sz:3})),
+carrotF:()=>[flower(.105,.032,8),flower(.095,.03,8)],
+pineC:()=>[1,2,3].map(s=>{const g=solid(.19,.1,.16,8,4,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setZ(i,z*(1-.5*(x/.19+.5)));}return dispN(uvSphere(g),[[.006,18],[.003,40]],s+30)}),
+ear2:()=>[5,6,7].map(earGeo),
+cab:()=>[1,2,3].map(s=>strand(s+60,.3+.05*(s%2),.024,{flat:.2,wy:.05,wz:.1,radial:6,segs:22})),
+juls:()=>[bend(new THREE.BoxGeometry(.3,.02,.02,12,1,1),.6),bend(new THREE.BoxGeometry(.25,.018,.018,10,1,1),-.5)],
+mince:()=>[1,2].map(s=>displace(new THREE.IcosahedronGeometry(.022,1).scale(1.3,.7,1),[[.005,40]],s+40)),
+scal:()=>[new THREE.CylinderGeometry(.026,.026,.06,14,1,true).rotateZ(Math.PI/2)]},true)}
 
 /* ---------- materials ---------- */
 const mats={};
@@ -107,6 +176,8 @@ function mat(key,o){return mats[key]||(mats[key]=new THREE.MeshPhysicalMaterial(
 const glazed=(c,o={})=>mat('gz'+c,{color:c,map:T.crustC,bumpMap:T.crustB,bumpScale:5,roughness:.62,clearcoat:1,clearcoatRoughness:.2,...o});
 const seared=c=>mat('se'+c,{color:c,map:T.fiberC,bumpMap:T.fiberB,bumpScale:3,roughness:.5,clearcoat:.85,clearcoatRoughness:.22});
 const veg=(c,o={})=>mat('vg'+c+(o.side||''),{color:c,bumpMap:T.skinB,bumpScale:.5,roughness:.3,clearcoat:1,clearcoatRoughness:.1,...o});
+/* cut vegetables whose colours come from the geometry (skin, flesh, edge) */
+const vcol=(k,o={})=>mat('vc'+k,{color:'#fff',vertexColors:true,bumpMap:T.skinB,bumpScale:.4,roughness:.32,clearcoat:.9,clearcoatRoughness:.12,side:THREE.DoubleSide,...o});
 const soft=(c,r=.5,o={})=>mat('so'+c+r,{color:c,bumpMap:T.skinB,bumpScale:.8,roughness:r,sheen:.4,sheenColor:new THREE.Color('#fff'),...o});
 
 /* ---------- piling ---------- */
@@ -144,7 +215,13 @@ for(let k=0;k<n;k++){_v.set(S[k*3],S[k*3+1],S[k*3+2]).applyMatrix4(dummy.matrix)
 let x,z,rest,best=1e9;for(let c=0,ok=0;c<16&&ok<(o.top?2:4);c++){const rr=p.rad*(o.spread??.92)*Math.pow(R(),o.center??.5),a=R()*6.283;let cx=p.x+rr*Math.cos(a),cz=p.z+rr*Math.sin(a);[cx,cz]=slide(cx,cz,p);
 const av=p.avoid;if(av&&Math.hypot(cx-av.x,cz-av.z)<av.rad+.1)continue;ok++;
 let touch=-1e9;for(let k=0;k<n;k++){const h=hAt(cx+T3[k*3],cz+T3[k*3+2])-(T3[k*3+1]-lo);if(h>touch)touch=h}
-const k0=hk(cx,cz),rise=touch-(k0<0?0:HF0[k0]);if(rise<best){best=rise;x=cx;z=cz;rest=touch}}
+const k0=hk(cx,cz),dd=Math.hypot(cx-p.x,cz-p.z),dome=p.y+p.h*Math.sqrt(Math.max(0,1-(dd/p.rad)**2)),over=Math.max(0,touch-dome)*12,rise=touch-(k0<0?0:HF0[k0])+over;if(rise<best){best=rise;x=cx;z=cz;rest=touch}}
+/* settle: a flat piece (flat < 1) lies along the slope where it lands instead of resting on one point, so strips and
+   slices drape over the pile. Tilt it to the local surface (sampled across its own size) and lower it again */
+if(fl<1&&x!==undefined){const e=Math.max(.04,rad*.7);let gx=(hAt(x+e,z)-hAt(x-e,z))/(2*e),gz=(hAt(x,z+e)-hAt(x,z-e))/(2*e);const gm=Math.hypot(gx,gz),lim=.45;if(gm>lim){gx*=lim/gm;gz*=lim/gm}
+_n.set(-gx,1,-gz).normalize();_q.setFromUnitVectors(UP,_n);dummy.quaternion.premultiply(_q);dummy.position.set(0,0,0);dummy.updateMatrix();lo=1e9;hi=-1e9;
+for(let k=0;k<n;k++){_v.set(S[k*3],S[k*3+1],S[k*3+2]).applyMatrix4(dummy.matrix);T3[k*3]=_v.x;T3[k*3+1]=_v.y;T3[k*3+2]=_v.z;if(_v.y<lo)lo=_v.y;if(_v.y>hi)hi=_v.y}
+let touch=-1e9;for(let k=0;k<n;k++){const h=hAt(x+T3[k*3],z+T3[k*3+2])-(T3[k*3+1]-lo);if(h>touch)touch=h}rest=touch}
 const sink=Math.min((o.sink??.3)*(hi-lo),.035),py=rest-lo-sink;dummy.position.set(x,py,z);dummy.updateMatrix();j.m.setMatrixAt(j.i,dummy.matrix);
 for(let k=0;k<n;k++)hPut(x+T3[k*3],z+T3[k*3+2],py+T3[k*3+1]);
 placed.push({x,z,y:py+(lo+hi)/2,r:rad*.8,t:(hi-lo)/2,j})}
@@ -157,7 +234,7 @@ function contact(p,k=1.3,op=.55){const m=new THREE.Mesh(new THREE.PlaneGeometry(
 m.position.set(p.x,p.y+.002,p.z);m.renderOrder=1;return m}
 /* sauce: a glossy pool with a rounded meniscus plus a sauced bed that gives the pile its body */
 function sauce(color,p,bedColor){const grp=new THREE.Group();const g=new THREE.RingGeometry(0,1,160,18),pos=g.attributes.position,k0=R()*6;
-for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),k=(1+.05*Math.sin(a*4+k0)+.03*Math.sin(a*7+k0*2)+.02*Math.sin(a*13))*p.rad*1.12;
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),k=(1+.05*Math.sin(a*4+k0)+.03*Math.sin(a*7+k0*2)+.02*Math.sin(a*13))*p.rad*(p.pool??1.12);
 pos.setXYZ(i,x*k,.004+.008*sm(Math.min(1,(1-r)/.22)),-y*k)}g.computeVertexNormals();
 const pool=new THREE.Mesh(g,mat('po'+color,{color,bumpMap:T.sauceB,bumpScale:.3,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.7}));pool.position.set(p.x,p.y,p.z);pool.receiveShadow=true;hMesh(g,p.x,p.y,p.z,2);pool.material.polygonOffset=true;pool.material.polygonOffsetFactor=-1;
 grp.add(contact(p,1.35,.5),pool,bedMesh(bedColor||color,p));return grp}
@@ -176,17 +253,23 @@ dummy.quaternion.copy(_q).multiply(yaw).multiply(new THREE.Quaternion().setFromE
 dummy.position.set(p.x+d*Math.cos(a),p.y+H(d)+.004+R()*.012,p.z+d*Math.sin(a)).addScaledVector(_n,.004);dummy.scale.setScalar(.85+.3*R());dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
 const l=.9+.1*R();tmpC.setRGB(l,l*.995,l*.975);m.setColorAt(i,tmpC)}
 m.receiveShadow=true;m.computeBoundingBox();m.computeBoundingSphere();grp.add(contact(p,1.3,.45),dome,m);return grp}
-/* noodles: strands wander and pile on top of each other into a nest */
-function noodles(color,n,p,thick=.017){const gs=[],base=new THREE.Color(color);const merged=new THREE.Group();merged.add(bedMesh(base.clone().multiplyScalar(.55).getStyle(),p,.74));
-for(let i=0;i<n;i++){let a=R()*6.283,r=p.rad*Math.sqrt(R())*.85,x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a),hd=R()*6.283;const pts=[],th=thick*(.85+.3*R());
-for(let k=0;k<28;k++){/* rest on the highest point under the strand's width */let y=0;for(const [dx,dz] of [[0,0],[th,0],[-th,0],[0,th],[0,-th]])y=Math.max(y,hAt(x+dx,z+dz));
-const dd=Math.hypot(x-p.x,z-p.z),cap=p.y+p.h*Math.sqrt(Math.max(0,1-(dd/(p.rad*.95))**2));pts.push(new THREE.Vector3(x,Math.min(y,cap)+th*.75,z));hd+=(R()-.5)*.6;let nx=x+Math.cos(hd)*.055,nz=z+Math.sin(hd)*.055;
-if(Math.hypot(nx-p.x,nz-p.z)>p.rad*.9){hd=Math.atan2(p.z-z,p.x-x)+(R()-.5)*1.2;nx=x+Math.cos(hd)*.055;nz=z+Math.sin(hd)*.055}x=nx;z=nz}
-const g=tube(pts,110,t=>th*capT(t,.02),7);hMesh(g,0,0,0,0);const c=base.clone().multiplyScalar(.8+.28*R()),cols=new Float32Array(g.attributes.position.count*3);
-for(let k=0;k<cols.length;k+=3){const ao=.75+.25*Math.min(1,(g.attributes.position.array[k+1]-p.y)/(p.h*.8));cols[k]=c.r*ao;cols[k+1]=c.g*ao;cols[k+2]=c.b*ao}
+/* noodles: long strands that swirl round the nest in smooth curves (each keeps a slowly changing curvature, pulled
+   towards the swirl), lie on whatever is already there and so pile into a mound, smoothed along their length so they
+   drape instead of zigzagging. Colour drifts along each strand (soy browning) */
+function noodles(color,n,p,thick=.017,o={}){const gs=[],base=new THREE.Color(color),dark=new THREE.Color(o.dark||'#7a4214');const merged=new THREE.Group();merged.add(bedMesh(base.clone().multiplyScalar(.78).getStyle(),p,.78));
+const spin=R()<.5?1:-1,STEP=.03,NS=o.steps||64,H0=HF.slice(),h0=(x,z)=>{const k=hk(x,z);return k<0?0:H0[k]};
+for(let i=0;i<n;i++){let a=R()*6.283,r=p.rad*Math.sqrt(R())*.88,x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a);let hd=Math.atan2(z-p.z,x-p.x)+spin*Math.PI/2+(R()-.5)*1.4,kap=(R()-.5)*.5;const th=thick*(.9+.2*R()),P=[];
+for(let k=0;k<NS;k++){P.push([x,z]);kap+=(R()-.5)*.18;kap*=.92;const tang=Math.atan2(z-p.z,x-p.x)+spin*Math.PI/2;let dh=tang-hd;dh=Math.atan2(Math.sin(dh),Math.cos(dh));hd+=kap+dh*.05;
+let nx=x+Math.cos(hd)*STEP,nz=z+Math.sin(hd)*STEP;if(Math.hypot(nx-p.x,nz-p.z)>p.rad*.93){hd+=spin*.5;nx=x+Math.cos(hd)*STEP;nz=z+Math.sin(hd)*STEP}x=nx;z=nz}
+/* rest on what is below, capped by the dome, then smooth the height along the strand */
+let Y=P.map(([x,z])=>{let y=0;for(const [dx,dz] of [[0,0],[th,0],[-th,0],[0,th],[0,-th]])y=Math.max(y,hAt(x+dx,z+dz));const dd=Math.hypot(x-p.x,z-p.z),cap=p.y+p.h*1.5*Math.sqrt(Math.max(0,1-(dd/(p.rad*.97))**2));return Math.max(Math.min(y,cap),h0(x,z))+th*.95});
+const F=Y.slice();for(let it=0;it<4;it++)Y=Y.map((y,k)=>Math.max(F[k]-th*.35,(Y[Math.max(0,k-1)]+2*y+Y[Math.min(Y.length-1,k+1)])/4));
+const pts=P.map(([x,z],k)=>new THREE.Vector3(x,Y[k],z));
+const g=tube(pts,Math.round(NS*1.5),t=>th*capT(t,.015),o.radial||6);hMesh(g,0,0,0,0);const c=base.clone().multiplyScalar(.85+.25*R()),cols=new Float32Array(g.attributes.position.count*3),pa=g.attributes.position.array,ph=R()*20,cc=new THREE.Color();
+const RAD=(o.radial||6)+1;for(let k=0;k<cols.length;k+=3){const ring=Math.floor(k/3/RAD)*RAD*3;if(k===ring){const ao=.8+.2*Math.min(1,(pa[k+1]-p.y)/(p.h*.85)),sv=Math.max(0,n3(pa[k]*5+ph,pa[k+2]*5,ph)-.5)*1.4;cc.copy(c).lerp(dark,Math.min(.45,sv)).multiplyScalar(ao)}cols[k]=cc.r;cols[k+1]=cc.g;cols[k+2]=cc.b}
 g.setAttribute('color',new THREE.BufferAttribute(cols,3));gs.push(g)}
-for(let i=0;i<gs.length;i+=30){const part=gs.slice(i,i+30);const geo=part.length>1?mergeGeos(part):part[0];
-const m=new THREE.Mesh(geo,mat('nd'+thick,{vertexColors:true,bumpMap:T.riceB,bumpScale:.5,roughness:.35,clearcoat:.9,clearcoatRoughness:.16}));m.castShadow=m.receiveShadow=true;merged.add(m)}return merged}
+for(let i=0;i<gs.length;i+=40){const part=gs.slice(i,i+40);const geo=part.length>1?mergeGeos(part):part[0];
+const m=new THREE.Mesh(geo,mat('nd'+thick,{vertexColors:true,bumpMap:T.riceB,bumpScale:.35,roughness:.32,clearcoat:.8,clearcoatRoughness:.18,envMapIntensity:.7}));m.castShadow=m.receiveShadow=true;merged.add(m)}return merged}
 function mergeGeos(list){let n=0,ni=0;for(const g of list){n+=g.attributes.position.count;ni+=g.index.count}
 const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2),idx=new Uint32Array(ni);let o=0,oi=0;
 for(const g of list){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);col.set(g.attributes.color.array,o*3);uv.set(g.attributes.uv.array,o*2);
@@ -208,29 +291,43 @@ const sz=bowl?2.9:3.8,sh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz).rotateX(-
 const RICE={x:-.66,z:.2,rad:.5,h:.44,y:.055},MAIN={x:.34,z:-.08,rad:.74,h:.6,y:.055,bedK:.55,avoid:RICE};
 function L(name,color,obj,base){const g=new THREE.Group();g.add(obj);return{name,color,obj:g,base:!!base}}
 const ring=()=>veg('#86b94a',{side:THREE.DoubleSide});
+/* each recipe follows the owner's photo of the dish (public/photos) */
 const RECIPES={
-yuxiang:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Yuxiang sauce','#9c3a17',sauce('#6b1f0a',MAIN,'#5a1c0a'),1),
-L('Shredded chicken','#c98a4b',pieces(G.shred,seared('#a5602f'),280,MAIN,{flat:.25,s:[.75,1.25]})),L('Wood ear mushroom','#2b2220',pieces(G.ear,veg('#140d09',{side:THREE.DoubleSide,roughness:.45,envMapIntensity:.15,clearcoat:.4,clearcoatRoughness:.25}),16,MAIN,{flat:.3})),
-L('Bell pepper','#d62b1f',pieces(G.pepStrip,veg('#c91d12'),56,MAIN,{flat:.3})),L('Ginger','#e9cf86',pieces(G.jul,soft('#e2c477',.45),16,MAIN)),
-L('Garlic','#efe4c4',pieces(G.bit,soft('#efe3c3',.45),20,MAIN,{top:1,s:[.7,1]})),L('Scallion','#6fae3a',pieces(G.ring,ring(),22,MAIN,{top:1,flat:.25}))],
-sweetsour:()=>{const M={...MAIN,bedK:.36};return[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet and sour sauce','#d4502a',sauce('#d8390f',M,'#b8330f'),1),
-L('Crispy chicken','#d98b3a',pieces(G.chunk,glazed('#f2852e'),46,M,{flat:2,s:[.85,1.1],center:.6})),L('Pineapple','#f3c623',pieces(G.pine,veg('#f2c02a',{roughness:.25}),12,M,{flat:2})),
-L('Bell pepper','#d62b1f',pieces(G.pepSq,veg('#d0251a'),12,M,{flat:.5})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8a2c'),8,M,{flat:.5})),
-L('Onion','#efe2d6',pieces(G.petal,soft('#f1e6da',.3,{clearcoat:.6}),10,M,{flat:.6})),L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),60,M,{top:1,flat:2,spread:.7}))]},
+yuxiang:()=>{const M={...MAIN,h:.4,bedK:.42};return[L('Steamed rice','#f3efe6',rice(RICE),1),L('Yuxiang sauce','#c0601e',sauce('#a04a16',M,'#8a3c12'),1),
+L('Shredded chicken','#e2b77a',pieces(G.cstrip,mat('velvet',{color:'#d08a3e',map:T.meatC,bumpMap:T.fiberB,bumpScale:.35,roughness:.5,clearcoat:.6,clearcoatRoughness:.25,envMapIntensity:.45}),66,M,{flat:.12,s:[.85,1.1],sink:.25,brown:.6,center:.7})),
+L('Wood ear mushroom','#2b2220',pieces(G.ear2,veg('#3b2417',{side:THREE.DoubleSide,roughness:.32,envMapIntensity:.4,clearcoat:.8,clearcoatRoughness:.15}),10,M,{flat:.45,s:[.7,.95]})),
+L('Bell pepper','#d62b1f',(()=>{const g=new THREE.Group();g.add(pieces(G.pepStripR,vcol('pep'),12,M,{flat:.18,sink:.2}),pieces(G.pepStripG,vcol('pep'),10,M,{flat:.18,sink:.2}));return g})()),
+L('Ginger','#e9cf86',pieces(G.juls,soft('#e6cf93',.45),18,M,{flat:.2})),
+L('Garlic','#e6c27a',pieces(G.mince,soft('#e3bd70',.4,{clearcoat:.6}),46,M,{top:1,s:[.8,1.2],spread:.75}))]},
+sweetsour:()=>{const M={...MAIN,bedK:.22};return[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet and sour sauce','#d4502a',sauce('#c25a1c',M,'#a8461a'),1),
+L('Crispy chicken','#d98b3a',pieces(G.batter,mat('batter',{color:'#e89a4c',map:T.batC,bumpMap:T.crustB,bumpScale:6,roughness:.5,clearcoat:.9,clearcoatRoughness:.18,envMapIntensity:.5}),20,M,{flat:2,s:[.9,1.15],center:.6,vary:.12,brown:.5})),
+L('Pineapple','#f3c623',pieces(G.pineC,veg('#f6b62c',{roughness:.3}),8,M,{flat:2,top:1,spread:.8})),
+L('Red onion','#8e2f62',pieces(G.onionR,vcol('onion'),9,M,{flat:.5,top:1,spread:.85})),
+L('Carrot','#ee7a1f',pieces(G.carrotF,vcol('carrot',{side:THREE.FrontSide}),6,M,{flat:.6,top:1,spread:.8})),
+L('Bell pepper','#d62b1f',pieces(G.pepSqR,vcol('pep'),6,M,{flat:.5,top:1,spread:.85})),
+L('Sesame','#f2ead6',pieces(G.seed,soft('#efe2bf',.4),90,M,{top:1,flat:2,spread:.72}))]},
 kungpao:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sichuan sauce','#7a3416',sauce('#5e230e',MAIN,'#5a240f'),1),
 L('Diced chicken','#c48850',pieces(G.nug,seared('#9a5226'),90,MAIN,{flat:2})),L('Peanuts','#d9a066',pieces(G.nut,mat('nut',{color:'#ffffff',map:T.nutC,bumpMap:T.skinB,bumpScale:.5,roughness:.4,clearcoat:.6,clearcoatRoughness:.25}),40,MAIN,{flat:2,brown:.8})),
 L('Dried chili','#8e1410',pieces(G.chili,veg('#86140e',{roughness:.35,clearcoat:.8}),18,MAIN,{flat:.4})),L('Scallion','#6fae3a',pieces(G.ring,ring(),24,MAIN,{top:1,flat:.25}))],
-lomein:()=>{const N={x:0,z:0,rad:.98,h:.56,y:.055,bedK:.5};return[L('Egg noodles','#a8692f',(()=>{const g=new THREE.Group();g.add(contact(N,1.25,.5),noodles('#b9793a',110,N));return g})(),1),
-L('Chicken','#c98a4b',pieces(G.shred,seared('#cf9a62'),36,N,{top:1,flat:.2,sink:.4,spread:.8})),L('Cabbage','#cfe0a5',pieces(G.leaf,veg('#d3e0a4',{side:THREE.DoubleSide,roughness:.35}),14,N,{top:1,flat:.15,sink:.5,spread:.75})),
-L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),22,N,{top:1,flat:.15,sink:.5,spread:.78})),L('Scallion','#6fae3a',pieces(G.greens,veg('#5d9e32'),20,N,{top:1,flat:.2,sink:.5,spread:.78}))]},
-hotcracker:()=>{const N={x:0,z:0,rad:.88,h:.5,y:.12,bedK:.6};return[L('Stir-fried noodles','#d29640',noodles('#c4692a',110,N,.016),1),
-L('Crispy chicken','#c27a35',pieces(G.chunk,glazed('#d8782c'),16,N,{top:1,flat:2,s:[.8,1]})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8d2f'),12,N,{top:1,flat:.5})),
-L('Green beans','#4f8f2c',pieces(G.bean,veg('#4c8b2a'),10,N,{top:1,flat:.15,sink:.45,spread:.75})),L('Carrot','#ee7a1f',pieces(G.jul,veg('#ec7a1e'),14,N,{top:1,flat:.15,sink:.5,spread:.78})),
-L('Chili flakes','#b3201a',pieces(G.bit,veg('#b01c14'),30,N,{top:1,s:[.4,.7],spread:.8}))]},
-beijing:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet chili sauce','#5a2010',sauce('#4e1a0c',MAIN,'#4a1a0c'),1),
-L('Crispy beef strips','#5a2a14',pieces(G.strip,glazed('#4a1a0a',{roughness:.5,bumpScale:1.5,clearcoatRoughness:.25}),56,MAIN,{flat:.4})),L('Onion','#e8d6dd',pieces(G.petal,soft('#eedfe2',.3,{clearcoat:.6}),10,MAIN,{flat:.6})),
-L('Bell pepper','#d62b1f',pieces(G.pepSq,veg('#cf2418'),10,MAIN,{flat:.5})),L('Green pepper','#3d8b2f',pieces(G.pepSq,veg('#3f8d2f'),6,MAIN,{flat:.5})),
-L('Sesame','#f2ead6',pieces(G.seed,soft('#eadcb8',.4),50,MAIN,{top:1,flat:2,spread:.7}))]};
+lomein:()=>{const N={x:0,z:0,rad:.98,h:.3,y:.055,bedK:.22};return[L('Egg noodles','#c9953f',(()=>{const g=new THREE.Group();g.add(contact(N,1.25,.5),noodles('#cf9446',165,N,.025,{dark:'#6e3a10'}));return g})(),1),
+L('Chicken','#e0b07a',pieces(G.breast,mat('seared',{color:'#c98a48',map:T.searC,bumpMap:T.fiberB,bumpScale:.25,roughness:.45,clearcoat:.7,clearcoatRoughness:.2,envMapIntensity:.5}),8,N,{top:1,flat:.12,sink:.3,spread:.68,s:[.95,1.08]})),
+L('Cabbage','#cfe0a5',pieces(G.cab,veg('#dfe8b8',{roughness:.35}),34,N,{top:1,flat:.2,sink:.5,spread:.82})),
+L('Carrot','#ee7a1f',pieces(G.juls,veg('#ec741c'),26,N,{top:1,flat:.15,sink:.5,spread:.82})),
+L('Red onion','#8e2f62',pieces(G.sliverR,vcol('onion'),14,N,{top:1,flat:.1,sink:.6,spread:.8})),
+L('Scallion','#6fae3a',pieces(G.scal,veg('#5fa634',{side:THREE.DoubleSide}),26,N,{top:1,flat:.3,sink:.3,spread:.75})),
+L('Sesame','#f2ead6',pieces(G.seed,soft('#efe2bf',.4),70,N,{top:1,flat:2,spread:.8}))]},
+hotcracker:()=>{const N={x:0,z:0,rad:.9,h:.3,y:.12,bedK:.4};return[L('Stir-fried noodles','#d29640',noodles('#d9a04c',130,N,.022,{dark:'#9a3a12'}),1),
+L('Crispy chicken','#c27a35',pieces(G.tender,mat('tender',{color:'#eebc6c',map:T.batC,bumpMap:T.crustB,bumpScale:6,roughness:.5,clearcoat:.9,clearcoatRoughness:.16,envMapIntensity:.5}),7,N,{top:1,flat:.15,s:[.95,1.08],sink:.2,spread:.62,brown:.35})),
+L('Green pepper','#3d8b2f',pieces(G.pepStripG,vcol('pep'),14,N,{top:1,flat:.2,sink:.4,spread:.8})),
+L('Yellow pepper','#e8b416',pieces(G.pepStripY,vcol('pep'),8,N,{top:1,flat:.2,sink:.4,spread:.8})),
+L('Carrot','#ee7a1f',pieces(G.juls,veg('#ec741c'),22,N,{top:1,flat:.15,sink:.5,spread:.8})),
+L('Onion','#efe6c8',pieces(G.sliverW,vcol('onion'),12,N,{top:1,flat:.2,sink:.5,spread:.8})),
+L('Chili flakes','#b3201a',pieces(G.bit,veg('#a81a12'),24,N,{top:1,s:[.4,.7],spread:.75}))]},
+beijing:()=>[L('Steamed rice','#f3efe6',rice(RICE),1),L('Sweet chili sauce','#5a2010',sauce('#4e1a0c',{...MAIN,pool:.92},'#4a180c'),1),
+L('Crispy beef strips','#7a2c12',pieces(G.beef,mat('beefg',{color:'#7a3418',map:T.batC,bumpMap:T.crustB,bumpScale:6,roughness:.45,clearcoat:1,clearcoatRoughness:.14,envMapIntensity:.5}),26,MAIN,{flat:.18,brown:.5})),
+L('Onion','#efe6c8',pieces(G.onionW,vcol('onion'),9,MAIN,{flat:.6})),
+L('Bell pepper','#d62b1f',pieces(G.pepSqR,vcol('pep'),9,MAIN,{flat:.5})),L('Green pepper','#3d8b2f',pieces(G.pepSqG,vcol('pep'),7,MAIN,{flat:.5})),
+L('Sesame','#f2ead6',pieces(G.seed,soft('#efe2bf',.4),70,MAIN,{top:1,flat:2,spread:.7}))]};
 const RIMS={sweetsour:'#c9a24a',beijing:'#2f5fa8'};
 let ready=false;
 /* ---------- modelled dishes: GLBs built in Blender (tools/blender), loaded when present ---------- */
@@ -249,7 +346,7 @@ if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
 layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:base?0:.55+(k++)*.34})}
 root.userData.layers=layers;return root}
-/* ---------- dumplings: pleated crescents on a lacy crisp skirt (docs/refs/dishes-overhead.jpg) ---------- */
+/* ---------- dumplings: pan-fried pleated crescents (public/photos/dumplings.jpg) ---------- */
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 /* one dumpling, the classic half-moon: a puffed body tapering to two points, the sealed edge
    standing up along the top as a thin crest, and pleats folded down the front face from it.
@@ -271,38 +368,32 @@ const w=Math.exp(-Math.pow((a-.34*PI)/.2,2))*tw,fold=Math.sin(u*PI*pleats*2-(PI/
 else{lat=Wd*tw*Math.cos(a);up=-.006*Math.sin(a-PI)*tw}
 pos.push(ax+nx*lat,up,az+nz*lat);
 /* pan-fried base, toasty spots on the puffed top, a paler seam */
-const f=1-smooth((up+.002)/.07),n1=(Math.sin(i*.37+seed)*Math.sin(j*.29+seed*2)+Math.sin(i*.21-j*.17+seed))/2,spot=a<=PI?smooth((n1-.2)/.35)*(1-crest)*Math.min(1,up/Hd):0;
-c.copy(dough).lerp(toast,spot*.95).lerp(fried,f*.95).lerp(deep,f*f*.4);if(crest>.5)c.lerp(new THREE.Color('#f1e2c0'),.35);col.push(c.r,c.g,c.b)}}
+const f=1-smooth((up+.002)/.07),n1=n3(i*.09+seed,j*.11,seed*.7),sp=n3(i*.6+seed,j*.6,seed+3),spot=a<=PI?smooth((n1-.42)/.18)*(1-crest)*Math.min(1,up/Hd)*(.75+.5*sp):0;
+/* pan-fried patches: golden blotches with darker speckles, as in the photo */
+c.copy(dough).lerp(toast,Math.min(1,spot)*.9).lerp(fried,Math.max(0,spot-.7)*Math.max(0,sp-.55)*2.5).lerp(fried,f*.95).lerp(deep,f*f*.4);if(crest>.5)c.lerp(new THREE.Color('#f1e2c0'),.35);col.push(c.r,c.g,c.b)}}
 for(let i=0;i<U;i++)for(let j=0;j<V;j++){const a=i*(V+1)+j,b=a+V+1;idx.push(a,b,a+1,b,b+1,a+1)}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
 g.translate(-Rb*Math.sin(Lh/Rb)*0,.004,-Rb*(1-Math.cos(Lh/Rb))*.5);g.userData.top=Hd+Ch;return g}
-/* the skirt: starch and oil fried into a lattice. A canvas texture with holes, cut out by alphaTest */
-let LACE;
-function laceTex(){if(LACE)return LACE;const S=512,cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d'),Rl=rng(5);
-const pts=[];for(let gy=0;gy<14;gy++)for(let gx=0;gx<14;gx++)pts.push([(gx+.5+(Rl()-.5)*.8)*S/14,(gy+.5+(Rl()-.5)*.8)*S/14]);
-x.lineCap='round';
-for(const [px,py] of pts)for(const [qx,qy] of pts){const d=Math.hypot(px-qx,py-qy);if(d>0&&d<S/14*1.35&&px<qx+.01){
-const r=Math.hypot(px-S/2,py-S/2)/(S/2);if(r>.97)continue;x.strokeStyle='rgba(255,255,255,'+(1-r*r*.35)+')';x.lineWidth=(11+Rl()*8)*(1-r*.45);x.beginPath();x.moveTo(px,py);x.lineTo(qx,qy);x.stroke()}}
-/* a solid crust where it meets the dumplings, open lace toward the rim */
-const gr=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.16,'rgba(255,255,255,.9)');gr.addColorStop(.26,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,S,S);
-LACE=new THREE.CanvasTexture(cv);LACE.colorSpace=THREE.SRGBColorSpace;return LACE}
-function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group(),skirt=new THREE.Group();
+function dumplingPlate(o){const meat=o==='meat',grp=new THREE.Group();
 const m=mat('dmp'+(meat?'m':'c'),{vertexColors:true,roughness:.48,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#fff2d8'),clearcoat:.15,clearcoatRoughness:.4,envMapIntensity:.5});
-/* matte: a glossy coat here mirrors the overhead studio light and the lattice turns white */
-const SCAL=new THREE.BoxGeometry(.035,.016,.035),scm=mat('scal',{color:'#6fae3a',roughness:.4,clearcoat:.3});
-const lace=mat('lace',{color:'#a8662a',map:laceTex(),alphaTest:.4,roughness:.75,envMapIntensity:.35,side:THREE.DoubleSide});
+/* matte: a glossy coat here mirrors the overhead studio light */
 /* seven round the edge, three in the middle, as they come out of the pan */
 const spots=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+.3;spots.push([Math.cos(a)*.86,Math.sin(a)*.86,a+Math.PI/2+(R()-.5)*.3])}
 for(let i=0;i<3;i++){const a=i/3*Math.PI*2+1;spots.push([Math.cos(a)*.3,Math.sin(a)*.3,a+Math.PI/2+(R()-.5)*.5])}
 spots.forEach(([x,z,rot],i)=>{const d=new THREE.Mesh(dumplingGeo(31+i*7,meat),m);d.position.set(x,.055,z);d.rotation.y=rot;const s=.95+R()*.12;d.scale.set(s,s*(.95+R()*.1),s);d.castShadow=d.receiveShadow=true;grp.add(d);
-if(R()<.7)for(let k=0;k<2;k++){const sc=new THREE.Mesh(SCAL,scm);const off=(R()-.5)*.28;sc.position.set(x+Math.cos(rot)*off,.055+d.geometry.userData.top*s*.82,z-Math.sin(rot)*off);sc.rotation.set(R()*3,R()*3,R()*3);grp.add(sc)}
-if(R()<.8){const sk=new THREE.Mesh(new THREE.CircleGeometry(.4+R()*.14,40).rotateX(-Math.PI/2),lace);sk.position.set(x*.82,.06,z*.82);sk.rotation.y=R()*6;sk.receiveShadow=true;skirt.add(sk)}});
-skirt.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.45));
-return[L('Crispy skirt','#c8873a',skirt,1),L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp)]}
+});
+/* as in the owner's photo: no lacy skirt, just scallion rings and sesame scattered over the plate and the dumplings */
+const gar=new THREE.Group(),SES=G.seed[0],sm=mat('sesame',{color:'#efe2bf',roughness:.4,sheen:.4,sheenColor:new THREE.Color('#fff')}),RING=G.scal[0],rm=veg('#5fa634',{side:THREE.DoubleSide});
+const sIn=new THREE.InstancedMesh(SES,sm,140),rIn=new THREE.InstancedMesh(RING,rm,34);let si=0,ri=0;
+const onTop=(x,z)=>{let y=.058;for(const d of grp.children){const dx=x-d.position.x,dz=z-d.position.z,c=Math.cos(d.rotation.y),sn=Math.sin(d.rotation.y),u=dx*c-dz*sn,v=dx*sn+dz*c;if(Math.abs(u)<.2&&Math.abs(v)<.1)y=Math.max(y,.055+d.geometry.userData.top*d.scale.y*(1-Math.pow(u/.22,2))*.9)}return y};
+for(let i=0;i<140;i++){const r=1.15*Math.sqrt(R()),a=R()*6.283,x=r*Math.cos(a),z=r*Math.sin(a);dummy.position.set(x,onTop(x,z)+.004,z);dummy.rotation.set(0,R()*6.283,(R()-.5)*.4);dummy.scale.setScalar(.8+.4*R());dummy.updateMatrix();sIn.setMatrixAt(si++,dummy.matrix)}
+for(let i=0;i<34;i++){const r=1.1*Math.sqrt(R()),a=R()*6.283,x=r*Math.cos(a),z=r*Math.sin(a);dummy.position.set(x,onTop(x,z)+.02,z);dummy.rotation.set((R()-.5)*.6,R()*6.283,Math.PI/2+(R()-.5)*.6);dummy.scale.setScalar(.75+.3*R());dummy.updateMatrix();rIn.setMatrixAt(ri++,dummy.matrix)}
+sIn.castShadow=rIn.castShadow=true;sIn.receiveShadow=rIn.receiveShadow=true;gar.add(sIn,rIn);grp.add(contact({x:0,y:.055,z:0,rad:1.05},1.15,.4));
+return[L(meat?'Meat dumplings':'Chicken dumplings','#efe3c8',grp,1),L('Scallion and sesame','#6fae3a',gar)]}
 /* switching a rice dish to noodles: the rice dome goes, a nest of noodles takes its place */
 const PLATE_TOP=[[0,.055],[1.0,.055],[1.24,.1],[1.5,.22],[1.6,.268],[1.627,.266]];
 function toNoodles(root){const ls=root.userData.layers,i=ls.findIndex(l=>l.name==='Steamed rice');if(i<0)return root;
-root.remove(ls[i].obj);R=rng(97);hPlate(PLATE_TOP);const P={...RICE,rad:.5,h:.36,bedK:.45};const g=new THREE.Group();g.add(contact(P,1.25,.45),noodles('#b9793a',46,P,.016));root.add(g);
+root.remove(ls[i].obj);R=rng(97);hPlate(PLATE_TOP);const P={...RICE,rad:.52,h:.3,bedK:.55};const g=new THREE.Group();g.add(contact(P,1.25,.45),noodles('#cf9446',110,P,.022,{dark:'#6e3a10'}));root.add(g);
 ls[i]={name:'Egg noodles',color:'#a8692f',obj:g,base:true,lift:0};return root}
 /* opt: the dish's choice, from main.js. 'noodles' swaps the rice; 'meat' is the dumpling filling */
 export function build(id,opt){if(!ready){makeTextures();makeGeos();ready=true}
