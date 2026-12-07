@@ -832,3 +832,8 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 /* desktop: the stage gives way on shorter screens so the dish name sits nearer the fold */
 @media(min-width:900px){.stage{height:clamp(340px,min(44vw,100svh - 330px),560px)}}
 @media(max-width:620px){.mbar.on.away{transform:translateY(calc(100% + 28px));transition:transform .3s cubic-bezier(.4,0,1,1)}}
+/* empty order: an open, empty paper bag with the red seal hovering over it, waiting */
+.cbody .empty{align-items:center;padding:28px 0 36px}.cbody .empty span{max-width:30ch;text-wrap:balance}
+.ebag{width:min(220px,60%);height:auto;margin:0 0 10px;overflow:visible}
+.ebag .eseal{animation:eseal 2.8s cubic-bezier(.45,0,.55,1) infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes eseal{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-6px) rotate(6deg)}}

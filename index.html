@@ -82,7 +82,7 @@ if(!h.classList.contains('intro')||!m||!m.animate){if(m)m.remove();h.classList.r
    so a slow load or a busy moment delays it but can never put it out of order */
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 /* a link to a section (#menu): set the # aside so the browser does not jump there mid-intro; restored at the end */
-var hash=location.hash;if(hash)try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}scrollTo(0,0);
+var hash=location.hash;/* a refresh starts at the top: only a fresh visit to a link like #menu goes to that section */try{var nv=performance.getEntriesByType('navigation')[0];if(nv&&nv.type==='reload')hash=''}catch(e){}if(location.hash)try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}scrollTo(0,0);
 var sv=m.querySelector('svg'),k=document.querySelector('.hero .kicker svg'),A=[],T=[],done=false,ev=['pointerdown','keydown','wheel','touchstart'];
 var st=[].slice.call(m.querySelectorAll('.st')),fl=[].slice.call(m.querySelectorAll('.fl'));
 function an(el,f,o){var a=el.animate(f,o);A.push(a);return a}
