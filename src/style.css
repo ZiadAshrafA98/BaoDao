@@ -222,7 +222,7 @@ button:disabled{opacity:.4;cursor:not-allowed;scale:1}
 .bs-out{position:absolute;inset:0;display:flex;align-items:center;justify-content:inherit;white-space:nowrap}
 .bs-in{white-space:nowrap}
 /* things rise into a window one after another */
-.stag{animation:rise .5s var(--spring-soft) both;animation-delay:calc(var(--i,0) * 40ms + 60ms)}
+.stag{animation:rise .5s var(--spring-soft) both;animation-delay:calc(var(--i,0) * 40ms + 60ms + var(--d,0ms))}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.97)}}
 /* segmented switches: one highlight slides, the picked option never bounces */
 .seg,.vseg{position:relative;isolation:isolate}
@@ -694,3 +694,24 @@ nav a[aria-current] .zz path{opacity:1;stroke-dashoffset:0;transition:stroke-das
 @media(prefers-reduced-motion:reduce){nav a .zz path,nav a[aria-current] .zz path{transition:none}}
 /* the hero plate's soft shadow never meets the canvas edge in a hard line: the drawing fades out at the top and sides */
 .hero .stage canvas{-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 9%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(to bottom,transparent,#000 9%,#000 94%,transparent);mask-composite:intersect}
+
+/* ── phones: windows are one big floating card with a small even margin (not a sheet stuck to the bottom) ── */
+@media(max-width:820px){
+dialog#dish{--gap:10px;margin:calc(var(--gap) + env(safe-area-inset-top)) var(--gap) calc(var(--gap) + env(safe-area-inset-bottom));width:calc(100vw - var(--gap)*2);max-width:none;height:calc(100dvh - var(--gap)*2 - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:none;border-radius:30px;box-shadow:0 24px 70px -18px rgb(0 0 0/.4)}
+dialog#dish .sheet{height:100%;max-height:none}
+#dish .buy{padding-bottom:18px}
+/* the rice or noodles choice comes straight after the description, not under all the nutrition tiles */
+#side{display:flex;flex-direction:column}#side>*{order:3}#side>.rec,#side>h2,#side>.zh,#side>p:not(.fine){order:1}#side>.seg{order:2;margin:18px 0 6px}
+}
+@media(max-width:620px){
+dialog#cart{--gap:10px;margin:calc(var(--gap) + env(safe-area-inset-top)) var(--gap) calc(var(--gap) + env(safe-area-inset-bottom));width:calc(100vw - var(--gap)*2);max-width:none;height:calc(100dvh - var(--gap)*2 - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:none;border-radius:30px;box-shadow:0 24px 70px -18px rgb(0 0 0/.4)}
+dialog#cart .cin{height:100%;max-height:none}dialog#cart .cbody{flex:1 1 auto;min-height:0}
+#cart .cft{padding-bottom:18px}
+/* the order pill is ink, so it never sits red on red over an Add button */
+.mbar .pill.red{background:var(--ink);box-shadow:0 14px 30px -12px rgb(0 0 0/.55)}.mbar .pill.red:hover{background:#000}
+}
+/* the pill's own words, riding the surface as it becomes the order window */
+.m-ghost{position:fixed!important;margin:0!important;z-index:31;pointer-events:none;box-shadow:none!important;background:transparent!important;scale:1!important;transition:none!important}
+dialog.m-hide>.m-ghost{opacity:1;transition:none}
+/* the floating window is a little narrower than the old sheet: keep "Add to order" and its price on one line */
+@media(max-width:820px){#dish .buy{gap:8px}#dish .buy .pill{padding:0 14px;gap:8px;white-space:nowrap;font-size:15.5px}#dish .buy .step{flex:none}}

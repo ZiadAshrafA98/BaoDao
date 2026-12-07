@@ -349,11 +349,23 @@ const SAUCE_NAME={kungpao:'Sichuan sauce'};
 const loaded={};
 export async function preload(base){const draco=new DRACOLoader();draco.setDecoderPath(base+'draco/');const gl=new GLTFLoader();gl.setDRACOLoader(draco);
 await Promise.all(Object.entries(GLB).map(async([id,u])=>{try{loaded[id]=(await gl.loadAsync(base+u)).scene}catch(e){console.warn('3D model for',id,'did not load, using the generated plate',e)}}));draco.dispose();return Object.keys(loaded)}
+/* the exported model has a few stray bits (a scallion piece far off the plate, up to 3.8 high) that showed as a pale
+   square under the plate as it turned: keep only triangles that sit on the plate */
+const trimmed=new WeakMap();
+function onPlate(g,o){if(trimmed.has(g))return trimmed.get(g);let out=g;const p=g.attributes.position,ix=g.index;
+if(ix){const keep=[],ok=i=>{const x=p.getX(i)+o.x,y=p.getY(i)+o.y,z=p.getZ(i)+o.z;return y<.75&&x*x+z*z<1.55*1.55};
+for(let i=0;i<ix.count;i+=3){const a=ix.getX(i),b=ix.getX(i+1),c=ix.getX(i+2);if(ok(a)&&ok(b)&&ok(c))keep.push(a,b,c)}
+if(keep.length<ix.count){out=g.clone();out.setIndex(keep);out.computeBoundingSphere();out.computeBoundingBox()}}
+trimmed.set(g,out);return out}
 function fromModel(id){const src=loaded[id].clone(true),root=new THREE.Group(),byName={};
 const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:T.shadow,transparent:true,depthWrite:false}));sh.position.y=-.03;root.add(sh);
 /* the studio light lifts baked colour a little; warm the cooked layers back to how they bake */
 const TINT={'Diced chicken':[.92,.7,.5],Peanuts:[.85,.66,.5]};
-for(const c of [...src.children]){const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n])}});byName[n]=c}
+for(const c of [...src.children]){const n=c.name.replace(/_/g,' ');c.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.envMapIntensity=n==='Plate'?.85:.55;if(TINT[n])m.material.color.setRGB(...TINT[n]);if(n!=='Plate')m.geometry=onPlate(m.geometry,c.position);
+}});byName[n]=c}
+/* the model's baked rice read grey and gritty under the studio light (like rice stuck to a dark bowl), and floated a little:
+   it gets the same steamed-rice dome as every other plate, in the same place */
+if(byName['Steamed rice']){R=rng(61);hPlate(PLATE_TOP);byName['Steamed rice']=rice(RICE)}
 if(byName.Plate)root.add(byName.Plate);const layers=[];let k=0;
 for(const [n,color,base] of LAYER_ORDER){const c=byName[n];if(!c)continue;const g=new THREE.Group();g.add(c);root.add(g);
 layers.push({name:n==='Sauce'?(SAUCE_NAME[id]||'Sauce'):n,color,obj:g,base:!!base,lift:0})}
@@ -463,6 +475,11 @@ const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new T
 export function renderer(canvas,scene,cam){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
 const pm=new THREE.PMREMGenerator(r);scene.environment=pm.fromEquirectangular(hdr()).texture;pm.dispose();r.draw=()=>r.render(scene,cam);return r}
+/* the key light's shadow covers a box around the middle; on the wide hero a plate sliding in or out passed its edge and lost
+   its shadow along a diagonal line, so the hero's box is sized to the whole visible width (bigger map, same sharpness) */
+export function shadowSpan(scene,half){const k=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);if(!k)return;half=Math.max(3.6,half);const c=k.shadow.camera;if(Math.abs(c.right-half)<.05)return;
+Object.assign(c,{left:-half,right:half,top:half,bottom:-half});c.updateProjectionMatrix();const ms=half>3.9?2048:1024;if(k.shadow.mapSize.x!==ms){k.shadow.mapSize.set(ms,ms);if(k.shadow.map){k.shadow.map.dispose();k.shadow.map=null}}
+/* VSM blur is counted in texels, so keep it the same size on the plate */k.shadow.radius=12*(3.6/half)*(ms/1024)}
 /* resizing a canvas wipes it, so only resize when the size really changed, and draw again straight away (no blank frame) */
 export function fit(r,cam,el){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const pr=Math.min(devicePixelRatio,1.5),c=r.domElement;
 if(c.width===Math.floor(w*pr)&&c.height===Math.floor(h*pr)&&Math.abs(cam.aspect-w/h)<1e-6)return;r.setPixelRatio(pr);r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();

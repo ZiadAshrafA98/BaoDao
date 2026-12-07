@@ -39,20 +39,22 @@ export function seg(el, animate) {
 
 /* ---------- content rises in, one piece after another ---------- */
 export function stagger(els) {
-  let i = 0; for (const el of els) { if (el.hidden) continue; el.classList.add('stag'); el.style.setProperty('--i', i++); if (still) continue; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '' }
+  let i = 0; for (const el of els) { if (el.hidden) continue; el.classList.add('stag'); el.style.setProperty('--i', i++); el.style.setProperty('--d', el.closest('dialog.morphing') ? '260ms' : '0ms'); if (still) continue; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '' }
 }
 
 /* ---------- windows ---------- */
 const opener = new WeakMap();
 const isSheet = d => matchMedia('(max-width:' + (d.dataset.bp || 820) + 'px)').matches;
+/* phones: the window is a big floating card (small even margin all round); it rises in from slightly below and grows a touch */
 function openFrames(d) {
-  if (isSheet(d)) return [{ transform: 'translateY(100%)' }, { transform: 'none' }];
+  if (isSheet(d)) return [{ opacity: 0, transform: 'translateY(48px) scale(.94)' }, { opacity: 1, transform: 'none' }];
   if (d.dataset.side != null) return [{ transform: 'translateX(calc(100% + 24px))' }, { transform: 'none' }];
   return [{ opacity: 0, transform: 'translateY(12px) scale(.96)' }, { opacity: 1, transform: 'none' }];
 }
 function closeFrames(d) {
   const t = getComputedStyle(d).transform;
-  if (isSheet(d)) return [{ transform: t === 'none' ? 'none' : t }, { transform: 'translateY(100%)' }];
+  /* dragged down: it carries on down and off the screen; otherwise it sinks back and fades */
+  if (isSheet(d)) return t === 'none' ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(32px) scale(.96)' }] : [{ transform: t }, { transform: 'translateY(calc(100dvh))' }];
   if (d.dataset.side != null) return [{ transform: 'none' }, { transform: 'translateX(calc(100% + 24px))' }];
   return [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }];
 }
@@ -67,8 +69,8 @@ const EASE_OPEN = 'cubic-bezier(.2,.9,.22,1)', EASE_SHUT = 'cubic-bezier(.4,0,.2
 function clipFor(d, card) {
   const a = card.getBoundingClientRect(), b = d.getBoundingClientRect();
   if (!a.width || !b.width || a.bottom < 0 || a.top > innerHeight) return null;
-  const r = getComputedStyle(d).borderRadius;
-  return [`inset(${a.top - b.top}px ${b.right - a.right}px ${b.bottom - a.bottom}px ${a.left - b.left}px round 28px)`, `inset(0px 0px 0px 0px round ${r})`];
+  const r = getComputedStyle(d).borderRadius, rc = Math.min(parseFloat(getComputedStyle(card).borderRadius) || 28, a.height / 2, a.width / 2);
+  return [`inset(${a.top - b.top}px ${b.right - a.right}px ${b.bottom - a.bottom}px ${a.left - b.left}px round ${rc}px)`, `inset(0px 0px 0px 0px round ${r})`];
 }
 function snapshot(media) {
   if (!media) return null;
@@ -93,6 +95,15 @@ function fly(d, media, from, to, ms, ease, fadeOut, fadeAt = .8) {
   return an;
 }
 const hideIn = (d, on) => d.classList.toggle('m-hide', on);
+/* a button that becomes the window (the order pill): its own words stay on the growing surface for a moment and melt away,
+   and come back as it shrinks home, so the pill and the window are one thing changing shape */
+function ghost(d, el, back, ms) {
+  const a = el.getBoundingClientRect(), g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  g.className += ' m-ghost'; g.style.visibility = 'visible'; g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
+  Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' }); d.appendChild(g);
+  const f = back ? [{ opacity: 0, filter: 'blur(6px)', offset: 0 }, { opacity: 0, filter: 'blur(6px)', offset: .55 }, { opacity: 1, filter: 'blur(0)' }] : [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(6px)', offset: .3 }, { opacity: 0, filter: 'blur(6px)' }];
+  const an = g.animate(f, { duration: ms, easing: 'linear', fill: 'forwards' }); return { an, g };
+}
 /* the transform that puts the window's live plate exactly over the card's plate (same size, same place) */
 function livePlate(from, back) {
   const p = from.live && from.plate && from.plate(back); if (!p) return null;
@@ -109,6 +120,7 @@ export function openWin(d, btn, from) {
   const clip = from && from.card && clipFor(d, from.card);
   if (clip) {
     d.classList.add('morphing'); hideIn(d, true);
+    if (from.pill) { from.card.style.visibility = 'hidden'; const gh = ghost(d, from.card, false, 560); gh.an.finished.then(() => gh.g.remove(), () => gh.g.remove()) }
     const tgt = from.target; if (tgt) tgt.style.opacity = 0;
     /* the surface starts as the card itself, in the card's colour, and becomes the window as it grows */
     const bg = [getComputedStyle(from.card).backgroundColor, getComputedStyle(d).backgroundColor];
@@ -136,7 +148,7 @@ export function openWin(d, btn, from) {
 }
 export function closeWin(d) {
   if (!d.open || d.classList.contains('closing')) return; d.classList.add('closing');
-  const done = () => { d.classList.remove('closing', 'morphing', 'm-hide'); d.close(); d.style.transform = ''; d.style.removeProperty('--scrim'); const b = opener.get(d); if (b && b.isConnected) b.focus({ preventScroll: true }) };
+  const done = () => { const f = source.get(d); if (f && f.pill) f.card.style.visibility = ''; d.classList.remove('closing', 'morphing', 'm-hide'); d.close(); d.style.transform = ''; d.style.removeProperty('--scrim'); const b = opener.get(d); if (b && b.isConnected) b.focus({ preventScroll: true }) };
   if (still) return done();
   const from = source.get(d), card = from && from.card;
   const clip = card && card.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && clipFor(d, card);
@@ -163,8 +175,10 @@ export function closeWin(d) {
       }
     }
     hideIn(d, true);
-    const a = d.animate([{ clipPath: clip[1] }, { clipPath: clip[0] }], { duration: 380, easing: EASE_SHUT, fill: 'forwards' });
-    a.onfinish = () => { a.cancel(); done() };
+    const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor], ms = from.pill ? 460 : 380;
+    const gh = from.pill && ghost(d, card, true, ms);
+    const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: ms, easing: from.pill ? EASE_LAND : EASE_SHUT, fill: 'forwards' });
+    a.onfinish = () => { if (from.pill) card.style.visibility = ''; a.cancel(); if (gh) gh.g.remove(); done() };
     return;
   }
   const s = isSheet(d), a = d.animate(closeFrames(d), { duration: s ? 260 : d.dataset.side != null ? 240 : 180, easing: OUT_IN, fill: 'forwards' });

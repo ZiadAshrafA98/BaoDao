@@ -109,3 +109,12 @@ npm run build    # production build to dist/
 
 Remove unused packages, check git for secrets, update dependencies, environment variables for any config, debug mode off, no exposed files in dist, security headers (CSP, HSTS, X-Content-Type-Options, Referrer-Policy) on the host, HTTPS only.
 User input only goes into the WhatsApp message via `encodeURIComponent` and is escaped with `esc()` wherever it is shown; keep it that way. No backend, so rate limiting, auth, admin routes and DB access are not in scope until one is added.
+
+## Phones: floating windows and the order pill (Dec 2026)
+- Below 820px (dish) and 620px (cart) the windows are one big floating card with a 10px margin all round (safe areas added), radius 30px, not a sheet stuck to the bottom. They open by rising in from slightly below with a touch of scale (`openFrames`), close by sinking and fading, and still drag down to dismiss.
+- The order pill is ink, not red, so it never sits red on red over an Add button. Tapping it morphs the pill itself into the order window: the dialog's clip starts as the pill's rectangle and corner radius and its colour goes from ink to the sheet colour; the real pill is hidden while open, and a copy of its label (`ghost()` in motion.js, `.m-ghost`) melts away as it grows and melts back as it shrinks home. Content staggers in after the surface is nearly full (`--d` on `.stag` when opened mid-morph).
+- Menu cards now morph into the dish window on phones too (same card → window morph as desktop).
+- On phones the rice or noodles switch sits right under the dish description (flex `order` on `#side`); before, it was below all the nutrition tiles and nobody saw it.
+- Hero shadows: `shadowSpan()` sizes the key light's shadow box to the hero's whole visible width (2048 map, blur radius rescaled), because a plate sliding in from the left passed the 3.6 box edge and lost its shadow along a diagonal line.
+- Kung Pao (GLB): `onPlate()` drops triangles off the plate (a stray scallion piece up to 3.8 high showed as a pale square under the plate), and its baked rice is replaced by the procedural `rice(RICE)` dome so it matches the other plates.
+- lab: `px=` shifts the plate sideways, `ss=1` applies the hero shadow span, `wt=ms` waits and redraws (for the GLB's textures).
