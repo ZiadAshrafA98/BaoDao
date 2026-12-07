@@ -139,9 +139,9 @@ const unit=l=>byId[l.id].price+((opt(l.id,l.o)||{}).fee||0);
 const total=()=>cart.reduce((s,l)=>s+unit(l)*l.q,0),count=()=>cart.reduce((s,l)=>s+l.q,0);
 const same=(l,id,o,n)=>l.id===id&&l.o===o&&l.n===n;
 function addItem(id,o,q,n=''){const l=cart.find(x=>same(x,id,o,n));if(l)l.q=Math.min(20,l.q+q);else cart.push({id,o,q,n});save();toast(q+' × '+byId[id].en+' added');
-const b=$('#count');if(!still)b.animate([{scale:1},{scale:1.28},{scale:1}],{duration:460,easing:'cubic-bezier(.34,1.56,.64,1)'})}
+const b=$('#count');if(!still){b.animate([{scale:1},{scale:1.28},{scale:1}],{duration:460,easing:'cubic-bezier(.34,1.56,.64,1)'});/* the bag takes it: a small dip, as if something dropped in */$('.cb-bag svg').animate([{transform:'none'},{transform:'translateY(2px) scaleY(.92)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'})}}
 /* persist, then update every number in place so it rolls instead of re-rendering */
-function save(){cart=cart.filter(l=>l.q>0);store.set('bd-cart',cart);const c=count();tick($('#count'),c);
+function save(){cart=cart.filter(l=>l.q>0);store.set('bd-cart',cart);const c=count();tick($('#count'),c);const ob=$('#openCart');ob.classList.toggle('has',!!c);tick($('#cbTot'),egp(total()));ob.setAttribute('aria-label',c?'Open your order, '+c+(c===1?' item, ':' items, ')+egp(total()):'Open your order, empty');
 const mb=$('#mbar');mb.classList.toggle('on',!!c);mb.inert=!c;tick($('#mbarTot'),egp(total()));blurSwap($('#mbarN'),c===1?'1 item':c+' items');syncCards()}
 /* a manual popover: re-shown each time so it sits above whatever window is open */
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
@@ -168,7 +168,7 @@ $('#frows').innerHTML=F.filter(x=>x[3]).map(x=>'<label class="sw"><span>'+x[1]+'
 document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
 document.querySelectorAll('#sorts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sortBy));
 document.querySelectorAll('#frows input').forEach(i=>i.checked=free.has(i.dataset.free));
-const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').classList.toggle('set',!!n);$('#fClear').classList.toggle('on',!!n);
+const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').setAttribute('aria-label',n?'Sort and allergies, '+n+' set':'Sort and allergies');$('#fBtn').classList.toggle('set',!!n);$('#fClear').classList.toggle('on',!!n);
 seg($('#kinds'),anim);tags(anim)}
 /* what is set shows under the bar as small tags, each with its own x, so nobody has to open the panel to see (or undo) it */
 const X='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
@@ -460,3 +460,8 @@ const draw=()=>links.forEach(zig);(document.fonts?document.fonts.ready:Promise.r
 const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);let cur=null;
 const mark=()=>{const y=innerHeight*.4;let on=null;for(const s of secs){const r=s.getBoundingClientRect();if(r.top<=y&&r.bottom>y)on=s}if(on===cur)return;cur=on;links.forEach(a=>{if(on&&a.getAttribute('href')==='#'+on.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})};
 let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()})},{passive:true});mark()}
+
+/* the top bar forms as the page scrolls: at the very top it is just the brand, links and order button on the page;
+   over the first stretch of scroll a frosted island gathers around them (see --hp in style.css) and melts back on the way up */
+{const hd=document.querySelector('header');let qd=0;const hp=()=>{qd=0;hd.style.setProperty('--hp',Math.min(1,Math.max(0,(scrollY-6)/150)).toFixed(3))};
+addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp()}
