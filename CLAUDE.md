@@ -167,4 +167,29 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
   - Restaurant + Menu JSON-LD;
   - a `<noscript>` plain menu before `#menu`.
   Keep that dish field order, or the regex misses dishes. Check `dist/index.html` after a build.
-- `public/sitemap.xml` is for Search Console. A robots.txt under /BaoDao/ would be ignored, because robots only counts at the domain root.
+- `dist/sitemap.xml` (home + every dish page) is written by the build, for Search Console. A robots.txt under /BaoDao/ would be ignored, because robots only counts at the domain root.
+
+## Deep links
+The design is on the "Bao Dao deep linking" canvas artifact.
+
+**Links**
+- `dish/<slug>/[?opt=k]` opens that dish's window, with the choice picked.
+  - The slug comes from the English name, e.g. kung-pao-chicken. The same `slug()` lives in `src/main.js` and `vite.config.js`.
+  - The `bao-seo` `closeBundle` writes a real `dist/dish/<slug>/index.html` for each dish. Each is a copy of the home page with `<base href="../../">` and that dish's title, description, canonical and `public/og/<id>.jpg` preview.
+  - The dev server injects `<base href="/">` for `/dish/` URLs.
+- `?bag=id.opt.q~id.q` offers a shared order in `#shared`.
+  - `#shared` reuses the cart's styles: every `#cart` rule in the CSS is now `:is(#cart,#shared)`.
+  - Only dishes and options on the current menu are taken, at today's prices, max 12 lines and q 1–20.
+  - Add to my bag merges into the cart, then opens it. Notes are never put in links.
+
+**Behaviour**
+- On arrival the address is replaced with the home URL, then opening the dish pushes its link. Back closes the window and stays on the site.
+- Option changes `replaceState`.
+- Closing calls `history.back()` when the state holds a dish.
+- `B` is now an absolute URL (resolved once at start), so assets still load after the address changes.
+
+**Sharing**
+- The share button `#dShare` (beside close, hidden while the phone header bar is on), the cart's "Share this order", and an "Order again" line at the end of the WhatsApp message all use `navigator.share`. Without it, they copy to the clipboard and show a toast.
+
+**Preview images**
+- `public/og/<id>.jpg` were made with PIL (logo, Chinese and English name, dish photo). Remake them when a dish is added.

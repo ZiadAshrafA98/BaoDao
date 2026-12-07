@@ -9,7 +9,8 @@ import './style.css';
 /* Kitchen WhatsApp, international format, digits only. The only number the site shows. */
 const WHATSAPP = '201032800465';
 const WA_SHOWN = '+20 10 3280 0465';
-const B=import.meta.env.BASE_URL;/* site root, so photos load under /BaoDao/ on GitHub Pages */
+/* site root as a full address, so photos and models still load after the address changes to a dish link like /BaoDao/dish/kung-pao-chicken/ */
+const B=new URL(import.meta.env.BASE_URL,document.baseURI).href;
 /* a dish's choices: the first is the default, `fee` is added to the price */
 const RICE=[{k:'rice',l:'Steamed rice'},{k:'noodles',l:'Noodles',fee:20}];
 const ALG={peanuts:'Peanuts',soy:'Soy',gluten:'Wheat (gluten)',egg:'Egg',sesame:'Sesame'};
@@ -38,6 +39,9 @@ hook:'Ten pan-fried dumplings with golden, crisp bottoms. Chicken or meat.',
 desc:'Ten pleated dumplings, pan-fried until the bottoms are golden and crisp. Choose a chicken or meat filling.',n:[620,32,74,20],al:['gluten','soy']}];
 D.forEach(d=>d.photo=B+'photos/'+d.id+'-square.jpg');
 const byId=Object.fromEntries(D.map(d=>[d.id,d]));
+/* a dish's link name, e.g. Kung Pao Chicken -> kung-pao-chicken. vite.config.js makes the same names for the dish pages. */
+const slug=en=>en.replace(/,.*$/,'').replace(/^Bao Dao /,'').toLowerCase().replace(/&/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+D.forEach(d=>d.slug=slug(d.en));const bySlug=Object.fromEntries(D.map(d=>[d.slug,d.id]));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opt=(id,k)=>(byId[id].opts||[]).find(o=>o.k===k);
 const defOpt=id=>byId[id].opts?byId[id].opts[0].k:'';
@@ -390,7 +394,7 @@ function paintCart(){const cb=$('#cBody'),cf=$('#cFoot');
 if(!cart.length){blurSwap($('#cTitle'),'Your order');cb.innerHTML='<div class="empty"><svg class="ebag" viewBox="0 0 200 140" aria-hidden="true"><ellipse cx="100" cy="107" rx="58" ry="27" fill="#1d1d1f" fill-opacity=".08"/><polygon points="92.0,33.9 141.8,62.6 141.8,94.8 92.0,66.1" fill="#cfc4be"/><polygon points="92.0,33.9 58.2,53.4 58.2,85.6 92.0,66.1" fill="#c3b7b0"/><polygon points="58.2,99.4 108.0,128.2 108.0,82.2 58.2,53.4" fill="#ebe3df"/><polygon points="108.0,128.2 141.8,108.6 141.8,62.6 108.0,82.2" fill="#dcd2cc"/><polyline points="124.9,72.4 124.9,116.5" fill="none" stroke="#cfc4be" stroke-width="1.4"/><polygon points="58.2,53.4 108.0,82.2 108.0,85.4 58.2,56.6" fill="#f6f2ef"/><polygon points="108.0,82.2 141.8,62.6 141.8,65.8 108.0,85.4" fill="#e6ddd8"/><g class="eseal"><circle cx="100.0" cy="23.5" r="13" fill="#d0101e"/><circle cx="100.0" cy="23.5" r="9" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3"/></g></svg><b>Your bag is empty</b><span>Pick a dish from the menu and it goes in here.</span></div>';cf.innerHTML='<button class="pill red full" data-close data-go="menu">Browse the menu</button>';return}
 if(stage==='items'){blurSwap($('#cTitle'),'Your order');
 cb.innerHTML=cart.map(rowHTML).join('');cb.querySelectorAll('.ci').forEach((r,i)=>paintLine(r,cart[i]));
-cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">The kitchen confirms the delivery fee on WhatsApp.</p><button class="pill red full" id="toCheckout">Continue to delivery details</button>';tick($('#sub'),egp(total()))}
+cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">The kitchen confirms the delivery fee on WhatsApp.</p><button class="pill red full" id="toCheckout">Continue to delivery details</button><div class="links"><button class="link" id="shareBag">Share this order</button></div>';tick($('#sub'),egp(total()))}
 else{blurSwap($('#cTitle'),'Delivery details');const v=draft||me||{};
 const inp=(id,lab,extra,val)=>'<div class="fld"><input id="'+id+'" placeholder=" " '+extra+' value="'+esc(val||'')+'"><label for="'+id+'">'+lab+'</label></div><div class="err" id="e-'+id+'"><span class="bs" aria-live="polite"></span></div>';
 cb.innerHTML='<form id="co" novalidate>'+inp('fn','Full name','autocomplete="name" required',v.fn)+inp('ph','Mobile number','type="tel" inputmode="tel" autocomplete="tel" required',v.ph)+
@@ -420,7 +424,7 @@ if(e.target.closest('[data-ncancel]'))return paintCart();
 const s=e.target.closest('[data-d]');if(s&&!s.disabled){const row=s.closest('.ci'),l=cart[+row.dataset.i];if(!l)return;l.q=Math.min(20,l.q+ +s.dataset.d);
 if(l.q<=0){s.disabled=true;collapse(row,()=>{save();paintCart();if(!cart.length)stagger([...$('#cBody').children,...$('#cFoot').children])});return}
 save();paintLine(row,l);tick($('#sub'),egp(total()))}
-if(e.target.id==='toCheckout'){goStage('form');setTimeout(warmPack,700)}
+if(e.target.id==='toCheckout'){goStage('form');setTimeout(warmPack,700)}if(e.target.closest('#shareBag'))shareLink(bagURL(),'My Bao Dao order','Add these plates to your bag:');
 if(e.target.id==='back')goStage('items');
 if(e.target.closest('#packIt')){const m=check();if(m)pack(m)}
 const cp=e.target.closest('#copy');if(cp){const m=check();if(m)navigator.clipboard.writeText(m).then(()=>{confirmBtn(cp,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))}});
@@ -435,7 +439,7 @@ draft={...v,nt:$('#nt').value};if($('#rm').checked)store.set('bd-me',v);else sto
 const ref='BD-'+new Date().toISOString().slice(5,10).replace('-','')+'-'+Math.floor(1000+Math.random()*9000);lastRef=ref;
 const addr=[v.st,v.fl&&'Floor '+v.fl,v.ap&&'Apt '+v.ap,v.ar].filter(Boolean).join(', ');
 return['Hi Bao Dao, I would like to order:','Order ref: '+ref,'',...cart.flatMap((l,i)=>[(i+1)+') '+l.q+' x '+lineName(l)+' = '+egp(unit(l)*l.q),...(l.n?['    Note: '+l.n]:[])]),'','Subtotal: '+egp(total()),'Delivery fee: please confirm','',
-'Name: '+v.fn,'Phone: '+v.ph,'Address: '+addr,v.lm?'Landmark: '+v.lm:null,val('nt')?'Order notes: '+val('nt').slice(0,300):null].filter(x=>typeof x==='string').join('\n')}
+'Name: '+v.fn,'Phone: '+v.ph,'Address: '+addr,v.lm?'Landmark: '+v.lm:null,val('nt')?'Order notes: '+val('nt').slice(0,300):null,'','Order again: '+bagURL()].filter(x=>typeof x==='string').join('\n')}
 
 /* ---------- the finale: the order is packed into the bag, sealed, then sent ----------
    The ordered dishes drop into the bag's opening as small 3D plates,
@@ -524,3 +528,39 @@ let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;ma
    over the first stretch of scroll a frosted island gathers around them (see --hp in style.css) and melts back on the way up */
 {const hd=document.querySelector('header');let qd=0;const hp=()=>{qd=0;hd.style.setProperty('--hp',Math.min(1,Math.max(0,(scrollY-6)/150)).toFixed(3))};
 addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp()}
+
+/* ---------- deep links ----------
+   /BaoDao/dish/<slug>/[?opt=k]  opens that dish's window (each has its own page at build, for link previews)
+   /BaoDao/?bag=id.opt.q~id.q   offers a friend's order; nothing is added until Add to my bag */
+function dishURL(id,o){return B+'dish/'+byId[id].slug+'/'+(o&&o!==defOpt(id)?'?opt='+o:'')}
+function bagURL(){return B+'?bag='+cart.map(l=>[l.id,l.o,l.q].filter(x=>x!=='').join('.')).join('~')}
+/* the phone's (or computer's) own share sheet; without one, the link is copied */
+async function shareLink(url,title,text){if(navigator.share){try{await navigator.share({title,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){prompt('Copy this link',url)}}
+{const TITLE=document.title;let fromPop=false;
+const show=id=>{const d=byId[id];document.title=d.en+' '+d.zh+' | Bao Dao'};
+/* opening a dish adds a step to history, so Back (or a swipe back) closes it instead of leaving the site */
+const sync=()=>{if(!dishDlg.open||!cur.id)return;const u=dishURL(cur.id,cur.o),st={dish:cur.id};show(cur.id);
+if(history.state&&history.state.dish)history.replaceState(st,'',u);else history.pushState(st,'',u)};
+new MutationObserver(()=>{if(dishDlg.open&&!dishDlg.classList.contains('closing'))sync()}).observe(dishDlg,{attributes:true,attributeFilter:['open']});
+dishDlg.addEventListener('click',e=>{if(e.target.closest('[data-o]'))sync()});
+dishDlg.addEventListener('close',()=>{document.title=TITLE;if(fromPop){fromPop=false;return}if(history.state&&history.state.dish)history.back()});
+addEventListener('popstate',()=>{const s=history.state;if(s&&s.dish&&byId[s.dish]){if(!dishDlg.open)openDish(s.dish,false,null)}else if(dishDlg.open){fromPop=true;closeWin(dishDlg)}});
+$('#dShare').onclick=()=>{const d=byId[cur.id];shareLink(dishURL(cur.id,cur.o),d.en+' | Bao Dao',d.en+' '+d.zh+' from Bao Dao')};
+/* phones: the share button steps aside while the plate view is shrunk into the corner */
+new MutationObserver(()=>$('#dShare').classList.toggle('off',dBar.classList.contains('on'))).observe(dBar,{attributes:true,attributeFilter:['class']});
+/* arriving on a link: read it, then put the address back to the home page underneath, so Back from the dish stays on the site */
+const u=new URL(location.href),m=u.pathname.match(/\/dish\/([a-z0-9-]+)\/?$/),dId=m&&bySlug[m[1]],oK=u.searchParams.get('opt'),raw=u.searchParams.get('bag');
+if(m||raw!==null)history.replaceState(null,'',B);
+const later=f=>(window.__introEnd||Promise.resolve()).then(()=>setTimeout(f,dId?250:450));
+if(dId)later(()=>{openDish(dId,false,null);const b=oK&&opt(dId,oK)&&dishDlg.querySelector('[data-o="'+oK+'"]');if(b)b.click()});
+/* a shared order: only dishes and choices on today's menu, at today's prices */
+const lines=(raw||'').split('~').slice(0,12).map(x=>{const p=x.split('.'),id=p[0];if(!byId[id])return null;const o=p.length>2?p[1]:'',q=Math.max(1,Math.min(20,parseInt(p[p.length-1])||1));
+return{id,o:byId[id].opts?(opt(id,o)?o:defOpt(id)):'',q,n:''}}).filter(Boolean);
+if(lines.length&&!dId){const sh=$('#shared');wireWin(sh);
+const n=lines.reduce((s,l)=>s+l.q,0),t=lines.reduce((s,l)=>s+unit(l)*l.q,0);
+$('#sBody').innerHTML=lines.map(l=>'<div class="ci"><img src="'+byId[l.id].photo+'" alt=""><div class="cmain"><b>'+esc(lineName(l))+'</b><small>× '+l.q+'</small></div><span class="sp">'+egp(unit(l)*l.q)+'</span></div>').join('');
+$('#sFoot').innerHTML='<div class="tot"><span>'+n+(n===1?' plate':' plates')+'</span><span>'+egp(t)+'</span></div><p class="fine">Plates are added to what is already in your bag. Prices are from today\'s menu.</p><button class="pill red full" id="sAdd">Add to my bag</button><div class="links"><button class="link" data-close>Just browse</button></div>';
+$('#sAdd').onclick=()=>{for(const l of lines){const c=cart.find(x=>same(x,l.id,l.o,''));if(c)c.q=Math.min(20,c.q+l.q);else cart.push({...l})}save();
+sh.addEventListener('close',()=>requestAnimationFrame(()=>openCart()),{once:true});closeWin(sh)};
+later(()=>{openWin(sh,null,null);stagger([...$('#sBody').children,...$('#sFoot').children])})}}
