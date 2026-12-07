@@ -109,7 +109,8 @@ dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);v3
 requestAnimationFrame(loop)}
 /* where the plate sits on screen: its box projected through a camera onto a canvas */
 function plateRect(model,cam,el){model.updateMatrixWorld(true);box3.setFromObject(model);const r=el.getBoundingClientRect();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-for(let i=0;i<8;i++){v3.set(i&1?box3.max.x:box3.min.x,i&2?box3.max.y:box3.min.y,i&4?box3.max.z:box3.min.z).project(cam);const x=r.left+(v3.x*.5+.5)*r.width,y=r.top+(-v3.y*.5+.5)*r.height;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+/* the plate's round foot, not the box around everything on it: a box's corners project differently through the card's camera and the window's, which left the landing a little off */const cx=(box3.min.x+box3.max.x)/2,cz=(box3.min.z+box3.max.z)/2,R=Math.max(box3.max.x-box3.min.x,box3.max.z-box3.min.z)/2;
+for(let i=0;i<48;i++){const t=i/48*Math.PI*2;v3.set(cx+Math.cos(t)*R,box3.min.y,cz+Math.sin(t)*R).project(cam);const x=r.left+(v3.x*.5+.5)*r.width,y=r.top+(-v3.y*.5+.5)*r.height;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
 return{left:x0,top:y0,width:x1-x0,height:y1-y0}}
 /* the card's picture, placed so its plate lands exactly on the window's live plate (same size, same spot) */
 /* the card's plate and the window's live plate, both on screen; the window's plate is drawn first at the same turn as the card's */function platePair(card,back){const cc=cards.find(c=>c.el===card);if(!gl||!cc||!cc.model||cc.photo||!dModel||dPhoto||!dishDlg.open)return null;fit(dR,dCam,$('#view'));const e=explodeT;dCam.position.lerpVectors(camA.p,camB.p,e).multiplyScalar(dCam.userData.k||1);const t=new THREE.Vector3().lerpVectors(camA.t,camB.t,e);dCam.lookAt(t);dCam.updateMatrixWorld();if(back){dish.hold=performance.now()+1500;dish.vel=0;cc.rot=dish.rot;cc.dirty=true;/* the card's own hover spin waits until the plate has landed, so both plates stop at the same turn */cc.hold=performance.now()+1100}else dish.rot=cc.rot;cc.model.rotation.y=cc.rot;dModel.rotation.y=dish.rot;dR.draw();const cv=card.querySelector('.media canvas');if(!cv)return null;const a=plateRect(cc.model,cardCam,cv),b=plateRect(dModel,dCam,$('#dCanvas'));return a.width&&b.width?{a,b}:null}
@@ -152,17 +153,40 @@ $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!=
 $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
-const F=[['all','All',()=>true],['rice','With rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','High protein',d=>d.n[1]>=50],
-['np','Peanut free',d=>!d.al.includes('peanuts'),1],['ne','Egg free',d=>!d.al.includes('egg'),1],['ns','Sesame free',d=>!d.al.includes('sesame'),1]];let f='all';
+const F=[['all','All',()=>true],['rice','Rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','Protein',d=>d.n[1]>=50],
+['np','Peanuts',d=>!d.al.includes('peanuts'),1],['ne','Egg',d=>!d.al.includes('egg'),1],['ns','Sesame',d=>!d.al.includes('sesame'),1]];let f='all';
+/* sorting: the kitchen's own order first, then by price, protein or calories */
+const SORTS=[['rec','Recommended',null],['price','Price',(a,b)=>a.price-b.price],['protein','Protein',(a,b)=>b.n[1]-a.n[1]],['light','Lightest',(a,b)=>a.n[0]-b.n[0]]];let sortBy='rec';
 /* one kind of dish at a time, but any number of allergies at once: free-from chips stack */
 const free=new Set();
-function filters(){$('#filters').innerHTML=F.map((x,i)=>(x[3]&&!F[i-1][3]?'<i class="fsep" aria-hidden="true"></i>':'')+'<button data-f="'+x[0]+'" aria-pressed="'+(x[3]?free.has(x[0]):x[0]===f)+'">'+x[1]+'</button>').join('')}
-$('#filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=F.find(y=>y[0]===b.dataset.f);if(x[3]){free.has(x[0])?free.delete(x[0]):free.add(x[0])}else{if(x[0]===f)return;f=x[0]}filters();
-/* the menu re-sorts smoothly: cards that stay glide to their new places, the others fade out or in */
+/* the menu's controls: what kind of dish is one sliding switch; sorting and allergies live in one small panel behind a
+   button that shows how many are set, so the menu header stays one tidy row instead of three rows of chips */
+function filters(anim){
+if(!$('#kinds').children.length){$('#kinds').innerHTML=F.filter(x=>!x[3]).map(x=>'<button data-f="'+x[0]+'" aria-pressed="false">'+x[1]+'</button>').join('');
+$('#sorts').innerHTML=SORTS.map(x=>'<button data-s="'+x[0]+'" aria-pressed="false">'+x[1]+'</button>').join('');
+$('#frows').innerHTML=F.filter(x=>x[3]).map(x=>'<label class="sw"><span>'+x[1]+'</span><input type="checkbox" role="switch" data-free="'+x[0]+'"><i aria-hidden="true"></i></label>').join('')}
+document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
+document.querySelectorAll('#sorts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sortBy));
+document.querySelectorAll('#frows input').forEach(i=>i.checked=free.has(i.dataset.free));
+const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').classList.toggle('set',!!n);
+seg($('#kinds'),anim);seg($('#sorts'),anim)}
+const regrid=()=>{/* the menu re-sorts smoothly: cards that stay glide to their new places, the others fade out or in */
 if(document.startViewTransition&&!still)document.startViewTransition(()=>grid());else grid()};
+$('#kinds').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.f===f)return;f=b.dataset.f;filters(true);regrid()};
+$('#sorts').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.s===sortBy)return;sortBy=b.dataset.s;filters(true);regrid()};
+$('#frows').onchange=e=>{const i=e.target.closest('[data-free]');if(!i)return;i.checked?free.add(i.dataset.free):free.delete(i.dataset.free);filters(true);regrid()};
+$('#fClear').onclick=()=>{if(!free.size&&sortBy==='rec')return;free.clear();sortBy='rec';filters(true);regrid()};
+/* the panel: opens from its button with a small spring, closes fast; outside tap or Esc closes it */
+const fBtn=$('#fBtn'),fPanel=$('#fPanel');
+function panel(open){if(open===!fPanel.hidden)return;fBtn.setAttribute('aria-expanded',open);
+if(open){fPanel.hidden=false;seg($('#sorts'),false);if(!still)fPanel.animate([{opacity:0,transform:phone.matches&&innerWidth<=620?'translateY(24px) scale(.97)':'translateY(-6px) scale(.97)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.36,.64,1)'});stagger(fPanel.children)}
+else if(still)fPanel.hidden=true;else fPanel.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-4px) scale(.98)'}],{duration:150,easing:'cubic-bezier(.4,0,1,1)'}).onfinish=()=>fPanel.hidden=true}
+fBtn.onclick=()=>panel(fPanel.hidden);$('#fDone').onclick=()=>panel(false);
+document.addEventListener('pointerdown',e=>{if(!fPanel.hidden&&!e.target.closest('.fmore'))panel(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fPanel.hidden){panel(false);fBtn.focus()}});
 const io=new IntersectionObserver(es=>es.forEach(en=>{const c=cards.find(c=>c.el===en.target);if(c){c.vis=en.isIntersecting;c.dirty=true}}),{rootMargin:'120px'});
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
-function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));io.disconnect();cards.length=0;
+function grid(){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';io.disconnect();cards.length=0;
 $('#grid').innerHTML=ds.length?ds.map(d=>{const live=gl&&d.model;return'<article class="card" style="view-transition-name:card-'+d.id+'" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
@@ -229,7 +253,14 @@ wireWin(dishDlg);
 const dSheet=$('#dish .sheet'),dView=$('#view'),phone=matchMedia('(max-width:820px)'),dBar=document.createElement('div');
 dBar.className='dbar';dBar.setAttribute('aria-hidden','true');dishDlg.append(dBar);
 let dbOn=false,dbNat=[];const clamp01=v=>v<0?0:v>1?1:v,ease=t=>t*t*(3-2*t);
-function dbMeasure(){dbNat=[...$('#side').querySelectorAll(':scope>h2,:scope>.zh')].map(el=>{let y=0,n=el;el.style.scale='';while(n&&n!==dSheet){y+=n.offsetTop;n=n.offsetParent}return{el,y,fs:parseFloat(getComputedStyle(el).fontSize)}})}
+/* the name stays on one line (a long one is set a little smaller to fit), so in the bar it never breaks onto the Chinese line;
+   in the bar it shrinks to fit the room left of the thumbnail, and the Chinese line sits just under it */
+/* the text's own width from layout (not affected by the rise-in animation's transform) */
+const textW=el=>{const w=el.style.width;el.style.width='max-content';const v=el.offsetWidth;el.style.width=w;return v};
+function dbMeasure(){const h2=$('#side>h2'),zh=$('#side>.zh');if(!h2)return;h2.style.fontSize='';h2.style.scale='';if(zh){zh.style.scale='';zh.style.top=''}
+if(phone.matches){const room=$('#side').clientWidth-parseFloat(getComputedStyle($('#side')).paddingLeft)*2,w=textW(h2),fs=parseFloat(getComputedStyle(h2).fontSize);if(w>room)h2.style.fontSize=Math.max(22,fs*room/w)+'px'}
+dbNat=[h2,zh].filter(Boolean).map(el=>{let y=0,n=el;while(n&&n!==dSheet){y+=n.offsetTop;n=n.offsetParent}return{el,y,fs:parseFloat(getComputedStyle(el).fontSize),w:textW(el),lh:el.offsetHeight}});
+if(phone.matches&&dbNat[0]){const o=dbNat[0],avail=dView.offsetWidth-24-14-36-10-52-14;o.to=Math.min(18/o.fs,avail/o.w);if(dbNat[1]){const z=dbNat[1];z.to=Math.min(15/z.fs,avail/z.w);z.el.style.top=Math.round(12+o.lh*o.to+2)+'px'}}}
 function dbReset(){dView.style.transform=dView.style.clipPath='';dView.style.removeProperty('--vp');dView.classList.remove('thumb');dbNat.forEach(o=>o.el.style.scale='');dBar.style.opacity=0;dBar.classList.remove('on');dbOn=false}
 function dishScroll(){if(!phone.matches||!dishDlg.open){if(dbOn)dbReset();return}dbOn=true;
 const sc=dSheet.scrollTop,W=dView.offsetWidth,H=dView.offsetHeight,BAR=68,T=52,p=clamp01(sc/(H-BAR));
@@ -240,7 +271,7 @@ dView.style.transform=`translate(${L-cx*k}px,${Tp-cy*k}px) scale(${k})`;dView.st
 dView.style.setProperty('--vp',p);dView.classList.toggle('thumb',p>.35);
 const b=clamp01((p-.55)/.4);dBar.style.opacity=b;dBar.classList.toggle('on',p>.95)}
 /* the name and its Chinese line shrink as they reach the top, where they stay */
-for(const [i,o] of dbNat.entries()){const n=o.y-sc,q=ease(clamp01((130-n)/(130-(i?40:12)))),to=i?15:18;o.el.style.scale=q?String(1+(to/o.fs-1)*q):''}}
+for(const [i,o] of dbNat.entries()){const top=i?parseFloat(o.el.style.top)||38:12,n=o.y-sc,q=ease(clamp01((130-n)/(130-top))),to=o.to||(i?15/o.fs:18/o.fs);o.el.style.scale=q?String(1+(to-1)*q):''}}
 dSheet.addEventListener('scroll',dishScroll,{passive:true});phone.addEventListener('change',()=>{dbReset();dbMeasure();dishScroll()});
 dishDlg.addEventListener('click',e=>{if(!dBar.classList.contains('on')||e.target.closest('.close'))return;if(e.clientY-dishDlg.getBoundingClientRect().top<68){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
 dView.addEventListener('click',e=>{if(dView.classList.contains('thumb')){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
@@ -359,7 +390,7 @@ document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+WHATS
 const intro=document.documentElement.classList.contains('intro');
 /* the intro runs from index.html; the 3D starts when 饱到 has landed (window.__introGate), so it never stalls the drawing */
 
-filters();
+filters();addEventListener("resize",()=>filters(false));
 if(gl)(window.__introGate||Promise.resolve()).then(()=>{try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));setHero('yuxiang');requestAnimationFrame(loop);(window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}})
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid();save();

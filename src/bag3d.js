@@ -159,8 +159,8 @@ export async function createBag(canvas, base) {
 
   const state = { run: false, last: 0, sway: 0, squash: 0, vel: 0, stick: 0, press: 0 };
   function pose(dt) {
-    /* the give: a damped spring, kicked by each card landing and by the press */
-    state.vel += (-state.squash * 260 - state.vel * 16) * dt; state.squash += state.vel * dt;
+    /* the give: a damped spring, kicked by each card landing and by the press; damped close to critical, so it gives once and settles instead of wobbling */
+    state.vel += (-state.squash * 260 - state.vel * 28) * dt; state.squash += state.vel * dt;
     const q = state.squash + state.press * .05;
     pivot.scale.set(1 + q * .5, 1 - q, 1 + q * .5);
     const k = clamp(state.stick);
@@ -195,11 +195,11 @@ export async function createBag(canvas, base) {
     for (let i = 0; i < 2; i++) { const n = new THREE.Mesh(new THREE.BoxGeometry(FIT * .72, .012, FIT * .72), paper); n.position.y = i * .014; n.rotation.y = i * .35; napkins.add(n); }
     return { sticks, napkins };
   })());
-  /* drop one object from above the frame to its resting height, settling with a little bounce */
+  /* drop one object from above the frame to its resting height, settling with a small give */
   const drop = (o, y1, ms, tilt) => new Promise(done => {
     const y0 = H * 1.6, t0 = performance.now(), r0 = o.rotation.x, rz = o.rotation.z; o.position.y = y0; inside.add(o);
     const step = now => { const k = Math.min(1, (now - t0) / ms), f = k * k; o.position.y = y0 + (y1 - y0) * f; o.rotation.x = r0 * (1 - f); o.rotation.z = rz + tilt * (1 - f);
-      if (k < 1) requestAnimationFrame(step); else { state.vel += .9; done(); } };
+      if (k < 1) requestAnimationFrame(step); else { state.vel += .4; done(); } };
     requestAnimationFrame(step);
   });
   const clearInside = () => { for (const c of [...inside.children]) inside.remove(c); inside.visible = true; };
@@ -233,13 +233,13 @@ export async function createBag(canvas, base) {
     /* the open top on screen, where the cards go in */
     mouth() { const v = new THREE.Vector3(CX, Y1, CZ); bag.updateMatrixWorld(); v.applyMatrix4(top.matrixWorld).project(cam); const el = canvas.getBoundingClientRect(); return { x: (v.x * .5 + .5) * el.width, y: (-v.y * .5 + .5) * el.height }; },
     /* a card has gone in */
-    take() { state.vel += .9; },
+    take() { state.vel += .4; },
     fill,
     async seal() {
       await tween(st, 'fold', 1, 700);
       await tween(st, 'roll', 1, 1500);
-      await tween(state, 'press', 1, 220, lin); await tween(state, 'press', 0, 200, lin); state.vel += 1.2;
-      await tween(state, 'stick', 1, 1150, lin); state.vel += .5; inside.visible = false;
+      await tween(state, 'press', 1, 220, lin); await tween(state, 'press', 0, 200, lin); state.vel += .55;
+      await tween(state, 'stick', 1, 1150, lin); state.vel += .25; inside.visible = false;
     },
     async unseal() { await tween(state, 'stick', 0, 600, lin); await tween(st, 'roll', 0, 1000); await tween(st, 'fold', 0, 500); },
   };

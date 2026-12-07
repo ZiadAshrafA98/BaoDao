@@ -107,6 +107,7 @@ function ghost(d, el, back, ms) {
   const an = g.animate(f, { duration: ms, easing: 'linear', fill: 'forwards' }); return { an, g };
 }
 /* the transform that puts the window's live plate exactly over the card's plate (same size, same place) */
+const clear = c => { const m = c.match(/rgba?\(([^,]+),([^,]+),([^,)]+)/); return m ? `rgba(${m[1]},${m[2]},${m[3]},0)` : 'transparent' };
 function livePlate(from, back) {
   const p = from.live && from.plate && from.plate(back); if (!p) return null;
   const c = from.live.getBoundingClientRect(), { a, b } = p, k = a.width / b.width;
@@ -162,17 +163,21 @@ export function closeWin(d) {
   const from = source.get(d), card = from && from.card;
   const clip = card && card.isConnected && !d.classList.contains('dragging') && d.style.transform === '' && clipFor(d, card);
   if (clip) {
-    hideIn(d, true); if (from.scroller) from.scroller.scrollTop = 0;
+    hideIn(d, true); if (from.scroller && from.scroller.scrollTop) { from.scroller.scrollTop = 0; from.scroller.dispatchEvent(new Event('scroll')) }
     d.classList.add('morphing');
     const tgt = from.target, lv = from.media && from.media.isConnected && livePlate(from, true);
     if (lv) {
-      from.media.style.visibility = 'hidden';
       /* the card's words wait, then rise back in once the plate has landed, instead of popping in */
       card.classList.add('m-back');
-      const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 480, easing: EASE_LAND, fill: 'forwards' });
-      const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor];
-      const a = d.animate([{ clipPath: clip[1], backgroundColor: bg[0] }, { clipPath: clip[0], backgroundColor: bg[1] }], { duration: 480, easing: EASE_LAND, fill: 'forwards' });
-      a.onfinish = () => { from.media.style.visibility = ''; a.cancel(); done(); an.cancel(); requestAnimationFrame(() => card.classList.remove('m-back')) };
+      const mf = from.media.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: 520, easing: 'linear', fill: 'forwards' });
+      const an = from.live.animate([{ transform: 'none' }, { transform: lv }], { duration: 520, easing: EASE_LAND, fill: 'forwards' });
+      /* no hard swap at the end: over the last stretch the window goes see-through while its plate fades, so the card's own plate is already there underneath */
+      const bg = [getComputedStyle(d).backgroundColor, getComputedStyle(card).backgroundColor], vw = from.live.parentElement, vb = getComputedStyle(vw).backgroundColor;
+      const a = d.animate([{ clipPath: clip[1] }, { clipPath: clip[0] }], { duration: 520, easing: EASE_LAND, fill: 'forwards' });
+      d.animate([{ backgroundColor: bg[0] }, { backgroundColor: bg[1], offset: .55 }, { backgroundColor: clear(bg[1]) }], { duration: 520, easing: 'linear', fill: 'forwards' });
+      vw.animate([{ backgroundColor: vb }, { backgroundColor: vb, offset: .55 }, { backgroundColor: clear(vb) }], { duration: 520, easing: 'linear', fill: 'forwards' });
+      from.live.animate([{ opacity: 1 }, { opacity: 1, offset: .62 }, { opacity: 0 }], { duration: 520, easing: 'linear', fill: 'forwards' });
+      a.onfinish = () => { d.getAnimations({ subtree: true }).forEach(x => x.cancel()); mf.cancel(); done(); requestAnimationFrame(() => card.classList.remove('m-back')) };
       return;
     }
     if (from.media && tgt && from.media.isConnected) {
