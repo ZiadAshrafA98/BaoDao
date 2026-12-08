@@ -764,7 +764,7 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 #side>h2{white-space:nowrap}}
 
 /* ── sort & allergies: the button grows into its panel (see panel() in main.js) ── */
-.grid{position:relative}
+.grid{position:relative;/* rows keep their own size while the grid's height eases after a filter, instead of stretching to fill it or squeezing to fit it */align-content:start;grid-auto-rows:min-content}
 .fpanel{position:absolute;right:0;top:0;z-index:30;width:344px;filter:drop-shadow(0 22px 28px rgb(40 20 15/.2)) drop-shadow(0 0 .6px rgb(0 0 0/.3))}
 .fbody{background:var(--sheet);border-radius:26px;padding:6px 18px 18px}
 .fpanel.on~*,.fmore:has(.fpanel.on) .fbtn{visibility:hidden}

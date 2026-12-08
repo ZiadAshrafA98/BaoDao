@@ -66,8 +66,10 @@ const modelFor=(view,id,o='')=>cache[view][id+'|'+o]||(cache[view][id+'|'+o]=vie
    idle moment, so the first frame that shows it is an ordinary frame (the GLB plate cost ~1.2s in one go otherwise) */
 /* background 3D work waits for a calm moment: idle, and nothing touched, scrolled or typed in the last 600ms */
 let lastIn=0;const touchIn=()=>{lastIn=performance.now()};['pointerdown','touchstart','wheel','keydown','scroll'].forEach(t=>addEventListener(t,touchIn,{passive:true,capture:true}));
-const calmNow=()=>performance.now()-lastIn>600;setGate(calmNow);
-const idleP=()=>new Promise(r=>{const f=()=>{const w=600-(performance.now()-lastIn);if(w>0)setTimeout(f,w);else (window.requestIdleCallback||setTimeout)(()=>calmNow()?r():f(),{timeout:300})};f()});
+/* and not while something on screen is animating (a plate sliding in, the cards moving): work started mid-animation made it stutter */
+let busyTill=0;const hold=ms=>{busyTill=Math.max(busyTill,performance.now()+ms)};
+const calmNow=()=>{const n=performance.now();return n-lastIn>600&&n>busyTill};setGate(calmNow);
+const idleP=()=>new Promise(r=>{const f=()=>{const n=performance.now(),w=Math.max(600-(n-lastIn),busyTill-n);if(w>0)setTimeout(f,w);else (window.requestIdleCallback||setTimeout)(()=>calmNow()?r():f(),{timeout:300})};f()});
 async function prep(r,scene,cam,m){if(!r||m.userData.prepped&&m.userData.prepped.has(r))return m;scene.add(m);try{await (r.compileAsync?r.compileAsync(scene,cam):Promise.resolve(r.compile(scene,cam)))}catch(e){}finally{scene.remove(m)}
 const tx=new Set();m.traverse(o=>{if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});for(const t of tx){await idleP();r.initTexture(t)}
 (m.userData.prepped||(m.userData.prepped=new Set())).add(r);return m}
@@ -75,7 +77,15 @@ let modelGen=0;async function modelForAsync(view,id,o='',bg=false){const k=id+'|
 if(view!=='dish'&&cache.base[k])return cache[view][k]=shared(id,o);
 const m=await buildAsync(id,o,6,bg);if(g!==modelGen)return modelForAsync(view,id,o);if(cache[view][k])return cache[view][k];
 if(view==='dish')return cache.dish[k]=m;if(!cache.base[k])cache.base[k]=m;return cache[view][k]=shared(id,o)}
-function setHero(id){const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
+/* a plate not built yet (tapped in the first seconds) is built and readied on the graphics card first, then slides in:
+   building it inside the tap stalled the frame and the plate popped in mid-slide */
+let heroWant=null;
+async function readyHero(id){const m=await modelForAsync('hero',id);m.traverse(o=>{if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)heroR.core.initTexture(v)}});
+heroS.add(m);try{await (heroR.core.compileAsync?heroR.core.compileAsync(heroS,heroCam):Promise.resolve(heroR.compile(heroS,heroCam)));
+/* one unseen frame with the new plate (into the shared context only, not the hero's canvas): its shadow pass gets ready now,
+   not in the first frames of the slide. The slide that follows redraws the shadows. */heroR.core.shadowMap.needsUpdate=true;heroR.core.render(heroS,heroCam)}catch(e){}finally{if(m!==heroModel&&m!==hero.out)heroS.remove(m)}return m}
+function setHero(id){hold(1700);if(gl&&!cache.hero[id+'|']&&!cache.base[id+'|']){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+readyHero(id).then(()=>{if(heroWant===id){heroWant=null;setHero(id)}},()=>{if(heroWant===id)heroWant=null});return}heroWant=null;const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
 if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
 /* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
 if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
@@ -177,7 +187,7 @@ function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt)
 
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
-$('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==hero.id)setHero(b.dataset.id)};setPick(hero.id,0);
+$('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);
 $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
@@ -277,18 +287,21 @@ g.style.gridAutoRows=tmax.map(x=>Math.ceil(x)+'px').join(' ')}
 function grid(rebuild){const fn=F.find(x=>x[0]===f)[2],fr=F.filter(x=>free.has(x[0])).map(x=>x[2]);const sf=SORTS.find(x=>x[0]===sortBy)[2],ds=D.filter(d=>fn(d)&&fr.every(g=>g(d)));if(sf)ds.sort(sf);tick($('#fN'),ds.length);$('#fNw').textContent=ds.length===1?'dish':'dishes';tick($('#fDoneN'),ds.length);$('#fDoneW').textContent=ds.length===1?'dish':'dishes';
 const g=$('#grid');if(rebuild){io.disconnect();cards.length=0;cardEl.clear();g.innerHTML=''}
 const anim=!rebuild&&!still&&g.children.length>0,gr=g.getBoundingClientRect(),h0=g.offsetHeight,before=new Map();
-if(anim)for(const el of g.children)if(!el._leaving)before.set(el,el.getBoundingClientRect());
+/* each card's own row sizes, read before anything moves: a leaving card is taken out of the grid, where it would lose them and its contents would jump */
+const rows=new Map(),rowsOf=el=>{const ks=[...el.children],cs=getComputedStyle(el),top=k=>ks[k].offsetTop-parseFloat(getComputedStyle(ks[k]).marginTop);
+const ends=[...ks.slice(1).map((_,k)=>top(k+1)),el.clientHeight-parseFloat(cs.paddingBottom)];return ends.map((e,k)=>(e-(k?ends[k-1]:parseFloat(cs.paddingTop)))+'px').join(' ')};
+if(anim)for(const el of g.children)if(!el._leaving){before.set(el,el.getBoundingClientRect());if(el.classList.contains('card'))rows.set(el,rowsOf(el))}
 const keep=ds.map(d=>{let el=cardEl.get(d.id);if(!el){el=makeCard(d);cardEl.set(d.id,el)}return el}),ks=new Set(keep);
 /* cards that no longer match fade where they stood, out of the flow, while the rest close up */
 for(const el of [...g.children]){if(ks.has(el)||el._leaving)continue;if(!anim||!el.classList.contains('card')){el.remove();unwatch(el);continue}
-const a=before.get(el);Object.assign(el.style,{position:'absolute',left:a.left-gr.left+'px',top:a.top-gr.top+'px',width:a.width+'px',height:a.height+'px',zIndex:0,pointerEvents:'none'});
+const a=before.get(el);Object.assign(el.style,{gridTemplateRows:rows.get(el)||'',position:'absolute',left:a.left-gr.left+'px',top:a.top-gr.top+'px',width:a.width+'px',height:a.height+'px',zIndex:0,pointerEvents:'none'});
 el._leaving=el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.95)'}],{duration:220,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
 const lv=el._leaving;lv.onfinish=()=>{if(el._leaving!==lv)return;el._leaving=null;el.remove();lv.cancel();el.removeAttribute('style');unwatch(el)}}
 /* a card coming back starts clean: no leftover fade or move from an earlier change can keep it hidden */
 for(const el of keep){if(el._leaving||!el.isConnected){el._leaving=null;el.getAnimations().forEach(x=>x.cancel());el.removeAttribute('style')}g.appendChild(el);watch(el)}
 let em=g.querySelector('.empty');if(!ds.length&&!em){em=document.createElement('p');em.className='empty';em.textContent='No dishes match all of these. Try turning one off.';g.appendChild(em);if(anim)em.animate([{opacity:0},{opacity:1}],{duration:300,delay:140,fill:'backwards'})}else if(ds.length&&em)em.remove();
 document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));warmCards();lockRows(g);
-if(!anim)return;
+if(!anim)return;hold(800);
 /* the rest glide from where they were; newcomers rise in once the space is there */
 for(const el of keep){const a=before.get(el),b=el.getBoundingClientRect();if(a){const dx=a.left-b.left,dy=a.top-b.top;if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:560,easing:EASE_GRID})}
 else el.animate([{opacity:0,transform:'translateY(14px) scale(.97)'},{opacity:1,transform:'none'}],{duration:460,delay:140,easing:EASE_GRID,fill:'backwards'})}
