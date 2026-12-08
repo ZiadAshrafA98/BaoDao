@@ -70,9 +70,19 @@ let lastIn=0;const touchIn=()=>{lastIn=performance.now()};['pointerdown','touchs
 let busyTill=0;const hold=ms=>{busyTill=Math.max(busyTill,performance.now()+ms)};
 const calmNow=()=>{const n=performance.now();return n-lastIn>600&&n>busyTill};setGate(calmNow);
 const idleP=()=>new Promise(r=>{const f=()=>{const n=performance.now(),w=Math.max(600-(n-lastIn),busyTill-n);if(w>0)setTimeout(f,w);else (window.requestIdleCallback||setTimeout)(()=>calmNow()?r():f(),{timeout:300})};f()});
-async function prep(r,scene,cam,m){if(!r||m.userData.prepped&&m.userData.prepped.has(r))return m;scene.add(m);try{await (r.compileAsync?r.compileAsync(scene,cam):Promise.resolve(r.compile(scene,cam)))}catch(e){}finally{scene.remove(m)}
-const tx=new Set();m.traverse(o=>{if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});for(const t of tx){await idleP();r.initTexture(t)}
-(m.userData.prepped||(m.userData.prepped=new Set())).add(r);return m}
+/* a plate is readied in a scene of its own that is never shown (same lights, so the same shaders): readying it inside the
+   hero's or the cards' scene could let a frame be drawn with two plates in it. One material, then one texture, per step,
+   then one unseen draw with shadows so their shaders exist too; each step waits for a calm moment (bg) or the next frame */
+let CS=null;const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;const core=heroR.core,wait=bg?idleP:nextFrame;if(!CS){CS=stageScene();CS.environment=heroS.environment}
+const meshes=[],tx=new Set();m.traverse(o=>{if(o.isMesh)meshes.push(o);if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});
+const groups=new Map();for(const o of meshes){const k=[].concat(o.material).map(x=>x.uuid).join()+(o.isInstancedMesh?'i':'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
+const vis=meshes.map(o=>o.visible),par=m.parent;
+for(const t of tx){await wait();core.initTexture(t)}
+for(const g of groups.values()){await wait();meshes.forEach(o=>o.visible=false);g.forEach(o=>o.visible=true);CS.add(m);try{await (core.compileAsync?core.compileAsync(CS,cam):Promise.resolve(core.compile(CS,cam)))}catch(e){}finally{CS.remove(m);if(par)par.add(m)}}
+meshes.forEach((o,i)=>o.visible=vis[i]);await wait();CS.add(m);try{core.shadowMap.needsUpdate=true;core.render(CS,cam)}catch(e){}finally{CS.remove(m);if(par)par.add(m)}
+m.userData.warm=true;return m}
+const prep=(r,scene,cam,m)=>r?warmGPU(m,cam,true):m;
 let modelGen=0;async function modelForAsync(view,id,o='',bg=false){const k=id+'|'+o,g=modelGen;if(cache[view][k])return cache[view][k];
 if(view!=='dish'&&cache.base[k])return cache[view][k]=shared(id,o);
 const m=await buildAsync(id,o,6,bg);if(g!==modelGen)return modelForAsync(view,id,o);if(cache[view][k])return cache[view][k];
@@ -80,10 +90,7 @@ if(view==='dish')return cache.dish[k]=m;if(!cache.base[k])cache.base[k]=m;return
 /* a plate not built yet (tapped in the first seconds) is built and readied on the graphics card first, then slides in:
    building it inside the tap stalled the frame and the plate popped in mid-slide */
 let heroWant=null;
-async function readyHero(id){const m=await modelForAsync('hero',id);m.traverse(o=>{if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)heroR.core.initTexture(v)}});
-heroS.add(m);try{await (heroR.core.compileAsync?heroR.core.compileAsync(heroS,heroCam):Promise.resolve(heroR.compile(heroS,heroCam)));
-/* one unseen frame with the new plate (into the shared context only, not the hero's canvas): its shadow pass gets ready now,
-   not in the first frames of the slide. The slide that follows redraws the shadows. */heroR.core.shadowMap.needsUpdate=true;heroR.core.render(heroS,heroCam)}catch(e){}finally{if(m!==heroModel&&m!==hero.out)heroS.remove(m)}return m}
+async function readyHero(id){const m=await modelForAsync('hero',id);return warmGPU(m,heroCam,false)}
 function setHero(id){hold(1700);if(gl&&!cache.hero[id+'|']&&!cache.base[id+'|']){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
 readyHero(id).then(()=>{if(heroWant===id){heroWant=null;setHero(id)}},()=>{if(heroWant===id)heroWant=null});return}heroWant=null;const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
 if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
@@ -267,7 +274,7 @@ if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el
 /* the card first shows a picture of its own plate (public/cards, rendered from this same view), so it appears at once; the live plate
    replaces it pixel for pixel when it is built. Phones never build card plates in the background, only for a card that is opened */
 {const im=new Image();im.decoding='async';im.onload=()=>{if(c.model)return;c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(im,0,0,CW,CH);if(!c.shown){c.shown=1;cv.classList.add('on')}};im.onerror=()=>{c.want=true;warmCards()};im.src=B+'cards/'+id+'.webp'}
-el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&dS&&md!==dModel&&!dishDlg.open){dS.add(md);dR.compile(dS,dCam);dS.remove(md)}}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
+el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&md!==dModel)warmGPU(md,dCam,true)}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
 return el}
 /* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
    (that froze the page for seconds); a card's plate fades in when it is first drawn */
@@ -514,8 +521,11 @@ filters();addEventListener("resize",()=>filters(false));
 /* the 3D is set up straight away, before 饱到 starts being written, and the first plate is built in small slices while it
    is written (the strokes keep drawing smoothly), so everything is ready when the logo settles and the page rises */
 if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));
-modelForAsync('hero','yuxiang').then(m=>{heroS.add(m);const c=heroR.compileAsync?heroR.compileAsync(heroS,heroCam):Promise.resolve();return c.catch(()=>{}).then(()=>heroS.remove(m))})
-.then(()=>window.__introGate||0).then(()=>{setHero('yuxiang');requestAnimationFrame(loop)}).catch(err=>{console.error(err);gl=false;$('#heroStage').style.display='none'});
+modelForAsync('hero','yuxiang').then(m=>warmGPU(m,heroCam,false))
+.then(()=>window.__introGate||0)
+/* the plate's first draw (its textures go to the graphics card, its shadow shaders are made) is a long frame: it is held until
+   饱到 has finished filling in and is gliding up into the header, a move the browser runs on its own, so that frame is never seen */
+.then(()=>new Promise(r=>setTimeout(r,intro?420:0))).then(()=>{setHero('yuxiang');requestAnimationFrame(loop)}).catch(err=>{console.error(err);gl=false;$('#heroStage').style.display='none'});
 (window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid(true);save();{/* in-page links scroll smoothly without writing #menu into the address bar, so a refresh never jumps back to a section */

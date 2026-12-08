@@ -160,6 +160,15 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Empty order: an isometric open, empty paper bag (same flat warm-grey style as the How-ordering illustrations) with the red seal hovering over it (`.ebag`, gentle bob, still under reduced motion), "Your bag is empty", and Browse the menu, which closes the window and then glides to the menu (`data-go="menu"`, runs on the dialog's `close`).
 - In-page links (`a[href^="#"]`: brand, Menu, How to order) scroll smoothly without writing the # into the address bar. On load the # is always stripped; only a fresh visit to a link like `/#menu` goes to that section after the intro. A refresh (navigation type `reload`) always starts at the top.
 
+## Round K (no hitches: every 3D step under a frame)
+Measured with `performance.getEntriesByType('long-animation-frame')` and a rAF gap monitor: no frame over 30 ms through the intro, six plate taps right after it, filters and dish windows.
+- Building is a generator sliced by `late()`; `buildAsync` runs one slice per frame (`requestAnimationFrame(()=>setTimeout(step))`). Recipes are `function*`, and `riceG`, `sauceG`, `noodlesG`, `dumplingPlateG` and `toNoodlesG` yield inside their loops. New builders must yield too: call them with `yield*`, never from an arrow function. The plain `rice()`, `sauce()` and `noodles()` are sync wrappers.
+- A new `buildAsync` never drains a running one: it waits for it, and the running one stops waiting for calm moments.
+- `tex()` hands out its texture at once and queues the pixels. `buildG` fills them in slices (`fillTexG`) before returning, and `blit` fills any leftovers before drawing.
+- `warmGPU(m,cam,bg)` in main.js readies a plate in its own unseen scene (`CS`, same lights): one texture, then one material, per step, then one unseen draw with shadows. Readying inside the hero's or cards' scene let a frame draw two plates. `prep()` is now a wrapper for it.
+- Tapping a plate that isn't ready: build plus `warmGPU`, then the slide. The first hero draw waits 420 ms after `__introGate`, so it lands during the logo's glide, which runs off the main thread.
+- `kungpao.glb` textures: chicken 1024, the rest 512, and the unused rice maps 16.
+
 ## SEO
 - `index.html` head: description, canonical, Open Graph and Twitter tags. All absolute URLs point at https://ziadashrafa98.github.io/BaoDao/.
 - `public/og.jpg` and `public/og/<id>.jpg` (1200x630) are the link-preview images: logo, the brush 饱到 / dish name in Zhi Mang Xing, Onest text, price pill, and the dish's 3D plate render (`public/cards/<id>.webp`) on a card-coloured panel.
