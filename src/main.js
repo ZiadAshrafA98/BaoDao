@@ -187,8 +187,6 @@ let packT=0;
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
 
-/* the menu link carries the number of dishes, a small superscript just after the word */
-{const m=document.querySelector('nav a[href="#menu"]');if(m){const n=document.createElement('b');n.className='nc';n.textContent=D.length;n.setAttribute('aria-hidden','true');m.append(n);m.setAttribute('aria-label','Menu, '+D.length+' dishes')}}
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
 $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);

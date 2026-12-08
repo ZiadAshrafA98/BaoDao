@@ -391,9 +391,10 @@ dialog.morphing .sheet,dialog.morphing .cbody{overflow:hidden}
 /* Chef recommends: the same pill as New, in the warm orange, with a toque */
 .rec.chef{display:inline-flex;align-items:center;gap:5px;width:fit-content;padding:3px 10px 3px 7px;border-radius:99px;background:rgb(182 68 0/.09);color:var(--new);font-size:11px;font-weight:600;letter-spacing:.01em}
 .rec.chef svg{width:14px;height:14px;margin:-2px 0;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-/* the dish count on the Menu link: sits in the link's right padding, so the link, its bold swap and its zigzag keep their size */
-nav a .nc{position:absolute;left:calc(100% - 10px);top:5.5px;font-size:9.5px;font-weight:600;line-height:1;color:var(--mute);font-variant-numeric:tabular-nums;pointer-events:none;transition:color var(--nz,.3s)}
-nav a[aria-current] .nc{color:var(--red)}
+/* how many dishes are showing: a small pill beside the menu's heading, its number rolls when a filter changes it */
+.mt{display:flex;align-items:center;gap:14px}
+.mcount{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 12px;border-radius:99px;background:var(--card);color:var(--ink2);font-size:13px;font-weight:500;letter-spacing:-.005em;white-space:nowrap;translate:0 .12em}
+.mcount .tk{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
 /* every card's tag line is the pills' height, so a card with no tag lines its name up with the rest */
 .card .rec{min-height:22px}
 
@@ -792,7 +793,6 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 .fdone{width:100%;min-height:50px;gap:.3em;font-size:16px;background:var(--ink);color:#fff}.fdone:hover{background:#000}
 .fdone .tk{font-variant-numeric:tabular-nums}
 .fres{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-14px 0 18px;min-height:30px;font-size:13px;color:var(--mute)}
-.fres .fn{margin-right:4px}.fres .tk{font-variant-numeric:tabular-nums}
 .ftags{display:contents}
 .ftag{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 12px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-size:13px;white-space:nowrap;overflow:hidden;flex:none}
 .ftag svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;opacity:.7}
