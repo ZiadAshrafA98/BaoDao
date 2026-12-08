@@ -160,6 +160,13 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Empty order: an isometric open, empty paper bag (same flat warm-grey style as the How-ordering illustrations) with the red seal hovering over it (`.ebag`, gentle bob, still under reduced motion), "Your bag is empty", and Browse the menu, which closes the window and then glides to the menu (`data-go="menu"`, runs on the dialog's `close`).
 - In-page links (`a[href^="#"]`: brand, Menu, How to order) scroll smoothly without writing the # into the address bar. On load the # is always stripped; only a fresh visit to a link like `/#menu` goes to that section after the intro. A refresh (navigation type `reload`) always starts at the top.
 
+## Order pill, how-it-works drawings, empty order
+- The WhatsApp message no longer ends with an "Order again" link (the user asked for it to be removed); `bagURL()` is still used by Share this order.
+- Phone order pill: a stack of small dish photos left of "View order" (`#mStack`, `stackSync()` in main.js). One photo per plate, up to 3 per dish, the last three shown; cart lines carry `t` (last added) so the newest is in front, the two behind tilt one each way so they stay inside the pill's round end. Photos are kept by key, so they slide to new places; a new one drops in from above. `public/thumbs/<id>.jpg` are 120px centre crops of `photos/<id>-square.jpg` (about 6 KB each).
+- How it works, step 1 and the empty order are a kraft paper bag drawn by `tools/ill/bagill.py` (flat isometric, same palette rules as the other drawings; prints the SVG). Step 1: a covered takeaway bowl drops into the open bag, the deckled top slides down behind the body's edge while the pinched, rolled top grows up, then the red sticker seals it (5.6 s loop, `b-*` keyframes). Ellipses with a `rotate()` attribute need `style="transform-box:view-box"`, because `.ill *` sets fill-box for the animations.
+- Step 2: a full-colour copy of the house (`.hcol`: dark roof, lit windows, red door) fades in as the pin lands, with the ripple.
+- The empty order sits in the middle of the order window (`.cbody:has(>.empty)`).
+
 ## Sharpness on phones
 - `fit()` gives each 3D view a pixel budget (about 1.6 million pixels) instead of a flat 1.5x cap: phone views are small, so they draw at the screen's full density (up to 3x), while a big desktop hero stays at 1.5x or more. The old cap drew a 3x phone's plates at half sharpness.
 
