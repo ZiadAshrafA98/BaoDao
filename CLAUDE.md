@@ -169,6 +169,10 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Step 2: a full-colour copy of the house (`.hcol`: dark roof, lit windows, red door) fades in as the pin lands, with the ripple.
 - The empty order sits in the middle of the order window (`.cbody:has(>.empty)`).
 
+## Fresh versions after a deploy
+- GitHub Pages sends `Cache-Control: max-age=600` for every file and that header cannot be changed, so a browser may reuse the old page for up to 10 minutes after a deploy (built JS/CSS names are hashed, but the page that names them is not). Its CDN ignores query strings, so `?v=` does not get round it.
+- Each build has an id (`GITHUB_SHA`, or a timestamp locally): vite.config.js writes it into every page as `<meta name="build">` and into `dist/version.json`. A small inline script in index.html's head fetches version.json with `cache:'no-store'`; if the live build differs, it refetches the page with `cache:'reload'` (which replaces the browser's cached copy) and reloads once (`sessionStorage` 'bd-upd' stops any loop). It checks again when the tab comes back after 15+ minutes away, if no window is open. Not active on the dev server (no meta there).
+
 ## Alignment
 - Controls that share a row share a centre line. Share sits level with Close, 8px to its left, at both sizes (Close is 16/16 on desktop, 12/14 on phones; `.dshare` follows both). In the plate view, Take it apart and the 3D / Photo switch sit on one bottom line and are both 42px tall.
 - Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).

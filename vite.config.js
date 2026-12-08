@@ -3,6 +3,8 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 /* the live address, for tags that must be absolute (link previews, Google) */
 const SITE='https://ziadashrafa98.github.io/BaoDao/';
+/* this build's id: written into every page (<meta name="build">) and into version.json, so an old copy can tell it is old */
+const BUILD=(process.env.GITHUB_SHA||'').slice(0,10)||Date.now().toString(36);
 /* reads the dishes straight out of src/main.js, so the search data never drifts from the menu */
 function dishes(){
   const src=readFileSync(new URL('./src/main.js',import.meta.url),'utf8'),out=[];
@@ -29,6 +31,7 @@ transformIndexHtml(html,ctx){
   const ns='<noscript><section class="wrap"><h2>The menu</h2><ul>'+d.map(x=>`<li><a href="dish/${x.slug}/"><b>${esc(x.en)}</b></a> ${esc(x.zh)}: ${esc(x.desc)} EGP ${x.price}</li>`).join('')+'</ul></section></noscript>';
   /* dev server: a dish link falls back to this page, so point relative files at the root as the built dish pages do */
   if(ctx&&ctx.server&&/\/dish\//.test(ctx.originalUrl||''))html=html.replace('<head>','<head>\n<base href="/">');
+  if(!(ctx&&ctx.server))html=html.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta name="build" content="'+BUILD+'">');
   return html.replace('</head>',`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g,'\\u003c')}</script>\n</head>`)
     .replace('<section class="menu wrap" id="menu">',ns+'\n<section class="menu wrap" id="menu">');
 },
@@ -48,6 +51,7 @@ closeBundle(){
     h=meta(h,'og:image:alt',x.en+' from Bao Dao');
     mkdirSync(resolve(out,'dish',x.slug),{recursive:true});writeFileSync(resolve(out,'dish',x.slug,'index.html'),h);
   }
+  writeFileSync(resolve(out,'version.json'),JSON.stringify({build:BUILD})+'\n');
   writeFileSync(resolve(out,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
     [SITE,...d.map(x=>SITE+'dish/'+x.slug+'/')].map(u=>`<url><loc>${u}</loc></url>`).join('\n')+'\n</urlset>\n');
 }}}
