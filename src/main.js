@@ -277,12 +277,13 @@ const io=new IntersectionObserver(es=>{es.forEach(en=>{const c=cards.find(c=>c.e
 const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).join(', ')+'">'+d.al.map(a=>'<span'+(a==='peanuts'?' class="warn"':'')+'>'+ALG[a].replace(' (gluten)','')+'</span>').join('')+'</div>';
 /* each card is built once and kept: filtering and sorting move the same cards (their plates stay drawn) instead of
    rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
+const QTY='<span class="qty" aria-hidden="true"><span class="tk"></span>×</span>';
 const cardEl=new Map(),EASE_GRID='cubic-bezier(.22,1,.36,1)';
 function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
 (d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'<div class="rec" style="visibility:hidden">.</div>')+
-'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
+'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'">'+QTY+'</div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
-'<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);
+'<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);paintQty(el.querySelector('.qty'),qtyOf(d.id));
 if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:null,rot:id.length,vis:false,dirty:true};
 /* the card first shows a picture of its own plate (public/cards, rendered from this same view), so it appears at once; the live plate
    replaces it pixel for pixel when it is built. Phones never build card plates in the background, only for a card that is opened */
@@ -342,7 +343,10 @@ el.innerHTML=q?'<div class="cstep"><button data-cd="-1" class="'+(q<2?'bin':'')+
 if(q)tick(el.querySelector('output'),q);
 if(anim&&!still&&w0){const w1=el.offsetWidth;el.animate([{width:w0+'px'},{width:w1+'px'}],{duration:420,easing:'cubic-bezier(.34,1.36,.64,1)'});
 el.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:300,easing:'ease-out'})}}
-function syncCards(){document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,true))}
+/* how many of a dish are in the order (every choice and note together): a quiet pill on its card and in its window */
+function qtyOf(id){return cart.reduce((n,l)=>n+(l.id===id?l.q:0),0)}
+function paintQty(el,q){if(!el)return;el.classList.toggle('on',q>0);el.setAttribute('aria-hidden',q>0?'false':'true');if(q>0){const t=el.querySelector('.tk');if(!el.offsetParent||!t.children.length){t.textContent='';const n=document.createElement('span');n.textContent=q;t.append(n)}else tick(t,q)}}
+function syncCards(){document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,true));document.querySelectorAll('#grid .card').forEach(c=>paintQty(c.querySelector('.qty'),qtyOf(c.dataset.open)));{const dq=$('#dQty');if(dq.dataset.id)paintQty(dq,qtyOf(dq.dataset.id))}}
 $('#grid').addEventListener('click',e=>{const sw=e.target.closest('[data-swap]');if(sw){e.stopPropagation();const m=sw.parentElement,on=!m.classList.contains('photo');m.classList.toggle('photo',on);sw.setAttribute('aria-pressed',on);sw.setAttribute('aria-label',on?'Show the 3D model':'Show the real photo');const c=cards.find(c=>c.el===sw.closest('.card'));if(c){c.photo=on;c.dirty=true}return}
 const a=e.target.closest('[data-add]');if(a){e.stopPropagation();return addItem(a.dataset.add,defOpt(a.dataset.add),1)}
 const s=e.target.closest('[data-cd]');if(s){e.stopPropagation();if(s.disabled)return;const id=s.closest('.cadd').dataset.id,l=lineOf(id);if(l){l.q=Math.min(20,l.q+ +s.dataset.cd);save()}return}
@@ -392,7 +396,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 (d.opts?'<div class="seg" role="group" aria-label="Choose">'+d.opts.map((o,i)=>'<button data-o="'+o.k+'" aria-pressed="'+!i+'">'+o.l+(o.fee?' +'+o.fee+' EGP':'')+'</button>').join('')+'</div>':'')+
 '<div class="fld dnote"><textarea id="dNote" rows="1" maxlength="140" placeholder=" "></textarea><label for="dNote">Note for this dish (optional)</label></div>'+
 '<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add to order"><span class="bl bs">Add to order</span><span class="tk" id="dAddP"></span></button></div>';
-paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
+paintAdd();{const qe=$('#dQty');qe.dataset.id=id;qe.querySelector('.tk').textContent='';paintQty(qe,qtyOf(id))}$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
 const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children);dSheet.scrollTop=0;dbReset();dbMeasure();dishScroll();factsIn()}
@@ -453,7 +457,19 @@ const rowHTML=(l,i)=>'<div class="ci" data-i="'+i+'"><img src="'+byId[l.id].phot
 (l.n?'<span class="cnote">'+esc(l.n)+'</span>':'')+'<button class="nbtn" data-note>'+(l.n?'Edit note':'Add a note')+'</button></div><div class="step"><button data-d="-1" data-k="'+(l.q>1?1:0)+'" aria-label="'+(l.q>1?'Remove one':'Remove '+esc(lineName(l)))+'">'+minus(l)+'</button><output class="tk"></output><button data-d="1" aria-label="Add one">+</button></div></div>';
 /* Clear all: the first tap arms it (the label melts to "Tap to clear"; both labels share one cell, so the width never changes), a second tap within 3 s empties the order */
 let clearT=0;function clearArm(on){const b=$('#cClear');clearTimeout(clearT);if(b.classList.contains('arm')===on)return;b.classList.toggle('arm',on);b.setAttribute('aria-label',on?'Tap again to clear the order':'Clear all');if(on)clearT=setTimeout(()=>clearArm(false),3000)}
-$('#cClear').onclick=()=>{if(!$('#cClear').classList.contains('arm'))return clearArm(true);clearArm(false);cart=[];save();paintCart()};
+$('#cClear').onclick=()=>{if(!$('#cClear').classList.contains('arm'))return clearArm(true);clearArm(false);goEmpty([...$('#cBody').querySelectorAll('.ci,.ned')])};
+/* the order empties as one movement, nothing blinks out: the rows are drawn up and away into a blur, the subtotal and links
+   fold shut while the red button stays where it is and its words melt into "Browse the menu", then the empty bag rises in */
+let emptying=false;function goEmpty(rows){const cb=$('#cBody'),cf=$('#cFoot'),cl=$('#cClear');
+if(still||emptying){cart=[];save();paintCart();return}emptying=true;cb.inert=cf.inert=true;
+const EIN='cubic-bezier(.55,0,.75,.2)',to=cl.hidden?cb.getBoundingClientRect():cl.getBoundingClientRect(),tx=to.left+to.width/2,ty=cl.hidden?to.top:to.top+to.height/2;let end=0;
+rows.forEach((r,i)=>{const b=r.getBoundingClientRect(),d=Math.min(i,6)*40;end=Math.max(end,d+420);r.style.transformOrigin='100% 0';
+r.animate([{transform:'none',opacity:1,filter:'blur(0)'},{transform:'translate('+((tx-b.right)*.45).toFixed(1)+'px,'+((ty-b.top)*.6).toFixed(1)+'px) scale(.3)',opacity:0,filter:'blur(10px)'}],{duration:420,delay:d,easing:EIN,fill:'forwards'})});
+if(!cl.hidden)cl.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{duration:260,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+const btn=cf.querySelector('.pill.red');
+[...cf.children].filter(x=>x!==btn).forEach(x=>{const cs=getComputedStyle(x);x.style.overflow='hidden';x.animate([{height:x.offsetHeight+'px',marginTop:cs.marginTop,marginBottom:cs.marginBottom,opacity:1,filter:'blur(0)'},{height:'0px',marginTop:'0px',marginBottom:'0px',paddingTop:'0px',paddingBottom:'0px',opacity:0,filter:'blur(6px)'}],{duration:440,delay:100,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'})});
+if(btn){btn.classList.add('bs');blurSwap(btn,'Browse the menu')}
+setTimeout(()=>{cart=[];save();paintCart();cb.inert=cf.inert=false;cl.getAnimations().forEach(a=>a.cancel());const em=cb.querySelector('.empty');if(em)stagger([...em.children]);emptying=false},Math.max(end,540)+30)}
 function paintCart(){const cb=$('#cBody'),cf=$('#cFoot');clearArm(false);$('#cClear').hidden=!(stage==='items'&&cart.length);
 if(!cart.length){blurSwap($('#cTitle'),'Your order');cb.innerHTML='<div class="empty"><svg class="ebag" viewBox="58 30 84 112" aria-hidden="true"><ellipse cx="100.0" cy="121.0" rx="36" ry="18" fill="#1d1d1f" fill-opacity=".09"/><g class="erock"><polygon points="94.8,45.0 122.5,61.0 122.5,63.1 105.2,73.1 77.5,57.1 77.5,55.0" fill="#9f7d55"/><polygon points="77.5,72.5 105.2,88.5 105.2,133.0 77.5,117.0" fill="#dcc09a"/><polygon points="105.2,88.5 122.5,78.5 122.5,123.0 105.2,133.0" fill="#c9a77c"/><path d="M113.9 117.0L113.9 84.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><path d="M105.2 133.0L113.9 117.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><path d="M122.5 123.0L113.9 117.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><polygon points="77.5,55.0 80.6,58.5 83.6,58.6 86.7,62.0 89.8,62.1 92.9,65.6 96.0,65.7 99.0,69.1 102.1,69.2 105.2,72.7 105.2,89.0 77.5,73.0" fill="#dcc09a"/><polygon points="105.2,71.0 108.7,70.7 112.1,67.0 115.6,66.7 119.1,63.0 122.5,62.7 122.5,79.0 105.2,89.0" fill="#c9a77c"/><path d="M113.9 84.0L113.9 67.0M113.9 84.0L113.9 67.0" stroke="#b38f63" stroke-width="1.1" stroke-linecap="round" fill="none"/></g></svg><b>Your bag is empty</b><span>Pick a dish from the menu and it goes in here.</span></div>';cf.innerHTML='<button class="pill red full" data-close data-go="menu">Browse the menu</button>';return}
 if(stage==='items'){blurSwap($('#cTitle'),'Your order');
@@ -486,7 +502,7 @@ if(e.target.closest('[data-nsave]')){const ed=e.target.closest('.ned');return se
 if(e.target.closest('[data-nclear]')){const ed=e.target.closest('.ned');return setNote(+ed.previousElementSibling.dataset.i,'')}
 if(e.target.closest('[data-ncancel]'))return paintCart();
 const s=e.target.closest('[data-d]');if(s&&!s.disabled){const row=s.closest('.ci'),l=cart[+row.dataset.i];if(!l)return;l.q=Math.min(20,l.q+ +s.dataset.d);
-if(l.q<=0){s.disabled=true;collapse(row,()=>{save();paintCart();if(!cart.length)stagger([...$('#cBody').children,...$('#cFoot').children])});return}
+if(l.q<=0){s.disabled=true;if(!cart.some(x=>x!==l&&x.q>0)){clearArm(false);return goEmpty([row])}collapse(row,()=>{save();paintCart()});return}
 save();paintLine(row,l);tick($('#sub'),egp(total()))}
 if(e.target.id==='toCheckout'){goStage('form');setTimeout(warmPack,700)}if(e.target.closest('#shareBag'))shareLink(bagURL(),'My Bao Dao order','Add these plates to your bag:');
 if(e.target.id==='back')goStage('items');

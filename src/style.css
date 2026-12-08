@@ -918,3 +918,16 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 .tile.on .lbl i{transform:scale(1.35)}
 .bento [data-m]{-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){.tile.in,.tile.in .split,.spice.big em,.bento [data-m]{transition:none!important}.spice.big i.lit{animation:none}}
+/* in-your-order pill: a quiet tint at the picture's top right of a card, and at the top left of a dish window's plate view.
+   It appears with a small spring and the number rolls when it changes */
+.qty{position:absolute;z-index:2;top:2px;right:8px;display:inline-flex;align-items:center;gap:1px;height:24px;padding:0 9px;border-radius:99px;background:rgb(208 16 30/.09);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--red);font-size:12px;font-weight:600;letter-spacing:-.01em;pointer-events:none;
+opacity:0;scale:.7;filter:blur(4px);transition:opacity .25s var(--out),scale .25s var(--out),filter .25s var(--out)}
+.qty.on{opacity:1;scale:1;filter:none;transition:opacity .3s var(--out),scale .45s var(--spring),filter .3s var(--out)}
+.qty .tk{line-height:24px}
+.media.photo .qty{top:10px;right:18px}
+#dish .view .dqty{top:14px;right:auto;left:14px;height:28px;padding:0 11px;font-size:13px;background:rgb(208 16 30/.08)}
+#dish .view .dqty .tk{line-height:28px}
+#dish .view.thumb .dqty{opacity:0;scale:.7;filter:blur(4px)}
+@media(prefers-reduced-motion:reduce){.qty,.qty.on{transition:none}}
+/* the dish window's choice switch: each option keeps to one line at every width, so the highlight always matches it */
+.seg button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}

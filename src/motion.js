@@ -31,6 +31,9 @@ export function blurSwap(el, txt) {
 export function seg(el, animate) {
   if (!el) return; let th = el.querySelector(':scope>.thumb');
   if (!th) { th = document.createElement('i'); th.className = 'thumb'; th.setAttribute('aria-hidden', 'true'); el.prepend(th) }
+  /* the highlight is measured from its option; when the switch changes size (window resized, font arrives, scrollbar appears,
+     or it was measured while hidden) it is measured again in place, without sliding */
+  if (!el._ro && window.ResizeObserver) { let w = -1; el._ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; seg(el, false) } }); el._ro.observe(el) }
   const on = el.querySelector('button[aria-pressed="true"]'); if (!on || !el.offsetParent) return;
   if (!animate) el.classList.add('no-anim');
   th.style.width = on.offsetWidth + 'px'; th.style.transform = 'translateX(' + on.offsetLeft + 'px)';

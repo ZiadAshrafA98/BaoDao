@@ -177,6 +177,11 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Controls that share a row share a centre line. Share sits level with Close, 8px to its left, at both sizes (Close is 16/16 on desktop, 12/14 on phones; `.dshare` follows both). In the plate view, Take it apart and the 3D / Photo switch sit on one bottom line and are both 42px tall.
 - Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).
 
+## In-your-order pill, switch highlight, emptying the order
+- `.qty` pill: `qtyOf(id)` counts every line of a dish (all choices and notes). On cards it sits at the picture's top right; in the dish window it is `#dQty` at the plate view's top left ("2× in your order"), hidden while the view is docked as a thumbnail. `paintQty` runs from `syncCards` (called by `save`), so the number rolls with `tick`.
+- `seg()` (motion.js) puts a ResizeObserver on each switch and re-measures the highlight without sliding whenever the switch changes width. Options stay on one line.
+- `goEmpty(rows)` is used by Clear all and by removing the last row with the stepper. It draws the rows up toward Clear all into a blur, folds the subtotal and links shut, and melts the red button's words into "Browse the menu" (same element). Then it repaints, and the empty bag and text rise in with `stagger`. The cart body and footer are `inert` while this runs.
+
 ## Plate warm-up never takes a plate off show
 - `warmGPU` readies a plate on the graphics card in idle steps, in an unseen scene (`CS`). The dish window's plates are warmed this way in the background (`warmDishes`, and the first card's plate after the intro), and Yuxiang is first.
 - Bug (fixed): a phone tap opened the window mid warm-up, so the window showed the same cached plate. The next warm-up step moved it into `CS` and never gave it back (its parent was null when warming began), so the view or docked thumbnail was empty, or had pieces missing, until reopened.
