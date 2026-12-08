@@ -177,6 +177,11 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Controls that share a row share a centre line. Share sits level with Close, 8px to its left, at both sizes (Close is 16/16 on desktop, 12/14 on phones; `.dshare` follows both). In the plate view, Take it apart and the 3D / Photo switch sit on one bottom line and are both 42px tall.
 - Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).
 
+## Plate warm-up never takes a plate off show
+- `warmGPU` readies a plate on the graphics card in idle steps, in an unseen scene (`CS`). The dish window's plates are warmed this way in the background (`warmDishes`, and the first card's plate after the intro), and Yuxiang is first.
+- Bug (fixed): a phone tap opened the window mid warm-up, so the window showed the same cached plate. The next warm-up step moved it into `CS` and never gave it back (its parent was null when warming began), so the view or docked thumbnail was empty, or had pieces missing, until reopened.
+- Now each step lends the plate to `CS` and returns it within the same moment (three's `compileAsync` gathers its materials synchronously, so only the wait is awaited). Once the plate is in another scene, warm-up leaves it alone.
+
 ## Dish facts come alive
 - `factsIn()` (main.js, dish sheet section) runs at the end of `openDish`. Numbers are wrapped by `cn()` in `.cn` spans with `data-n` and count up from 0 (ease-out, 600ms desktop, 700ms phone). Each span reserves its final digit width (`--w`, tabular digits), so units never shift.
 - The spice meter lights its peppers one at a time (`.lit`, 120ms apart), then the level name melts in (`.dim` removed). The calorie bar draws in with `clip-path`.

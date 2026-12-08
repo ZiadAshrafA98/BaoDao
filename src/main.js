@@ -78,9 +78,14 @@ async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;const core=her
 const meshes=[],tx=new Set();m.traverse(o=>{if(o.isMesh)meshes.push(o);if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});
 const groups=new Map();for(const o of meshes){const k=[].concat(o.material).map(x=>x.uuid).join()+(o.isInstancedMesh?'i':'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
 const vis=meshes.map(o=>o.visible),par=m.parent;
-for(const t of tx){await wait();core.initTexture(t)}
-for(const g of groups.values()){await wait();meshes.forEach(o=>o.visible=false);g.forEach(o=>o.visible=true);CS.add(m);try{await (core.compileAsync?core.compileAsync(CS,cam):Promise.resolve(core.compile(CS,cam)))}catch(e){}finally{CS.remove(m);if(par)par.add(m)}}
-meshes.forEach((o,i)=>o.visible=vis[i]);await wait();CS.add(m);try{core.shadowMap.needsUpdate=true;core.render(CS,cam)}catch(e){}finally{CS.remove(m);if(par)par.add(m)}
+/* the plate can be put on show while it is being readied (a phone opens the dish window during the idle warm-up): from then on
+   it is left alone. Before, a later step moved it into the unseen scene and never gave it back, so the window showed an empty
+   stage (or a plate with pieces missing) until it was closed and opened again. Each step now takes the plate and gives it back
+   within the same moment (compiling starts its shaders at once; only the wait for them is awaited), so no frame can see it gone. */
+const taken=()=>m.parent!==par&&m.parent!==CS,lend=f=>{if(taken())return;CS.add(m);try{return f()}finally{meshes.forEach((o,i)=>o.visible=vis[i]);if(m.parent===CS){CS.remove(m);if(par)par.add(m)}}};
+for(const t of tx){await wait();if(taken())return m;core.initTexture(t)}
+for(const g of groups.values()){await wait();if(taken())return m;let job;lend(()=>{meshes.forEach(o=>o.visible=false);g.forEach(o=>o.visible=true);try{job=core.compileAsync?core.compileAsync(CS,cam):core.compile(CS,cam)}catch(e){}});try{await job}catch(e){}}
+await wait();if(taken())return m;lend(()=>{try{core.shadowMap.needsUpdate=true;core.render(CS,cam)}catch(e){}});
 m.userData.warm=true;return m}
 const prep=(r,scene,cam,m)=>r?warmGPU(m,cam,true):m;
 let modelGen=0;async function modelForAsync(view,id,o='',bg=false){const k=id+'|'+o,g=modelGen;if(cache[view][k])return cache[view][k];
