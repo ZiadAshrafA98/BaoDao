@@ -507,7 +507,7 @@ dialog.morphing{box-shadow:none!important}
 @keyframes i-ticks{0%,30%{stroke-dashoffset:22}42%,100%{stroke-dashoffset:0}}
 .ill .bub2{transform-origin:20% 100%;animation:i-bub2 4.8s infinite}
 @keyframes i-bub2{0%,46%{transform:scale(.4);opacity:0;animation-timing-function:cubic-bezier(.3,1.4,.5,1)}60%,86%{transform:none;opacity:1}96%,100%{transform:translateY(-8px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ill *{animation:none!important}.ill .ticks{stroke-dashoffset:0}.bagill .bowl{opacity:0}.bagill .slv{transform:translateY(15px)}.ill .hcol{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ill *{animation:none!important}.ill .ticks{stroke-dashoffset:0}.ill .hcol{opacity:1}}
 #pack.out .pk-cap{opacity:0}
 
 /* take it apart: the same frosted glass as the 3D / Photo switch; both labels share one cell, so the width never changes */
@@ -843,11 +843,12 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 /* desktop: the stage gives way on shorter screens so the dish name sits nearer the fold */
 @media(min-width:900px){.stage{height:clamp(340px,min(44vw,100svh - 330px),560px)}}
 @media(max-width:620px){.mbar.on.away{transform:translateY(calc(100% + 28px));transition:transform .3s cubic-bezier(.4,0,1,1)}}
-/* empty order: an open, empty paper bag with the red seal hovering over it, waiting */
+/* empty order: an open, empty paper bag rocking gently on its foot, waiting */
 .cbody .empty{align-items:center;padding:28px 0 36px}.cbody .empty span{max-width:30ch;text-wrap:balance}
 .ebag{width:min(220px,60%);height:auto;margin:0 0 10px;overflow:visible}
-.ebag .eseal{animation:eseal 2.8s cubic-bezier(.45,0,.55,1) infinite alternate;transform-box:fill-box;transform-origin:center}
-@keyframes eseal{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-6px) rotate(6deg)}}
+.ebag .erock{transform-box:view-box;transform-origin:100px 120px;animation:erock 3.2s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes erock{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){.ebag .erock{animation:none}}
 
 /* deep links: share a dish (beside the close button) and the shared-order window's prices */
 .dshare{position:absolute;top:12px;right:58px;z-index:8;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;background:rgb(240 235 232/.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);transition:background .2s,opacity .25s var(--out),scale .25s var(--out)}
@@ -869,18 +870,20 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 .mstack img.out{transform:translateY(6px) scale(.6);opacity:0}
 @media(prefers-reduced-motion:reduce){.mstack img{transition:none!important}}
 
-/* step 1: a covered bowl drops into the open paper bag (the bag dips as it lands), the top folds down and rolls over, the sticker seals it */
-.bagill .b1{transform-origin:50% 100%;animation:b-bag 5.6s infinite}
-@keyframes b-bag{0%{opacity:0}5%,29%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.22,1,.36,1)}32%{transform:scale(1.02,.97)}40%,88%{opacity:1;transform:none}95%,100%{opacity:0}}
-.bagill .bowl{animation:b-bowl 5.6s infinite}
-@keyframes b-bowl{0%,6%{transform:translateY(-10px);opacity:0;animation-timing-function:ease-out}13%{transform:translateY(-4px);opacity:1;animation-timing-function:cubic-bezier(.55,0,.85,.35)}30%,100%{transform:translateY(70px);opacity:1}}
-.bagill .slv{animation:b-slv 5.6s infinite}
-@keyframes b-slv{0%,38%{transform:none;animation-timing-function:cubic-bezier(.5,0,.75,0)}47%,96%{transform:translateY(15px)}97%,100%{transform:none}}
-.bagill .roll{transform-origin:50% 100%;animation:b-roll 5.6s infinite}
-@keyframes b-roll{0%,44%{transform:scale(1,0);opacity:0;animation-timing-function:cubic-bezier(.34,1.56,.64,1)}46%{opacity:1}54%,96%{transform:none;opacity:1}97%,100%{transform:scale(1,0);opacity:0}}
-.bagill .seal{transform-origin:50% 50%;animation:b-seal 5.6s infinite}
-@keyframes b-seal{0%,56%{transform:scale(0) rotate(-40deg);opacity:0;animation-timing-function:cubic-bezier(.34,1.56,.64,1)}64%,96%{transform:none;opacity:1}97%,100%{transform:scale(0);opacity:0}}
 /* the empty order sits in the middle of the window, not at its top */
 .cbody:has(>.empty){display:flex;flex-direction:column;justify-content:center}
 .cbody>.empty{padding:20px 0 40px}
 .ebag{width:min(124px,40%)}
+
+/* order window: Clear all beside the close button, a quiet text button that turns red when armed */
+.cact{display:flex;align-items:center;gap:8px}
+.cclear{border:0;background:none;height:36px;padding:0 12px;border-radius:99px;font:inherit;font-size:15px;font-weight:500;color:var(--mute);transition:background .2s,color .2s,scale .16s var(--out)}
+.cclear:hover{background:var(--fill);color:var(--ink)}.cclear:active{scale:.96}
+.cclear.arm{color:var(--red);background:rgb(208 16 30/.08)}
+.cclear{display:inline-grid;justify-items:center;align-items:center}
+.cclear>span{grid-area:1/1;transition:opacity .3s var(--out),filter .3s var(--out)}
+.cclear>span+span,.cclear.arm>span:first-child{opacity:0;filter:blur(6px)}
+.cclear.arm>span+span{opacity:1;filter:none}
+.cclear[hidden]{display:none}
+/* the paper bag is animated with SVG transforms in its own coordinates */
+.bagill *{transform-box:view-box}
