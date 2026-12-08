@@ -388,18 +388,18 @@ const textW=el=>{const w=el.style.width;el.style.width='max-content';const v=el.
 function dbMeasure(){const h2=$('#side>h2'),zh=$('#side>.zh');if(!h2)return;h2.style.fontSize='';h2.style.scale='';if(zh){zh.style.scale='';zh.style.top=''}
 if(phone.matches){const room=$('#side').clientWidth-parseFloat(getComputedStyle($('#side')).paddingLeft)*2,w=textW(h2),fs=parseFloat(getComputedStyle(h2).fontSize);if(w>room)h2.style.fontSize=Math.max(22,fs*room/w)+'px'}
 dbNat=[h2,zh].filter(Boolean).map(el=>{let y=0,n=el;while(n&&n!==dSheet){y+=n.offsetTop;n=n.offsetParent}return{el,y,fs:parseFloat(getComputedStyle(el).fontSize),w:textW(el),lh:el.offsetHeight}});
-if(phone.matches&&dbNat[0]){const o=dbNat[0],avail=dView.offsetWidth-24-14-36-10-52-14;o.to=Math.min(18/o.fs,avail/o.w);if(dbNat[1]){const z=dbNat[1];z.to=Math.min(15/z.fs,avail/z.w);z.el.style.top=Math.round(12+o.lh*o.to+2)+'px'}}}
-function dbReset(){dView.style.transform=dView.style.clipPath='';dView.style.removeProperty('--vp');dView.classList.remove('thumb');dbNat.forEach(o=>o.el.style.scale='');dBar.style.opacity=0;dBar.classList.remove('on');dbOn=false}
+if(phone.matches&&dbNat[0]){const o=dbNat[0],pl=parseFloat(getComputedStyle($('#side')).paddingLeft),avail=dView.offsetWidth-(14+52+12)-(14+36+8+36+12);/* docked, the name sits right of the plate thumbnail */dbDX=14+52+12-pl;o.to=Math.min(18/o.fs,avail/o.w);if(dbNat[1]){const z=dbNat[1];z.to=Math.min(15/z.fs,avail/z.w);z.el.style.top=Math.round(12+o.lh*o.to+2)+'px'}}}
+let dbDX=0;function dbReset(){dView.style.transform=dView.style.clipPath='';dView.style.removeProperty('--vp');dView.classList.remove('thumb');dbNat.forEach(o=>{o.el.style.scale='';o.el.style.translate=''});dBar.style.opacity=0;dBar.classList.remove('on');dbOn=false}
 function dishScroll(){if(!phone.matches||!dishDlg.open){if(dbOn)dbReset();return}dbOn=true;
 const sc=dSheet.scrollTop,W=dView.offsetWidth,H=dView.offsetHeight,BAR=68,T=52,p=clamp01(sc/(H-BAR));
 if(!p){dbReset();dbOn=true}else{
-/* crop to a square, scale it down, and slide it to the bar's right side (left of the close button) */
-const sd=Math.min(W,H)*.66,cw=W+(sd-W)*p,ch=H+(sd-H)*p,k=(W+(T-W)*p)/cw,cx=(W-cw)/2,cy=(H-ch)/2,L=(W-14-36-10-T)*p,Tp=8*p;
+/* crop to a square, scale it down, and slide it to the bar's left end; the name follows to its right, and Share and Close keep the right end */
+const sd=Math.min(W,H)*.66,cw=W+(sd-W)*p,ch=H+(sd-H)*p,k=(W+(T-W)*p)/cw,cx=(W-cw)/2,cy=(H-ch)/2,L=14*p,Tp=8*p;
 dView.style.transform=`translate(${L-cx*k}px,${Tp-cy*k}px) scale(${k})`;dView.style.clipPath=`inset(${cy}px ${cx}px ${cy}px ${cx}px round ${(12*p+0.001)/k}px)`;
 dView.style.setProperty('--vp',p);dView.classList.toggle('thumb',p>.35);
 const b=clamp01((p-.55)/.4);dBar.style.opacity=b;dBar.classList.toggle('on',p>.95)}
 /* the name and its Chinese line shrink as they reach the top, where they stay */
-for(const [i,o] of dbNat.entries()){const top=i?parseFloat(o.el.style.top)||38:12,n=o.y-sc,q=ease(clamp01((130-n)/(130-top))),to=o.to||(i?15/o.fs:18/o.fs);o.el.style.scale=q?String(1+(to-1)*q):''}}
+for(const [i,o] of dbNat.entries()){const top=i?parseFloat(o.el.style.top)||38:12,n=o.y-sc,q=ease(clamp01((130-n)/(130-top))),to=o.to||(i?15/o.fs:18/o.fs);o.el.style.scale=q?String(1+(to-1)*q):'';o.el.style.translate=q?(dbDX*q).toFixed(1)+'px 0':''}}
 dSheet.addEventListener('scroll',dishScroll,{passive:true});phone.addEventListener('change',()=>{dbReset();dbMeasure();dishScroll()});
 dishDlg.addEventListener('click',e=>{if(!dBar.classList.contains('on')||e.target.closest('.close'))return;if(e.clientY-dishDlg.getBoundingClientRect().top<68){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
 dView.addEventListener('click',e=>{if(dView.classList.contains('thumb')){e.stopPropagation();dSheet.scrollTo({top:0,behavior:still?'auto':'smooth'})}},true);
@@ -580,8 +580,8 @@ dishDlg.addEventListener('click',e=>{if(e.target.closest('[data-o]'))sync()});
 dishDlg.addEventListener('close',()=>{document.title=TITLE;if(fromPop){fromPop=false;return}if(history.state&&history.state.dish)history.back()});
 addEventListener('popstate',()=>{const s=history.state;if(s&&s.dish&&byId[s.dish]){if(!dishDlg.open)openDish(s.dish,false,null)}else if(dishDlg.open){fromPop=true;closeWin(dishDlg)}});
 $('#dShare').onclick=()=>{const d=byId[cur.id];shareLink(dishURL(cur.id,cur.o),d.en+' | Bao Dao',d.en+' '+d.zh+' from Bao Dao')};
-/* phones: the share button steps aside while the plate view is shrunk into the corner */
-new MutationObserver(()=>$('#dShare').classList.toggle('off',dBar.classList.contains('on'))).observe(dBar,{attributes:true,attributeFilter:['class']});
+
+/* Share stays in the docked bar on phones (the plate thumbnail now docks at the left), so it is never hidden */
 /* arriving on a link: read it, then put the address back to the home page underneath, so Back from the dish stays on the site */
 const u=new URL(location.href),m=u.pathname.match(/\/dish\/([a-z0-9-]+)\/?$/),dId=m&&bySlug[m[1]],oK=u.searchParams.get('opt'),raw=u.searchParams.get('bag');
 if(m||raw!==null)history.replaceState(null,'',B);
