@@ -169,6 +169,10 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Step 2: a full-colour copy of the house (`.hcol`: dark roof, lit windows, red door) fades in as the pin lands, with the ripple.
 - The empty order sits in the middle of the order window (`.cbody:has(>.empty)`).
 
+## Alignment
+- Controls that share a row share a centre line. Share sits level with Close, 8px to its left, at both sizes (Close is 16/16 on desktop, 12/14 on phones; `.dshare` follows both). In the plate view, Take it apart and the 3D / Photo switch sit on one bottom line and are both 42px tall.
+- Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).
+
 ## Sharpness on phones
 - `fit()` gives each 3D view a pixel budget (about 1.6 million pixels) instead of a flat 1.5x cap: phone views are small, so they draw at the screen's full density (up to 3x), while a big desktop hero stays at 1.5x or more. The old cap drew a 3x phone's plates at half sharpness.
 
