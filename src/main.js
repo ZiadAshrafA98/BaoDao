@@ -163,6 +163,8 @@ lab.style.transform='translate('+Math.round(Math.min(W-lab.offsetWidth-8,(p.x*.5
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const egp=n=>n.toLocaleString('en-US')+' EGP';
+/* the chef's tag: a small toque, drawn in the same line weight as the site's other icons */
+const CHEF='<div class="rec chef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 16.5v3.2h9v-3.2"/><path d="M7.5 16.5C5 16 3.6 14.1 4 12c.4-2.1 2.5-3.4 4.4-2.9C8.9 6.9 10.3 5.6 12 5.6s3.1 1.3 3.6 3.5c1.9-.5 4 .8 4.4 2.9.4 2.1-1 4-3.5 4.5z"/><path d="M7.5 16.5h9"/></svg>Chef recommends</div>';
 /* spice: an explicit word with chili marks, never bare dots */
 const CHILI='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.2c.4-.6 1.2-.7 1.6-.2.3.4.2.9-.2 1.2.9.4 1.6 1.3 1.6 2.6 0 3.6-3.9 7.9-9.6 8.2-.8 0-1.2-.9-.6-1.4 2.6-2.2 3.6-4.3 4.2-6.4.4-1.6 1.6-2.9 3.2-3.2l-.2-.8z"/></svg>';
 const SPICE=['Not spicy','Mild','Medium','Hot'];
@@ -185,6 +187,8 @@ let packT=0;
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
 
+/* the menu link carries the number of dishes, a small superscript just after the word */
+{const m=document.querySelector('nav a[href="#menu"]');if(m){const n=document.createElement('b');n.className='nc';n.textContent=D.length;n.setAttribute('aria-hidden','true');m.append(n);m.setAttribute('aria-label','Menu, '+D.length+' dishes')}}
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
 $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);
@@ -257,7 +261,7 @@ const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).jo
    rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
 const cardEl=new Map(),EASE_GRID='cubic-bezier(.22,1,.36,1)';
 function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
-(d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'<div class="rec" style="visibility:hidden">.</div>')+
+(d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'<div class="rec" style="visibility:hidden">.</div>')+
 '<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);
@@ -332,7 +336,7 @@ const dishDlg=$('#dish');let cur={};
 function openDish(id,apart,from){ensureDR();if(LITE){const cc=cards.find(c=>c.id===id);if(cc&&!cc.model){cc.want=true;warmCards()}}const d=byId[id];cur={id,o:defOpt(id),q:1};
 const kc=[d.n[1]*4,d.n[2]*4,d.n[3]*9],kt=kc.reduce((a,b)=>a+b,0),share=kc.map(v=>Math.round(v/kt*100));
 const macro=(k,name,g,i)=>'<div class="tile m-'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+g+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
-$('#side').innerHTML=(d.isNew?'<div class="rec new">New</div>':d.rec?'<div class="rec">Chef recommends</div>':'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
+$('#side').innerHTML=(d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
 '<div class="bento">'+
 '<div class="tile cal"><span class="lbl">Calories per plate</span><b>'+d.n[0]+'<small> kcal</small></b>'+
 '<div class="split" role="img" aria-label="Calories come '+share[0]+'% from protein, '+share[1]+'% from carbohydrates, '+share[2]+'% from fat">'+['p','c','f'].map((k,i)=>'<i class="m-'+k+'" style="flex:'+share[i]+'"></i>').join('')+'</div></div>'+
