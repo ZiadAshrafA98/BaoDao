@@ -162,7 +162,8 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 
 ## SEO
 - `index.html` head: description, canonical, Open Graph and Twitter tags. All absolute URLs point at https://ziadashrafa98.github.io/BaoDao/.
-- `public/og.jpg` (1200x630) is the link-preview image: logo, name, tagline and the yuxiang photo. It was made with PIL from `public/photos/yuxiang.jpg` and `public/logo.png`.
+- `public/og.jpg` and `public/og/<id>.jpg` (1200x630) are the link-preview images: logo, the brush 饱到 / dish name in Zhi Mang Xing, Onest text, price pill, and the dish's 3D plate render (`public/cards/<id>.webp`) on a card-coloured panel.
+  They are drawn in the browser with the site's own fonts by `tools/og/ogdraw.js`. To redo them: run `python tools/og/ogsink.py <out-folder>` (listens on 127.0.0.1:4190, serves the script, saves POSTed images), open the dev site, then in its console run `eval(await (await fetch('http://127.0.0.1:4190/x')).text()); await __og(true)`. Check the images, then copy them into `public/`.
 - `vite.config.js` plugin `bao-seo` reads the dishes from `src/main.js` (regex on `{id:'..',en:'..',zh:'..',price:N ... desc:'..'}`) and injects:
   - Restaurant + Menu JSON-LD;
   - a `<noscript>` plain menu before `#menu`.
