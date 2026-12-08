@@ -19,7 +19,7 @@ window.__og = async function (send) {
     const X = 616, Y = 40, PW = 544, PH = 550;
     rr(c, X, Y, PW, PH, 44); c.fillStyle = CARD; c.fill();
     const p = await img('/cards/' + id + '.webp');
-    const sx = 0, sy = 150, sw = 760, sh = 490, w = 500, h = sh * w / sw;
+    const k = p.width / 760, sx = 0, sy = 150 * k, sw = 760 * k, sh = 490 * k, w = 500, h = sh * w / sw;
     c.drawImage(p, sx, sy, sw, sh, X + PW / 2 - w / 2, Y + PH / 2 - h / 2 + 10, w, h);
   }
   function brand(c, x, y, s) {

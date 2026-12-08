@@ -118,7 +118,7 @@ zh.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{durati
 els.forEach((e,i)=>{const a=e.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-x)+'px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
 if(i===2)a.finished.then(()=>{if(t!==pickT)return;[zh,...els].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));paintPick(d,true);els.forEach((e,i)=>e.animate([{opacity:0,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*60,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'}))}).catch(()=>{})})}
 const LITE=matchMedia('(hover: none)').matches;
-const CW=760,CH=640;let cardR,cardS,cardCam;const cards=[];
+/* card pictures are 1.5x their old 760x640, so a phone's full-width card (about 360px on a 3x screen) is not stretched */const CW=1140,CH=960;let cardR,cardS,cardCam;const cards=[];
 let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
 /* take apart and put together: one eased 0.9 s move between the two, from wherever it is */
 const ex={from:0,t0:0,ms:900};const inOut=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
@@ -274,7 +274,7 @@ if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el
 /* the card first shows a picture of its own plate (public/cards, rendered from this same view), so it appears at once; the live plate
    replaces it pixel for pixel when it is built. Phones never build card plates in the background, only for a card that is opened */
 {const im=new Image();im.decoding='async';im.onload=()=>{if(c.model)return;c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(im,0,0,CW,CH);if(!c.shown){c.shown=1;cv.classList.add('on')}};im.onerror=()=>{c.want=true;warmCards()};im.src=B+'cards/'+id+'.webp'}
-el.onpointerenter=()=>{c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&md!==dModel)warmGPU(md,dCam,true)}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
+/* only a mouse turns a card's plate: on touch a tap while scrolling counted as hover and set plates spinning */el.onpointerenter=e=>{if(e.pointerType!=='mouse')return;c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&md!==dModel)warmGPU(md,dCam,true)}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
 return el}
 /* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
    (that froze the page for seconds); a card's plate fades in when it is first drawn */

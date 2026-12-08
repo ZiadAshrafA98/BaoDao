@@ -493,7 +493,9 @@ export function shadowSpan(scene,half){const k=scene.children.find(o=>o.isDirect
 Object.assign(c,{left:-half,right:half,top:half,bottom:-half});c.updateProjectionMatrix();const ms=half>3.9?2048:1024;if(k.shadow.mapSize.x!==ms){k.shadow.mapSize.set(ms,ms);for(const t of ["map","mapPass"])if(k.shadow[t]){k.shadow[t].dispose();k.shadow[t]=null}}
 /* VSM blur is counted in texels, so keep it the same size on the plate */k.shadow.radius=12*(3.6/half)*(ms/1024)}
 /* resizing a canvas wipes it, so only resize when the size really changed, and draw again straight away (no blank frame) */
-export function fit(r,cam,el,maxPr=1.5){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const pr=Math.min(devicePixelRatio,maxPr),c=r.domElement;
+/* sharpness: a fixed cap of 1.5 drew a phone's (3x screen) plates at half their sharpness. Instead each view gets a pixel budget
+   about the size of a desktop hero, so small phone views draw at the screen's full density and big desktop ones stay at 1.5 or more */
+export function fit(r,cam,el,maxPr=1.5){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const pr=Math.min(devicePixelRatio,3,Math.max(maxPr,Math.sqrt(1.6e6/(w*h)))),c=r.domElement;
 if(c.width===Math.floor(w*pr)&&c.height===Math.floor(h*pr)&&Math.abs(cam.aspect-w/h)<1e-6)return;r.setPixelRatio(pr);r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
 /* pull the camera back on narrow screens so the whole plate stays in frame */
 const u=cam.userData;u.k=Math.max(1,(u.minAspect||0)/cam.aspect);if(u.base){cam.position.copy(u.base).multiplyScalar(u.k);cam.lookAt(u.target)}if(r.draw)r.draw()}
