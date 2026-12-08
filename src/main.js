@@ -279,9 +279,9 @@ const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).jo
    rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
 const QTY='<span class="qty" aria-hidden="true"><span class="tk"></span>×</span>';
 const cardEl=new Map(),EASE_GRID='cubic-bezier(.22,1,.36,1)';
-function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+
+function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+QTY+
 (d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'<div class="rec" style="visibility:hidden">.</div>')+
-'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'">'+QTY+'</div>'+
+'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);paintQty(el.querySelector('.qty'),qtyOf(d.id));
 if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:null,rot:id.length,vis:false,dirty:true};

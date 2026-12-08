@@ -178,7 +178,7 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).
 
 ## In-your-order pill, switch highlight, emptying the order
-- `.qty` pill: `qtyOf(id)` counts every line of a dish (all choices and notes). On cards it sits at the picture's top right; in the dish window it is `#dQty` at the plate view's top left ("2× in your order"), hidden while the view is docked as a thumbnail. `paintQty` runs from `syncCards` (called by `save`), so the number rolls with `tick`.
+- `.qty` pill: `qtyOf(id)` counts every line of a dish (all choices and notes). On cards it sits on the tag row ("Chef recommends" / "New"), at the right, with the tags' size, in neutral ink. In the dish window it is `#dQty` (inside `.dqw`) at the plate view's top left ("2× in your order"); `.dqw` blurs and fades with the docking scroll (`--vp`), so it follows the scroll both ways. `paintQty` runs from `syncCards` (called by `save`), so the number rolls with `tick`.
 - `seg()` (motion.js) puts a ResizeObserver on each switch and re-measures the highlight without sliding whenever the switch changes width. Options stay on one line.
 - `goEmpty(rows)` is used by Clear all and by removing the last row with the stepper. It draws the rows up toward Clear all into a blur, folds the subtotal and links shut, and melts the red button's words into "Browse the menu" (same element). Then it repaints, and the empty bag and text rise in with `stagger`. The cart body and footer are `inert` while this runs.
 

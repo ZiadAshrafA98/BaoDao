@@ -924,10 +924,16 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 opacity:0;scale:.7;filter:blur(4px);transition:opacity .25s var(--out),scale .25s var(--out),filter .25s var(--out)}
 .qty.on{opacity:1;scale:1;filter:none;transition:opacity .3s var(--out),scale .45s var(--spring),filter .3s var(--out)}
 .qty .tk{line-height:24px}
-.media.photo .qty{top:10px;right:18px}
-#dish .view .dqty{top:14px;right:auto;left:14px;height:28px;padding:0 11px;font-size:13px;background:rgb(208 16 30/.08)}
+/* on a card it sits on the tag row ("Chef recommends", "New"), at the right, with the tags' size and shape; neutral ink
+   so it reads as yours, apart from the dish's own tags */
+.card .top{position:relative}
+.card .qty{top:0;right:0;height:22px;padding:0 10px;font-size:11px;background:rgb(29 29 31/.07);color:var(--ink)}
+.card .qty .tk{line-height:22px}
+/* in the dish window: top left of the plate view; as the window scrolls and the view shrinks into the corner, the pill
+   blurs away with the scroll (the view's own progress, --vp), and comes back as it grows again */
+#dish .view .dqw{position:absolute;z-index:2;top:14px;left:14px;pointer-events:none;opacity:clamp(0,calc(1 - var(--vp,0)*3),1);filter:blur(calc(min(var(--vp,0)*3,1)*8px))}
+#dish .view .dqty{position:relative;top:0;right:auto;height:28px;padding:0 11px;font-size:13px;background:rgb(29 29 31/.07);color:var(--ink)}
 #dish .view .dqty .tk{line-height:28px}
-#dish .view.thumb .dqty{opacity:0;scale:.7;filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){.qty,.qty.on{transition:none}}
 /* the dish window's choice switch: each option keeps to one line at every width, so the highlight always matches it */
 .seg button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
