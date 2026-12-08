@@ -755,7 +755,7 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 /* ── menu controls: one sliding switch for the kind of dish, one button for sort and allergies ── */
 .fbar{display:flex;align-items:center;gap:10px;position:relative}
 .kinds{margin:0;padding:3px;border-radius:99px;background:var(--fill)}
-.kinds button{flex:none;min-height:38px;padding:0 16px;border-radius:99px;font-size:14px}
+.kinds button{flex:none;min-height:38px;padding:0 20px;border-radius:99px;font-size:14px;white-space:nowrap}
 .kinds .thumb{top:3px;height:calc(100% - 6px);border-radius:99px}
 .fmore{position:relative}
 .fbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 14px;border-radius:99px;border:0;background:var(--fill);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap}
@@ -764,10 +764,12 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 .fbtn .fcount{display:inline-grid;min-width:0;height:20px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;font-weight:600;line-height:20px;text-align:center;overflow:hidden;width:0;margin-left:-8px;transition:width .3s var(--spring-soft),margin .3s var(--spring-soft)}
 .fbtn.set .fcount{width:20px;margin-left:0}
 @media(max-width:620px){
-.mh{flex-direction:column;align-items:stretch;gap:14px}
+/* phones: the Sort button moves up beside the title and the filter gets the whole row, so its options have room to breathe.
+   (It was a wrapping column, where each line is as wide as its widest item: the filter could not shrink and pushed Sort off the edge.) */
+.mh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 10px}.mh>.mt{grid-column:1;grid-row:1}.mh>.fbar{display:contents}.mh .fmore{grid-column:2;grid-row:1}.mh .kinds{grid-column:1/-1;grid-row:2}
 .fbar{flex-wrap:nowrap}
 .kinds{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.kinds::-webkit-scrollbar{display:none}
-.kinds button{flex:1 0 auto;padding:0 11px;font-size:13.5px}
+.kinds button{flex:1 0 auto;padding:0 12px;font-size:13.5px}
 .fbtn span{display:none}.fbtn{padding:0 12px;min-height:44px}
 }
 .fbtn .fcount{opacity:0;transition:width .3s var(--spring-soft),margin .3s var(--spring-soft),opacity .2s}.fbtn.set .fcount{opacity:1}
@@ -936,4 +938,4 @@ opacity:0;scale:.7;filter:blur(4px);transition:opacity .25s var(--out),scale .25
 #dish .view .dqty .tk{line-height:28px}
 @media(prefers-reduced-motion:reduce){.qty,.qty.on{transition:none}}
 /* the dish window's choice switch: each option keeps to one line at every width, so the highlight always matches it */
-.seg button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+#side .seg button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}

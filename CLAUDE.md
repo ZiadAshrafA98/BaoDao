@@ -179,7 +179,8 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 
 ## In-your-order pill, switch highlight, emptying the order
 - `.qty` pill: `qtyOf(id)` counts every line of a dish (all choices and notes). On cards it sits on the tag row ("Chef recommends" / "New"), at the right, with the tags' size, in neutral ink. In the dish window it is `#dQty` (inside `.dqw`) at the plate view's top left ("2× in your order"); `.dqw` blurs and fades with the docking scroll (`--vp`), so it follows the scroll both ways. `paintQty` runs from `syncCards` (called by `save`), so the number rolls with `tick`.
-- `seg()` (motion.js) puts a ResizeObserver on each switch and re-measures the highlight without sliding whenever the switch changes width. Options stay on one line.
+- `seg()` (motion.js) puts a ResizeObserver on each switch and re-measures the highlight without sliding whenever the switch changes width. The dish window's options stay on one line (`#side .seg button`; keep such rules scoped, since the menu filter `.kinds` is a `.seg` too and an unscoped rule once squeezed its padding).
+- Menu filter: desktop options have 20px side padding. On phones (≤620px) `.mh` is a grid: the title and the Sort button share the top row (`.fbar` is `display:contents`) and the filter takes the whole second row, so all five options fit at 375px with room. If it is ever narrower, it scrolls inside its own pill.
 - `goEmpty(rows)` is used by Clear all and by removing the last row with the stepper. It draws the rows up toward Clear all into a blur, folds the subtotal and links shut, and melts the red button's words into "Browse the menu" (same element). Then it repaints, and the empty bag and text rise in with `stagger`. The cart body and footer are `inert` while this runs.
 
 ## Plate warm-up never takes a plate off show
