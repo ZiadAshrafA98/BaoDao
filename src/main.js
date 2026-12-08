@@ -345,17 +345,43 @@ if(e.target.closest('.cadd'))return;const o=e.target.closest('[data-open]');if(o
 $('#grid').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.card'))openDish(e.target.dataset.open,false,e.target)});
 
 /* ---------- dish sheet ---------- */
+/* the facts tiles come alive as they appear: numbers count up from 0, the chili meter lights one pepper at a time and then
+   names the level, the calorie bar draws in from the left. Desktop: they start as the tiles rise with the rest of the window,
+   inside the same reveal time. Phones: each tile rises in as it scrolls into view, one after another. */
+let factsIO=null;
+function countUp(n,to,dur){const t0=performance.now(),f=t=>{const p=Math.min(1,(t-t0)/dur);n.textContent=Math.round(to*(1-Math.pow(1-p,4)));if(p<1&&n.isConnected)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function playTile(t,ph){t.classList.remove('wait','pre');t.classList.add('in');const w=ph?90:0;
+t.querySelectorAll('.cn').forEach(n=>setTimeout(()=>countUp(n,+n.dataset.n,ph?700:600),w));
+const sp=t.querySelector('.spice.big.dim');if(sp){const on=[...sp.querySelectorAll('i.on')];on.forEach((i,k)=>setTimeout(()=>i.classList.add('lit'),w+80+k*120));setTimeout(()=>sp.classList.remove('dim'),w+80+on.length*120)}}
+function factsIn(){if(factsIO){factsIO.disconnect();factsIO=null}const bento=$('#side .bento');if(!bento||still)return;
+const ph=matchMedia('(max-width:820px)').matches,tiles=[...bento.querySelectorAll('.tile')];
+tiles.forEach(t=>{t.classList.add('pre');if(ph)t.classList.add('wait');t.querySelectorAll('.cn').forEach(n=>n.textContent='0');t.querySelector('.spice.big')?.classList.add('dim')});
+/* desktop starts as the facts block's own rise begins (its delay in the window's stagger) */
+const go=()=>{if(!bento.isConnected)return;let q=0,qt=0;factsIO=new IntersectionObserver(es=>{const now=performance.now();if(now-qt>250)q=0;qt=now;
+for(const e of es){if(!e.isIntersecting)continue;factsIO.unobserve(e.target);const t=e.target;setTimeout(()=>playTile(t,ph),(q++)*(ph?80:30))}},{threshold:ph?.35:.1});tiles.forEach(t=>factsIO.observe(t))};
+if(ph)go();else setTimeout(go,(parseFloat(getComputedStyle(bento).animationDelay)||0)*1000+40)}
+/* protein, carbs and fat: pointing at a macro tile or its part of the calorie bar lights that macro and dims the others.
+   Mouse: on hover. Touch: a tap lights it, a tap anywhere else or a scroll clears it. */
+{const side=$('#side');let byTouch=false,lastType='mouse';
+const hl=k=>{const b=side.querySelector('.bento');if(!b)return;if(k)b.dataset.hl=k;else delete b.dataset.hl;b.querySelectorAll('[data-m]').forEach(e=>e.classList.toggle('on',e.dataset.m===k));if(!k)byTouch=false};
+side.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const m=e.target.closest('.bento [data-m]');hl(m?m.dataset.m:null)});
+side.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hl(null)});
+document.getElementById('dish').addEventListener('pointerdown',e=>{lastType=e.pointerType;if(e.pointerType!=='mouse'&&byTouch&&!e.target.closest('.bento [data-m]'))hl(null)},true);
+side.addEventListener('click',e=>{if(lastType==='mouse')return;const m=e.target.closest('.bento [data-m]');if(!m)return;const b=side.querySelector('.bento');if(b.dataset.hl===m.dataset.m)hl(null);else{hl(m.dataset.m);byTouch=true}});
+document.getElementById('dish').addEventListener('scroll',()=>{if(byTouch)hl(null)},true)}
+
 const dishDlg=$('#dish');let cur={};
 function openDish(id,apart,from){ensureDR();if(LITE){const cc=cards.find(c=>c.id===id);if(cc&&!cc.model){cc.want=true;warmCards()}}const d=byId[id];cur={id,o:defOpt(id),q:1};
 const kc=[d.n[1]*4,d.n[2]*4,d.n[3]*9],kt=kc.reduce((a,b)=>a+b,0),share=kc.map(v=>Math.round(v/kt*100));
-const macro=(k,name,g,i)=>'<div class="tile m-'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+g+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
+const cn=v=>'<span class="cn" data-n="'+v+'" style="--w:'+String(v).length+'">'+v+'</span>';
+const macro=(k,name,g,i)=>'<div class="tile m-'+k+'" data-m="'+k+'"><span class="lbl"><i></i>'+name+'</span><b>'+cn(g)+'<small> g</small></b><span class="sub">'+share[i]+'% of calories</span></div>';
 $('#side').innerHTML=(d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'')+'<h2 id="dName">'+esc(d.en)+'</h2><div class="zh">'+d.zh+'</div><p>'+esc(d.desc)+'</p>'+
 '<div class="bento">'+
-'<div class="tile cal"><span class="lbl">Calories per plate</span><b>'+d.n[0]+'<small> kcal</small></b>'+
-'<div class="split" role="img" aria-label="Calories come '+share[0]+'% from protein, '+share[1]+'% from carbohydrates, '+share[2]+'% from fat">'+['p','c','f'].map((k,i)=>'<i class="m-'+k+'" style="flex:'+share[i]+'"></i>').join('')+'</div></div>'+
+'<div class="tile cal"><span class="lbl">Calories per plate</span><b>'+cn(d.n[0])+'<small> kcal</small></b>'+
+'<div class="split" role="img" aria-label="Calories come '+share[0]+'% from protein, '+share[1]+'% from carbohydrates, '+share[2]+'% from fat">'+['p','c','f'].map((k,i)=>'<i class="m-'+k+'" data-m="'+k+'" style="flex:'+share[i]+'"></i>').join('')+'</div></div>'+
 '<div class="tile spicet"><span class="lbl">Spice</span>'+spice(d.spice,true)+'</div>'+
 macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3],2)+
-'<div class="tile"><span class="lbl">'+esc(d.meat.split(' ')[0])+'</span><b>'+d.meat.split(' ')[1]+'<small> g</small></b><span class="sub">per plate</span></div>'+
+'<div class="tile"><span class="lbl">'+esc(d.meat.split(' ')[0])+'</span><b>'+cn(d.meat.split(' ')[1])+'<small> g</small></b><span class="sub">per plate</span></div>'+
 '<div class="tile al"><span class="lbl">Contains</span><p>'+d.al.map(a=>a==='peanuts'?'<strong>'+ALG[a]+'</strong>':ALG[a]).join(', ')+'</p></div>'+
 '</div><p class="fine">Estimates per plate. Ask the kitchen to confirm allergens before you order.</p>'+
 (d.opts?'<div class="seg" role="group" aria-label="Choose">'+d.opts.map((o,i)=>'<button data-o="'+o.k+'" aria-pressed="'+!i+'">'+o.l+(o.fee?' +'+o.fee+' EGP':'')+'</button>').join('')+'</div>':'')+
@@ -364,7 +390,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 paintAdd();$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
-const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children);dSheet.scrollTop=0;dbReset();dbMeasure();dishScroll()}
+const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children);dSheet.scrollTop=0;dbReset();dbMeasure();dishScroll();factsIn()}
 /* the plate on show follows the choice: noodles instead of rice, meat or chicken filling */
 function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur.id,cur.o);dS.add(dModel);explodeT=explodeTo=apart?1:0;for(const l of dModel.userData.layers)l.obj.position.y=0;
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}

@@ -177,6 +177,13 @@ User input only goes into the WhatsApp message via `encodeURIComponent` and is e
 - Controls that share a row share a centre line. Share sits level with Close, 8px to its left, at both sizes (Close is 16/16 on desktop, 12/14 on phones; `.dshare` follows both). In the plate view, Take it apart and the 3D / Photo switch sit on one bottom line and are both 42px tall.
 - Checked with a script that, for every visible control, finds neighbours on the same row and flags centre lines more than 0.75px apart (page, dish window, order and details form, at 375, 800 and 1280 wide).
 
+## Dish facts come alive
+- `factsIn()` (main.js, dish sheet section) runs at the end of `openDish`. Numbers are wrapped by `cn()` in `.cn` spans with `data-n` and count up from 0 (ease-out, 600ms desktop, 700ms phone). Each span reserves its final digit width (`--w`, tabular digits), so units never shift.
+- The spice meter lights its peppers one at a time (`.lit`, 120ms apart), then the level name melts in (`.dim` removed). The calorie bar draws in with `clip-path`.
+- Desktop: it starts when the facts block's own stagger delay ends, so it adds no time to the window reveal. Phones: tiles start hidden (`.wait`) and rise one by one as they scroll into view (IntersectionObserver, threshold .35).
+- Macro highlight: elements with `data-m` (protein/carbs/fat tiles and bar segments). Mouse hover sets `.bento[data-hl]`, dimming the others to .38 and ringing the tile in its colour. Touch: a tap toggles it; a tap elsewhere in the window or any scroll clears it. Taps in the top 68px under the docked title bar are swallowed on purpose (scroll to top), so test taps mid-screen.
+- Reduced motion: `factsIn` does nothing, so the final numbers show at once.
+
 ## Sharpness on phones
 - `fit()` gives each 3D view a pixel budget (about 1.6 million pixels) instead of a flat 1.5x cap: phone views are small, so they draw at the screen's full density (up to 3x), while a big desktop hero stays at 1.5x or more. The old cap drew a 3x phone's plates at half sharpness.
 

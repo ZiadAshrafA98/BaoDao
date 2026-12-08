@@ -890,3 +890,31 @@ background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);
 .bagill *{transform-box:view-box}
 /* the plate view's two controls sit on one bottom line: Take it apart is as tall as the 3D / Photo switch (34 + 4 + 4), so their centres match */
 .vbar #explode{min-height:42px}
+
+/* dish facts: count-up numbers keep their width (tabular digits, room for the final digit count), so the unit never shifts */
+.tile b{font-variant-numeric:tabular-nums}
+.cn{display:inline-block;min-width:calc(var(--w,1) * 1ch)}
+/* the calorie bar draws in from the left */
+.tile .split{clip-path:inset(0 0 0 0 round 4px)}
+.tile.pre .split{clip-path:inset(0 100% 0 0 round 4px)}
+.tile.in .split{transition:clip-path .8s cubic-bezier(.22,1,.36,1) .08s}
+/* the chili meter: peppers light one at a time with a small pop, then the level's name melts in */
+.spice.big.dim i.on:not(.lit){color:var(--fill)}
+.spice.big i.lit{animation:chili .42s cubic-bezier(.34,1.56,.64,1)}
+@keyframes chili{from{transform:scale(.55)}}
+.spice.big em{transition:opacity .35s var(--out),filter .35s var(--out)}
+.spice.big.dim em{opacity:0;filter:blur(4px)}
+/* phones: each tile rises in as it scrolls into view */
+.tile.wait{opacity:0;transform:translateY(16px) scale(.97)}
+.tile.in{transition:opacity .4s var(--out),transform .6s var(--spring-soft),box-shadow .25s var(--out)}
+/* macros: the one pointed at stays, the others step back; its tile gets a thin ring in its colour */
+.tile.m-p{--mc:#b64400}.tile.m-c{--mc:#e3a72f}.tile.m-f{--mc:#8e8e93}
+.bento i[data-m]{transition:opacity .25s var(--out)}
+.tile[data-m]{transition:opacity .25s var(--out),box-shadow .25s var(--out)}
+.tile[data-m].in{transition:opacity .4s var(--out),transform .6s var(--spring-soft),box-shadow .25s var(--out)}
+.bento[data-hl] [data-m]:not(.on){opacity:.38}
+.bento[data-hl] .tile.on{box-shadow:inset 0 0 0 1.5px var(--mc)}
+.tile[data-m] .lbl i{transition:transform .25s var(--out)}
+.tile.on .lbl i{transform:scale(1.35)}
+.bento [data-m]{-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:reduce){.tile.in,.tile.in .split,.spice.big em,.bento [data-m]{transition:none!important}.spice.big i.lit{animation:none}}
