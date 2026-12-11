@@ -208,7 +208,15 @@ if(c&&gl&&!packT)packT=setTimeout(()=>(window.__introEnd||Promise.resolve()).the
 let packT=0;
 /* a manual popover: re-shown each time so it sits above whatever window is open */
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
-function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
+/* a button that sizes to its words glides to the new width instead of snapping when the old words leave */
+const mctx=document.createElement('canvas').getContext('2d');
+function glideW(b,lab,txt){const ps=b.parentElement&&getComputedStyle(b.parentElement);if(still||!ps||ps.display!=='flex'||!b.offsetParent){blurSwap(lab,txt);return}
+const f=getComputedStyle(lab);mctx.font=f.font;try{mctx.letterSpacing=f.letterSpacing}catch(e){}
+const from=lab.dataset.t??lab.textContent,w0=b.getBoundingClientRect().width,w1=Math.max(parseFloat(getComputedStyle(b).minWidth)||0,w0+mctx.measureText(txt).width-mctx.measureText(from).width);
+blurSwap(lab,txt);b.getAnimations().forEach(a=>a.id==='gw'&&a.cancel());b.style.width=w1+'px';
+const a=b.animate([{width:w0+'px'},{width:w1+'px'}],{duration:380,easing:'cubic-bezier(.28,.11,.32,1)'});a.id='gw';
+if(txt===b.dataset.label)a.onfinish=()=>{if(lab.dataset.t===b.dataset.label)b.style.width=''}}
+function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;glideW(b,lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{glideW(b,lab,b.dataset.label);b.classList.remove('done')},1300)}
 
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
@@ -234,8 +242,10 @@ const st=$('#heroStage');st.addEventListener('pointerdown',()=>st.classList.add(
 /* the bar's 饱到 is written in once the hero's own big 饱到 has scrolled up under the bar, and unwritten, last stroke first, on the way back.
    Its box never changes size, so nothing in the bar moves */
 {const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const svg=bz.querySelector('svg'),vb=svg.viewBox.baseVal;if(vb&&vb.height)bz.style.width=svg.style.width=(1.2*vb.width/vb.height).toFixed(3)+'em';const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
-ps.forEach((p,i)=>{p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
-new IntersectionObserver(([e])=>bz.classList.toggle('on',!e.isIntersecting&&e.boundingClientRect.top<0),{rootMargin:'-64px 0px 0px 0px'}).observe($('.hero .kicker'))}}$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
+ps.forEach((p,i)=>{p.removeAttribute('pathLength');let L=1;try{L=Math.ceil(p.getTotalLength())+2}catch(e){}p.style.setProperty('--L',L);p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
+/* plain scroll check (no observer to go stale): on once the hero's own 饱到 has gone up under the bar */
+let zq=0;const zchk=()=>{zq=0;const k=$('.hero .kicker'),hb=$('header .bar');const line=hb?hb.getBoundingClientRect().bottom:64;bz.classList.toggle('on',k?k.getBoundingClientRect().bottom<line:scrollY>160)};
+const zreq=()=>{if(!zq)zq=requestAnimationFrame(zchk)};addEventListener('scroll',zreq,{passive:true});addEventListener('resize',zreq);(window.__introEnd||Promise.resolve()).then(zreq);zreq()}}$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
 const F=[['all','All',()=>true],['rice','Rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','Protein',d=>d.n[1]>=50],

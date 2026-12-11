@@ -213,7 +213,7 @@ button:not(:disabled):active,.pill:active{scale:.96}
 button:disabled{opacity:.4;cursor:not-allowed;scale:1}
 .pill.red:not(:disabled):hover{background:var(--redh)}
 .plus{min-width:72px;position:relative}
-.plus.done,#heroAdd.done{background:var(--ink)}
+.plus.done,#heroAdd.done{background:var(--ink);color:var(--onink)}
 #heroAdd{min-width:150px;position:relative}
 /* rolling numbers and melting words */
 .tk{display:inline-grid;vertical-align:bottom;overflow:hidden;font-variant-numeric:tabular-nums;padding:0 .02em}
@@ -1068,7 +1068,7 @@ header{view-transition-name:hdr}.mbar{view-transition-name:mbar}.mpanel{view-tra
 /* the bar's 饱到: drawn stroke by stroke when the hero has gone, unwritten in reverse when it comes back (see main.js) */
 .brand .zh{display:inline-block;height:1.2em;line-height:1}
 .brand .zh svg{display:block;height:100%;overflow:visible}
-.brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .26s cubic-bezier(.55,.1,.35,1) calc(120ms + var(--j,0) * 32ms)}
+.brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--L,1000);stroke-dashoffset:var(--L,1000);transition:stroke-dashoffset .26s cubic-bezier(.55,.1,.35,1) calc(120ms + var(--j,0) * 32ms)}
 .brand .zh.on .zs{stroke-dashoffset:0;transition-duration:.42s;transition-delay:calc(var(--i,0) * 55ms)}
 .brand .zh .zf{fill:currentColor;opacity:0;transition:opacity .18s ease-out}
 .brand .zh.on .zf{opacity:1;transition-duration:.38s;transition-delay:var(--fd,600ms)}
@@ -1110,3 +1110,7 @@ transition:opacity .18s var(--out),translate .32s cubic-bezier(.22,1,.36,1)}
 .hero .hpicks.none{visibility:hidden}
 /* the tag is its own fixed-height block, so swapping Chef’s pick / New / nothing never nudges the line it sits on */
 .hero .hpicks{display:flex;height:24px;min-height:0;box-sizing:border-box;white-space:nowrap}.hero .hpicks svg{flex:none}
+
+/* desktop: the turn hint sits up against the plate, clear of the thumbnails */
+@media(min-width:1024px){html .hero .hturn{bottom:-12px}html .hero .picker{margin-top:10px}}
+#heroAdd{will-change:auto}#heroAdd .bl{white-space:nowrap}
