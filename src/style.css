@@ -573,11 +573,12 @@ dialog.m-hide > :not(.flyplate){opacity:0;transition:opacity .12s ease-out}
 .imark .fl{fill:currentColor;opacity:0}
 .intro header,.intro .hero>*,.intro main>section:not(.hero),.intro .mbar{opacity:0}
 .intro .hero .kicker{visibility:hidden}
-.intro.i-nav .hero .kicker{visibility:visible;opacity:1}
+.intro.i-land .hero .kicker{visibility:visible;opacity:1}
+.intro.i-nav .hero .stage{animation:i-rise .8s var(--out) both}
 .intro.i-nav header{animation:i-nav .65s var(--out) both}
 @keyframes i-nav{from{opacity:0;transform:translateY(-130%)}to{opacity:1;transform:none}}
-.intro.i-build .hero>:not(.kicker),.intro.i-build main>section:not(.hero){animation:i-rise .8s var(--out) both}
-.intro.i-build .hero>p{animation-delay:.08s}.intro.i-build .hero .stage{animation-delay:.16s}.intro.i-build .hero .picker{animation-delay:.26s}
+.intro.i-build .hero>:not(.kicker):not(.stage),.intro.i-build main>section:not(.hero){animation:i-rise .8s var(--out) both}
+.intro.i-build .hero>p{animation-delay:.08s}.intro.i-build .hero .picker{animation-delay:.26s}
 .intro.i-build .hero .pickinfo{animation-delay:.32s}.intro.i-build .hero .heroact{animation-delay:.38s}.intro.i-build .hero .info{animation-delay:.44s}
 .intro.i-build main>section:not(.hero){animation-delay:.5s}
 @keyframes i-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
