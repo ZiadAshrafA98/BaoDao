@@ -829,7 +829,8 @@ header{--hp:0;transition:--hp .3s var(--out)}
 .bar{--in:calc(var(--inmax,0px) * var(--hp));max-width:1208px;height:60px;padding:0 14px;position:relative;isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .bar::before{content:"";position:absolute;z-index:-1;top:2px;bottom:2px;left:var(--in);right:var(--in);border-radius:99px;opacity:var(--hp);
 background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 0 0 1px rgb(60 30 20/.07),0 10px 28px -16px rgb(60 30 20/.28)}
-.bar>.brand{transform:translateX(calc(var(--in) + 4px * var(--hp)))}.bar>.cartbtn,.bar>.themebtn{transform:translateX(calc(-1 * var(--in) + 6px * var(--hp)))}
+/* slid with translate, not transform: the press scale (scale:.96) is applied on top of transform and would shrink the slide too, jumping the button sideways */
+.bar>.brand{translate:calc(var(--in) + 4px * var(--hp)) 0}.bar>.cartbtn,.bar>.themebtn{translate:calc(-1 * var(--in) + 6px * var(--hp)) 0}
 /* the links sit in the true middle of the bar whatever the widths on either side; --inmax (set in main.js) is how far each side can draw in before it would touch them */
 header nav[aria-label=Main]{position:absolute;left:50%;top:50%;translate:-50% -50%;margin:0}}
 @media(min-width:621px) and (prefers-reduced-motion:reduce){header{transition:none}}
