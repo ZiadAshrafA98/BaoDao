@@ -1033,3 +1033,78 @@ html[data-theme=dark] .mth{transform:translateX(calc(100% + 4px))}
 .mtheme button:nth-of-type(1){view-transition-name:mtl}.mtheme button:nth-of-type(2){view-transition-name:mtd}
 @supports (view-transition-name:none){.mth{transition:none}}
 ::view-transition-group(mth){animation-duration:.45s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+
+/* ---------- desktop hero (≥1024): side by side, so the words, the plate, the buttons and the menu cue all fit on one laptop screen ---------- */
+@media(min-width:1024px){
+html .hmore{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:6px 14px;font-size:15px;font-weight:500;color:var(--ink);text-decoration:none}
+html .hmore svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:hbob 1.8s var(--ease) infinite}
+
+html section.menu{padding-top:40px}
+
+/* side by side: words, dish and buttons on the left; the plate and its picker on the right */
+html .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:clamp(24px,4vw,64px);align-items:center;text-align:left;padding-top:clamp(20px,4svh,48px);
+grid-template-areas:"k st" "h st" "p st" "pk st" "pi st" "act pic" "info info" "more more";grid-template-rows:auto auto auto auto auto auto auto auto}
+html .hero .kicker{grid-area:k;margin:0 0 8px}html .hero .kicker svg{margin:0}
+html .hero h1{grid-area:h;margin:0 0 12px;max-width:13ch;font-size:clamp(44px,5.2vw,72px)}
+html .hero>p:not(.hpicks){grid-area:p;margin:0;max-width:34ch;font-size:clamp(17px,1.5vw,20px)}
+html .hero .hpicks{grid-area:pk;margin:28px 0 0}
+html .hero .stage{grid-area:st;width:auto;margin:0;height:min(480px,calc(100svh - 300px));align-self:stretch;min-height:320px}
+html .hero .picker{grid-area:pic;justify-content:center;align-self:start;margin-top:4px}
+html .pickinfo{grid-area:pi;margin:10px 0 0;max-width:none;text-align:left}
+html .pickinfo .pi{align-items:flex-start;text-align:left}html .pi-zh svg{margin:0}
+html .hero .hook{margin:6px 0 0;max-width:38ch}
+html .heroact{grid-area:act;align-self:start;margin:14px 0 0;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:18px;height:auto;justify-content:flex-start}
+html .hprice{width:auto;text-align:left}
+html .hbtns{display:flex;width:auto;margin:0;max-width:none;justify-content:flex-start}
+html .hero .info{grid-area:info;padding-top:22px}
+html .hmore{grid-area:more;justify-self:center;margin:8px 0 0}
+
+}
+
+/* the theme crossfade: fixed and sticky layers keep their own place instead of blinking out with the page snapshot */
+header{view-transition-name:hdr}.mbar{view-transition-name:mbar}.mpanel{view-transition-name:mpn}
+
+/* the bar's 饱到: drawn stroke by stroke when the hero has gone, unwritten in reverse when it comes back (see main.js) */
+.brand .zh{display:inline-block;height:1.2em;line-height:1}
+.brand .zh svg{display:block;height:100%;width:auto;overflow:visible}
+.brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .26s cubic-bezier(.55,.1,.35,1) calc(120ms + var(--j,0) * 32ms)}
+.brand .zh.on .zs{stroke-dashoffset:0;transition-duration:.42s;transition-delay:calc(var(--i,0) * 55ms)}
+.brand .zh .zf{fill:currentColor;opacity:0;transition:opacity .18s ease-out}
+.brand .zh.on .zf{opacity:1;transition-duration:.38s;transition-delay:var(--fd,600ms)}
+@media(prefers-reduced-motion:reduce){.brand .zh .zs,.brand .zh .zf{transition:none!important}}
+
+/* Chef's picks: the same tag the menu cards use */
+.hero .hpicks{display:inline-flex;align-items:center;gap:5px;width:fit-content;padding:4px 11px 4px 8px;border-radius:99px;background:rgb(255 122 26/.1);color:var(--new);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.2}
+.hero .hpicks svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+@media(max-width:1023px){.hero .hpicks{margin:14px auto 0}}
+
+/* "Drag to turn", right under the plate it is about; it leaves after the first turn */
+.hero .stage{position:relative}
+.hturn{position:absolute;left:50%;bottom:-28px;translate:-50% 0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:500;color:var(--mute);background:color-mix(in srgb,var(--bg) 70%,transparent);pointer-events:none;transition:opacity .4s var(--out),translate .4s var(--out)}
+.hturn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;overflow:visible}.hturn .o0{opacity:.3}.hturn .o1{stroke-width:2;stroke-dasharray:.28 .72;animation:orbit 2.6s linear infinite}@keyframes orbit{from{stroke-dashoffset:0}to{stroke-dashoffset:1}}.turned .hturn .o1{animation-play-state:paused}@media(prefers-reduced-motion:reduce){.hturn .o1{animation:none}}
+.turned .hturn{opacity:0;translate:-50% 6px}
+/* the hint gets its own strip between the plate and the thumbnails instead of sitting on either */
+.hero .stage{margin-bottom:30px}@media(max-width:620px){.hero .stage{margin-bottom:26px}.hturn{bottom:-24px}html .hero .stage{height:min(214px,28svh)}}
+
+/* the picker: a red ring fills round the chosen dish while it has its turn, and the dish's name floats over a thumbnail on hover */
+@property --pk{syntax:'<number>';inherits:false;initial-value:0}
+.picker{position:relative}
+.picker.auto button[aria-pressed=true]:not(.ld)::before{content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;background:conic-gradient(var(--redt) calc(var(--pk) * 1turn),transparent 0);
+-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));animation:pkfill var(--pkdur,15s) linear forwards}
+.picker.paused button::before{animation-play-state:paused}
+@keyframes pkfill{to{--pk:1}}
+.ptip{position:absolute;left:0;bottom:calc(100% + 12px);translate:calc(var(--x,0px) - 50%) 4px;padding:5px 10px;border-radius:9px;background:var(--ink);color:var(--onink);font-size:12.5px;font-weight:500;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 6px 18px -8px rgb(0 0 0/.35);
+transition:opacity .18s var(--out),translate .32s cubic-bezier(.22,1,.36,1)}
+.ptip.on{opacity:1;translate:calc(var(--x,0px) - 50%) 0}
+.ptip::after{content:"";position:absolute;left:50%;top:100%;translate:-50% 0;border:5px solid transparent;border-top-color:var(--ink)}
+
+/* the price lives in the Add button, as in the dish window */
+#heroAdd{gap:14px;justify-content:space-between}
+#heroAdd .tk{font-weight:500;opacity:.9;font-variant-numeric:tabular-nums}
+.hprice{display:none}
+@media(max-width:620px){html .hbtns{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}html .hbtns #heroAdd,html .hbtns #heroMore{padding:0 14px;font-size:15px}#heroAdd{gap:8px}}
+@media(max-width:370px){html .hbtns #heroAdd,html .hbtns #heroMore{padding:0 10px;font-size:14px}}
+
+.hero .hpicks.new{padding:4px 11px;background:rgb(208 16 30/.08);color:var(--redt)}
+.hero .hpicks.none{visibility:hidden}
+.hero .hpicks{min-height:24px;box-sizing:border-box}

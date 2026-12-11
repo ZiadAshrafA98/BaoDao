@@ -116,10 +116,10 @@ function writeZh(el,t,anim){const sv=zhSvg(t);if(!sv){el.textContent=t;return}el
 const gs=[...el.querySelectorAll('svg g')],st=gs.flatMap(g=>[...g.querySelectorAll('.zs')]),n=st.length,T=Math.min(1250,320+n*70),D=Math.min(420,T*.5),step=n>1?(T-D)/(n-1):0;let k=0;
 gs.forEach(g=>{const ps=[...g.querySelectorAll('.zs')];let last=0;ps.forEach(p=>{last=k*step;p.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:D,delay:last,easing:'cubic-bezier(.55,.1,.35,1)',fill:'backwards'});k++});
 g.querySelector('.zf').animate([{opacity:0},{opacity:1}],{duration:380,delay:last+D*.6,easing:'ease-out',fill:'backwards'})})}
-function paintPick(d,anim){writeZh($('#heroZh'),d.zh,anim);$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').innerHTML='<span class="n">'+d.price.toLocaleString('en-US')+'</span><span class="c"> EGP</span>'}
+function paintPick(d,anim){writeZh($('#heroZh'),d.zh,anim);$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').textContent=d.price.toLocaleString('en-US')+' EGP';const tg=$('#heroTag');if(tg){tg.className='hpicks'+(d.isNew?' new':d.rec?'':' none');tg.innerHTML=d.isNew?'New':(CHEF.match(/<svg.*<\/svg>/)||[''])[0]+'Chef’s pick'}}
 let pickT=0;
 function setPick(id,dir){const d=byId[id];document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
-const zh=$('#heroZh'),els=[$('#heroName'),$('#heroHook'),$('#heroPrice')];if(!dir||still){paintPick(d,false);return}const t=++pickT,x=24*dir;
+const zh=$('#heroZh'),els=[$('#heroTag'),$('#heroName'),$('#heroHook'),$('#heroPrice')];if(!dir||still){paintPick(d,false);return}const t=++pickT,x=24*dir;
 [zh,...els].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
 /* the Chinese name does not slide: the old one fades into a soft blur, the new one is written in its place */
 zh.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
@@ -211,11 +211,31 @@ let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt)
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{blurSwap(lab,b.dataset.label);b.classList.remove('done')},1300)}
 
 /* hero: dishes with a 3D plate */
-$('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
+$('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
 /* the plate starts building as the finger goes down (or the mouse comes over it), a little before the click */
 if(gl)for(const ev of ['pointerdown','pointerover'])$('#picker').addEventListener(ev,e=>{const b=e.target.closest('button');if(b&&heroR&&!cache.hero[b.dataset.id+'|']&&!cache.base[b.dataset.id+'|'])readyHero(b.dataset.id).catch(()=>{})});
 $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);
-$('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
+$('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};
+/* the plates take turns on their own: the chosen thumbnail's ring fills over PK seconds (CSS), and when it is full the next dish comes up.
+   It holds still while the pointer is over the hero, while the plate is being turned, off screen, in a background tab or under a window;
+   a pick by hand simply starts that dish's turn. Reduced motion: no auto turns */
+{const pk=$('#picker'),hs=$('.hero'),PK=15;let over=false;
+if(!still&&gl){pk.classList.add('auto');pk.style.setProperty('--pkdur',PK+'s');
+hs.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')over=true});hs.addEventListener('pointerleave',()=>over=false);
+const hold=()=>pk.classList.toggle('paused',over||document.hidden||!heroVisible||$('#dish').open||$('#cart').open||!!hero.held||heroWant!=null||!$('#mpanel').hidden);setInterval(hold,250);hold();
+pk.addEventListener('animationend',e=>{if(e.animationName!=='pkfill')return;const ids=[...pk.querySelectorAll('button')].map(b=>b.dataset.id),i=ids.indexOf(heroWant||hero.id);setHero(ids[(i+1)%ids.length])})}
+/* the dish's name floats over a thumbnail as the mouse comes over it: one label that glides from thumb to thumb */
+if(matchMedia('(hover: hover)').matches){const tip=document.createElement('span');tip.className='ptip';tip.setAttribute('aria-hidden','true');pk.append(tip);
+const show=b=>{tip.textContent=byId[b.dataset.id].en;const r=b.getBoundingClientRect(),q=pk.getBoundingClientRect();tip.style.setProperty('--x',(r.left-q.left+r.width/2)+'px');tip.classList.add('on')};
+pk.addEventListener('pointerover',e=>{const b=e.target.closest('button');if(b)show(b)});pk.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+pk.addEventListener('focusin',e=>{const b=e.target.closest('button');if(b&&b.matches(':focus-visible'))show(b)});pk.addEventListener('focusout',()=>tip.classList.remove('on'))}
+/* "Drag to turn" sits under the plate until the first turn */
+const st=$('#heroStage');st.addEventListener('pointerdown',()=>st.classList.add('turned'),{once:true})}
+/* the bar's 饱到 is written in once the hero's own big 饱到 has scrolled up under the bar, and unwritten, last stroke first, on the way back.
+   Its box never changes size, so nothing in the bar moves */
+{const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
+ps.forEach((p,i)=>{p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
+new IntersectionObserver(([e])=>bz.classList.toggle('on',!e.isIntersecting&&e.boundingClientRect.top<0),{rootMargin:'-64px 0px 0px 0px'}).observe($('.hero .kicker'))}}$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
 const F=[['all','All',()=>true],['rice','Rice',d=>d.opts===RICE],['noodles','Noodles',d=>!d.opts],['spicy','Spicy',d=>d.spice>=2],['protein','Protein',d=>d.n[1]>=50],

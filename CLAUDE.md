@@ -265,3 +265,12 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - Hover colours follow the theme: use `--fillh` (hover on fill), `--inkh` (hover on ink) and `--glassh` (hover on frosted), never `#ddd5d1` / `#000` / `#fff`, or dark mode gets white-on-white / black-on-black.
 - Desktop top bar: the links are absolutely centred; `--inmax` (main.js, measured on resize) caps how far the island draws in on scroll so the brand and the right group (theme button + order) never touch the links.
 - Phone menu: desktop-only code must query `header .bar nav a`, not `header nav a` (the phone panel's links would get aria-current, which hides their Chinese label). The Light/Dark thumb `.mth` and labels carry view-transition-names so the thumb slides during the theme crossfade; outside-tap closing ignores taps on the root (VT overlays retarget them there).
+
+## Desktop hero side by side, auto-turning plates (Dec 2026)
+- ≥1024px the hero is a two-column grid (words, tag, dish, Add/See on the left; plate, "Drag to turn" and picker on the right); phones keep the centred column.
+- Plates take turns: a CSS ring (`@property --pk`, `pkfill`, `--pkdur` 15s) fills round the chosen thumb; its `animationend` advances to the next dish. `.paused` (checked every 250ms) holds it while the mouse is over the hero, the plate is held, the hero is off screen, the tab is hidden, a dialog or the phone menu is open, or a plate is loading. No auto turns with reduced motion.
+- Hero tag `#heroTag` follows the dish: "Chef’s pick" (rec), "New" (isNew) or an invisible placeholder, and slides with the other words in setPick.
+- Price lives in `#heroAdd` (`#heroPrice` span), like `#dAdd`; `.hprice` is gone.
+- One hover label `.ptip` glides between picker thumbs (hover-capable devices only).
+- The bar's 饱到 (`.brand .zh`) is drawn from zhpaths with CSS transitions (`--i`/`--j` per stroke): written when the hero's `.kicker` passes under the bar, unwritten in reverse when it comes back. Its box never changes size.
+- header / .mbar / .mpanel carry view-transition-names so the theme crossfade doesn't blink them.
