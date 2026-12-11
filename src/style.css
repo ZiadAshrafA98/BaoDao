@@ -1068,9 +1068,9 @@ header{view-transition-name:hdr}.mbar{view-transition-name:mbar}.mpanel{view-tra
 /* the bar's 饱到: drawn stroke by stroke when the hero has gone, unwritten in reverse when it comes back (see main.js) */
 .brand .zh{display:inline-block;height:1.2em;line-height:1}
 .brand .zh svg{display:block;height:100%;overflow:visible}
-.brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--L,1000);stroke-dashoffset:var(--L,1000);transition:stroke-dashoffset .26s cubic-bezier(.55,.1,.35,1) calc(120ms + var(--j,0) * 32ms)}
+.brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--L,1000);stroke-dashoffset:var(--L,1000);transition:stroke-dashoffset .2s cubic-bezier(.4,0,.6,1) calc(var(--j,0) * 22ms)}
 .brand .zh.on .zs{stroke-dashoffset:0;transition-duration:.42s;transition-delay:calc(var(--i,0) * 55ms)}
-.brand .zh .zf{fill:currentColor;opacity:0;transition:opacity .18s ease-out}
+.brand .zh .zf{fill:currentColor;opacity:0;transition:opacity .12s ease-out}
 .brand .zh.on .zf{opacity:1;transition-duration:.38s;transition-delay:var(--fd,600ms)}
 @media(prefers-reduced-motion:reduce){.brand .zh .zs,.brand .zh .zf{transition:none!important}}
 

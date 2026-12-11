@@ -244,7 +244,11 @@ const st=$('#heroStage');st.addEventListener('pointerdown',()=>st.classList.add(
 {const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const svg=bz.querySelector('svg'),vb=svg.viewBox.baseVal;if(vb&&vb.height)bz.style.width=svg.style.width=(1.2*vb.width/vb.height).toFixed(3)+'em';const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
 ps.forEach((p,i)=>{p.removeAttribute('pathLength');let L=1;try{L=Math.ceil(p.getTotalLength())+2}catch(e){}p.style.setProperty('--L',L);p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
 /* plain scroll check (no observer to go stale): on once the hero's own 饱到 has gone up under the bar */
-let zq=0;const zchk=()=>{zq=0;const k=$('.hero .kicker'),hb=$('header .bar');const line=hb?hb.getBoundingClientRect().bottom:64;bz.classList.toggle('on',k?k.getBoundingClientRect().bottom<line:scrollY>160)};
+/* going down it is written once the hero's 饱到 is fully under the bar; going up it is already unwriting while the hero's is still
+   ~120px off, so the bar is clear by the time the big one shows (phones keep it right under the bar, met only in the last few pixels) */
+let zq=0,zy=scrollY;const zchk=()=>{zq=0;const k=$('.hero .kicker'),hb=$('header .bar'),y=scrollY,up=y<zy;zy=y;const line=hb?hb.getBoundingClientRect().bottom:64,b=k?k.getBoundingClientRect().bottom:200-y;
+if(b<line&&!up)bz.classList.add('on');else if(b>line-120&&(up||b>line))bz.classList.remove('on')};
+$('.brand').addEventListener('click',()=>bz.classList.remove('on'));
 const zreq=()=>{if(!zq)zq=requestAnimationFrame(zchk)};addEventListener('scroll',zreq,{passive:true});addEventListener('resize',zreq);(window.__introEnd||Promise.resolve()).then(zreq);zreq()}}$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
 /* filters: what the dish is, then what it leaves out */
