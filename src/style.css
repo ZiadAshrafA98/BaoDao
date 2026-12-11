@@ -1064,6 +1064,11 @@ html .hmore{grid-area:more;justify-self:center;margin:8px 0 0}
 
 /* the theme crossfade: fixed and sticky layers keep their own place instead of blinking out with the page snapshot */
 header{view-transition-name:hdr}.mbar{view-transition-name:mbar}.mpanel{view-transition-name:mpn}
+/* those layers are not blended as pictures: each theme gives them a different shadow, so the two pictures differ in size and the
+   blend would rescale one onto the other, nudging the icons. They switch in place and fade their own colours instead */
+::view-transition-group(hdr),::view-transition-group(mbar),::view-transition-group(mpn),::view-transition-new(hdr),::view-transition-new(mbar),::view-transition-new(mpn){animation:none}
+::view-transition-old(hdr),::view-transition-old(mbar),::view-transition-old(mpn){display:none}
+html.tswitch .bar::before,html.tswitch .mbar .pill,html.tswitch .cartbtn,html.tswitch nav a,html.tswitch .bar>.brand{transition-property:background-color,box-shadow,color,border-color;transition-duration:.3s;transition-timing-function:ease}
 
 /* the bar's 饱到: drawn stroke by stroke when the hero has gone, unwritten in reverse when it comes back (see main.js) */
 .brand .zh{display:inline-block;height:1.2em;line-height:1}

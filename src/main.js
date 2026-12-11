@@ -696,7 +696,7 @@ later(()=>{openWin(sh,null,null);stagger([...$('#sBody').children,...$('#sFoot')
 /* ---------- theme: light or dark, the visitor's choice kept; the page crossfades between them ---------- */
 {const H=document.documentElement,meta=document.querySelector('meta[name=theme-color]');
 const paint=t=>{$('#themeBtn').setAttribute('aria-label',t==='dark'?'Switch to light mode':'Switch to dark mode');document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeSet===t))};
-const setTheme=t=>{if(H.dataset.theme===t)return;try{localStorage.setItem('bd-theme',t)}catch(e){}const go=()=>{H.dataset.theme=t;if(meta)meta.content=t==='dark'?'#141312':'#f8f6f3';paint(t)};if(document.startViewTransition&&!still)document.startViewTransition(go);else go()};
+const setTheme=t=>{if(H.dataset.theme===t)return;try{localStorage.setItem('bd-theme',t)}catch(e){}const go=()=>{H.dataset.theme=t;if(meta)meta.content=t==='dark'?'#141312':'#f8f6f3';paint(t)};if(document.startViewTransition&&!still){H.classList.add('tswitch');clearTimeout(H._ts);H._ts=setTimeout(()=>H.classList.remove('tswitch'),600);document.startViewTransition(go)}else go()};
 paint(H.dataset.theme||'light');$('#themeBtn').onclick=()=>setTheme(H.dataset.theme==='dark'?'light':'dark');
 document.querySelectorAll('[data-theme-set]').forEach(b=>b.onclick=()=>setTheme(b.dataset.themeSet));
 /* follow the phone's setting while the visitor hasn't chosen */
