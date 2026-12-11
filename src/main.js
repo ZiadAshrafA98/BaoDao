@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {build,buildAsync,setGate,stageScene,renderer,fit,preload,shadowSpan} from './kit3d.js';
 import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from './motion.js';
 import {createBag} from './bag3d.js';
+import {scrollToTarget} from './smooth.js';
 import {ZH} from './zhpaths.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
@@ -587,7 +588,7 @@ modelForAsync('hero','yuxiang').then(m=>warmGPU(m,heroCam,false))
 (window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,140))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid(true);save();{/* in-page links scroll smoothly without writing #menu into the address bar, so a refresh never jumps back to a section */
-const goTo=h=>{const t=h==='#top'?null:document.querySelector(h);if(t)t.scrollIntoView();else scrollTo({top:0})};
+const goTo=h=>scrollToTarget(h==='#top'?null:document.querySelector(h));
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey)return;const h=a.getAttribute('href');if(h.length<2)return;e.preventDefault();goTo(h)});
 /* Browse the menu (empty order): once the window has closed, glide to the menu */
 /* the paper-bag drawing in How ordering works runs on SVG's own clock; with reduced motion it holds still on the sealed bag */

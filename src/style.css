@@ -939,3 +939,6 @@ opacity:0;scale:.7;filter:blur(4px);transition:opacity .25s var(--out),scale .25
 @media(prefers-reduced-motion:reduce){.qty,.qty.on{transition:none}}
 /* the dish window's choice switch: each option keeps to one line at every width, so the highlight always matches it */
 #side .seg button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+
+/* Lenis eases the page's scrolling itself, so the browser's own smooth scrolling is turned off while it runs */
+html.lenis{scroll-behavior:auto}

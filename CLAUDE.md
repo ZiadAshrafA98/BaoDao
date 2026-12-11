@@ -241,3 +241,8 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 
 **Preview images**
 - `public/og/<id>.jpg` were made with PIL (logo, Chinese and English name, dish photo). Remake them when a dish is added.
+
+## Smooth scrolling (Lenis)
+- `lenis` 1.3.29 (pinned), set up in `src/smooth.js`. Only the page's wheel and trackpad scrolling is eased (`lerp` 0.1); touch keeps the phone's own scrolling (`syncTouch:false`). Off under reduced motion.
+- Windows and the filter panel scroll natively: `prevent` skips anything inside `dialog`, `#fPanel` or `[data-lenis-prevent]` (add that attribute to any new scroll area outside a dialog). While any dialog is open Lenis is stopped, so no leftover glide moves the page behind it.
+- In-page links go through `goTo` → `scrollToTarget` (`lenis.scrollTo`, 1.1 s). Lenis already honours `scroll-padding-top` (64px), so pass no extra offset. `html.lenis` turns off the CSS `scroll-behavior:smooth`.
