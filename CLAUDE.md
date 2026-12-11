@@ -262,3 +262,6 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - Phone menu (≤620px): the chopsticks button `#mnav` (two strokes that cross into an X) opens `#mpanel` under the bar; the panel's clip-path grows from a button-sized pill on its top edge. Escape / outside tap / link tap closes it.
 - Phone hero: "Chef's picks · turn the plate" label + bobbing "See the full menu" cue; the intro line and `.info` are hidden so the menu heading peeks in on the first screen.
 - Dish window ≤820px: the rice/noodles seg is moved into `.buy` (pinned bar above quantity and Add) in openDish.
+- Hover colours follow the theme: use `--fillh` (hover on fill), `--inkh` (hover on ink) and `--glassh` (hover on frosted), never `#ddd5d1` / `#000` / `#fff`, or dark mode gets white-on-white / black-on-black.
+- Desktop top bar: the links are absolutely centred; `--inmax` (main.js, measured on resize) caps how far the island draws in on scroll so the brand and the right group (theme button + order) never touch the links.
+- Phone menu: desktop-only code must query `header .bar nav a`, not `header nav a` (the phone panel's links would get aria-current, which hides their Chinese label). The Light/Dark thumb `.mth` and labels carry view-transition-names so the thumb slides during the theme crossfade; outside-tap closing ignores taps on the root (VT overlays retarget them there).

@@ -606,7 +606,7 @@ const warm=()=>{const id=q.shift();if(!id)return;modelForAsync('hero',id,'',true
 introEnd.then(()=>setTimeout(()=>idleP().then(warm),300))}
 
 /* top bar: mark the section in view (a line 40% down the screen), drawing a zigzag under its link sized to the bold text */
-{const links=[...document.querySelectorAll('header nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
+{const links=[...document.querySelectorAll('header .bar nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
 const zig=a=>{const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(w<=0)return;/* hidden on phones */let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
 const n=Math.max(2,Math.round(w/6)),st=w/n;let d='M0 4.5';for(let i=1;i<=n;i++)d+=` L${(i*st).toFixed(1)} ${i%2?1.5:4.5}`;sv.setAttribute('width',w);sv.setAttribute('viewBox',`0 0 ${w} 6`);sv.firstChild.setAttribute('d',d)};
 const draw=()=>links.forEach(zig);(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);addEventListener('resize',draw);
@@ -617,7 +617,11 @@ let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;ma
 /* the top bar forms as the page scrolls: at the very top it is just the brand, links and order button on the page;
    over the first stretch of scroll a frosted island gathers around them (see --hp in style.css) and melts back on the way up */
 {const hd=document.querySelector('header');let qd=0;const hp=()=>{qd=0;hd.style.setProperty('--hp',Math.min(1,Math.max(0,(scrollY-6)/150)).toFixed(3))};
-addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp()}
+addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp();
+/* how far the island may draw in: the room between the centred links and whatever is beside them, less a little air (offsetLeft ignores transforms; the links are pulled back by half their width) */
+const bar=hd.querySelector('.bar'),nv=bar.querySelector('nav'),br=bar.querySelector('.brand'),rt=bar.querySelector('.themebtn')||bar.querySelector('.cartbtn');
+const fit=()=>{if(getComputedStyle(nv).display==='none')return;const nl=nv.offsetLeft-nv.offsetWidth/2,L=nl-(br.offsetLeft+br.offsetWidth),R=rt.offsetLeft-(nl+nv.offsetWidth);bar.style.setProperty('--inmax',Math.max(0,Math.min(150,Math.min(L,R)-28))+'px')};
+fit();addEventListener('resize',fit);(document.fonts?document.fonts.ready:Promise.resolve()).then(fit)}
 
 /* ---------- deep links ----------
    /BaoDao/dish/<slug>/[?opt=k]  opens that dish's window (each has its own page at build, for link previews)
@@ -673,4 +677,5 @@ const close=()=>{if(pn.hidden)return;btn.setAttribute('aria-expanded','false');b
 if(anim)anim.cancel();anim=pn.animate([{clipPath:'inset(0 0 0 0 round 30px)'},{clipPath:rectClip()}],{duration:260,easing:'cubic-bezier(.4,0,.6,1)'});anim.onfinish=()=>{pn.hidden=true;anim=null}};
 btn.onclick=()=>pn.hidden?open():close();
 pn.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();close();setTimeout(()=>{const h=a.getAttribute('href');scrollToTarget(h==='#top'?null:document.querySelector(h))},200)}});
-addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('pointerdown',e=>{if(!pn.hidden&&!pn.contains(e.target)&&!btn.contains(e.target))close()})}
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});/* while the theme crossfades, taps land on the page root: those are not taps outside the panel */
+addEventListener('pointerdown',e=>{if(e.target===document.documentElement)return;if(!pn.hidden&&!pn.contains(e.target)&&!btn.contains(e.target))close()})}
