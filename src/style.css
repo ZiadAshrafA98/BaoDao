@@ -1042,13 +1042,14 @@ html .hmore svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-widt
 html section.menu{padding-top:40px}
 
 /* side by side: words, dish and buttons on the left; the plate and its picker on the right */
-html .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:clamp(24px,4vw,64px);align-items:center;text-align:left;padding-top:clamp(20px,4svh,48px);
+html .hero{display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.3fr);column-gap:clamp(16px,3vw,48px);align-items:center;text-align:left;padding-top:clamp(20px,4svh,48px);
 grid-template-areas:"k st" "h st" "p st" "pk st" "pi st" "act pic" "info info" "more more";grid-template-rows:auto auto auto auto auto auto auto auto}
 html .hero .kicker{grid-area:k;margin:0 0 8px}html .hero .kicker svg{margin:0}
-html .hero h1{grid-area:h;margin:0 0 12px;max-width:13ch;font-size:clamp(44px,5.2vw,72px)}
+html .hero h1{grid-area:h;margin:0 0 12px;max-width:14ch;font-size:clamp(44px,4.6vw,64px)}
 html .hero>p:not(.hpicks){grid-area:p;margin:0;max-width:34ch;font-size:clamp(17px,1.5vw,20px)}
 html .hero .hpicks{grid-area:pk;margin:28px 0 0}
-html .hero .stage{grid-area:st;width:auto;margin:0;height:min(480px,calc(100svh - 300px));align-self:stretch;min-height:320px}
+html .hero .stage{grid-area:st;width:auto;margin:0 clamp(-48px,-3vw,-16px) 30px 0;height:min(600px,calc(100svh - 310px));align-self:stretch;min-height:340px}
+html .hbtns>*{flex:none;white-space:nowrap}
 html .hero .picker{grid-area:pic;justify-content:center;align-self:start;margin-top:4px}
 html .pickinfo{grid-area:pi;margin:10px 0 0;max-width:none;text-align:left}
 html .pickinfo .pi{align-items:flex-start;text-align:left}html .pi-zh svg{margin:0}
@@ -1066,7 +1067,7 @@ header{view-transition-name:hdr}.mbar{view-transition-name:mbar}.mpanel{view-tra
 
 /* the bar's 饱到: drawn stroke by stroke when the hero has gone, unwritten in reverse when it comes back (see main.js) */
 .brand .zh{display:inline-block;height:1.2em;line-height:1}
-.brand .zh svg{display:block;height:100%;width:auto;overflow:visible}
+.brand .zh svg{display:block;height:100%;overflow:visible}
 .brand .zh .zs{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .26s cubic-bezier(.55,.1,.35,1) calc(120ms + var(--j,0) * 32ms)}
 .brand .zh.on .zs{stroke-dashoffset:0;transition-duration:.42s;transition-delay:calc(var(--i,0) * 55ms)}
 .brand .zh .zf{fill:currentColor;opacity:0;transition:opacity .18s ease-out}
@@ -1107,4 +1108,5 @@ transition:opacity .18s var(--out),translate .32s cubic-bezier(.22,1,.36,1)}
 
 .hero .hpicks.new{padding:4px 11px;background:rgb(208 16 30/.08);color:var(--redt)}
 .hero .hpicks.none{visibility:hidden}
-.hero .hpicks{min-height:24px;box-sizing:border-box}
+/* the tag is its own fixed-height block, so swapping Chef’s pick / New / nothing never nudges the line it sits on */
+.hero .hpicks{display:flex;height:24px;min-height:0;box-sizing:border-box;white-space:nowrap}.hero .hpicks svg{flex:none}

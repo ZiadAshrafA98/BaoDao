@@ -233,7 +233,7 @@ pk.addEventListener('focusin',e=>{const b=e.target.closest('button');if(b&&b.mat
 const st=$('#heroStage');st.addEventListener('pointerdown',()=>st.classList.add('turned'),{once:true})}
 /* the bar's 饱到 is written in once the hero's own big 饱到 has scrolled up under the bar, and unwritten, last stroke first, on the way back.
    Its box never changes size, so nothing in the bar moves */
-{const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
+{const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const svg=bz.querySelector('svg'),vb=svg.viewBox.baseVal;if(vb&&vb.height)bz.style.width=svg.style.width=(1.2*vb.width/vb.height).toFixed(3)+'em';const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
 ps.forEach((p,i)=>{p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
 new IntersectionObserver(([e])=>bz.classList.toggle('on',!e.isIntersecting&&e.boundingClientRect.top<0),{rootMargin:'-64px 0px 0px 0px'}).observe($('.hero .kicker'))}}$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
