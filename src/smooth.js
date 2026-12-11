@@ -1,5 +1,6 @@
 /* Smooth page scrolling (Lenis, github.com/darkroomengineering/lenis).
-   Only the page itself glides: the mouse wheel and trackpad are eased; touch keeps the phone's own scrolling (and its momentum).
+   The page glides with the mouse wheel and trackpad, and with a finger on phones too (syncTouch, on trial: set it to false to
+   give phones their own scrolling back).
    Windows (dish, order, packing, the filter panel) scroll natively inside themselves, and the page pauses while one is open.
    Visitors who ask for reduced motion get the browser's normal scrolling. */
 import Lenis from 'lenis';
@@ -10,7 +11,9 @@ export const lenis = still ? null : new Lenis({
   autoRaf: true,
   lerp: 0.1,
   smoothWheel: true,
-  syncTouch: false,
+  syncTouch: true,
+  syncTouchLerp: 0.075,   // how closely the page follows the finger (Lenis default)
+  touchInertiaExponent: 1.7,   // how far a flick carries (Lenis default)
   /* anything inside a window or the filter panel scrolls on its own */
   prevent: node => !!node.closest('dialog,#fPanel,[data-lenis-prevent]'),
 });
