@@ -401,7 +401,7 @@ macro('p','Protein',d.n[1],0)+macro('c','Carbs',d.n[2],1)+macro('f','Fat',d.n[3]
 (d.opts?'<div class="seg" role="group" aria-label="Choose">'+d.opts.map((o,i)=>'<button data-o="'+o.k+'" aria-pressed="'+!i+'">'+o.l+(o.fee?' +'+o.fee+' EGP':'')+'</button>').join('')+'</div>':'')+
 '<div class="fld dnote"><textarea id="dNote" rows="1" maxlength="140" placeholder=" "></textarea><label for="dNote">Note for this dish (optional)</label></div>'+
 '<div class="buy"><div class="step"><button data-q="-1" aria-label="Fewer">−</button><output id="dQ" class="tk"></output><button data-q="1" aria-label="More">+</button></div><button class="pill red" id="dAdd" data-label="Add to order"><span class="bl bs">Add to order</span><span class="tk" id="dAddP"></span></button></div>';
-paintAdd();{const qe=$('#dQty');qe.dataset.id=id;qe.querySelector('.tk').textContent='';paintQty(qe,qtyOf(id))}$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
+if(matchMedia('(max-width: 820px)').matches){const sg=$('#side>.seg'),by=$('#side .buy');if(sg&&by)by.prepend(sg)}paintAdd();{const qe=$('#dQty');qe.dataset.id=id;qe.querySelector('.tk').textContent='';paintQty(qe,qtyOf(id))}$('#dPhoto').src=d.photo;$('#dPhoto').alt='Photo of '+d.en+' from our kitchen';
 const live=gl&&d.model;$('#vseg').hidden=!live;$('#view').classList.toggle('nomodel',!live);setView(!live);
 if(live){showModel(apart);const cc=from&&cards.find(c=>c.el===from);dish.rot=cc?cc.rot:-.5;dish.vel=0;dish.hold=performance.now()+700;paintToggle()}
 const card=from&&from.classList.contains('card')?from:null;openWin(dishDlg,from,card?{card,media:card.querySelector('.media.photo img')||card.querySelector('.media canvas')||card.querySelector('.media img'),target:$('#view'),land:mr=>plateLanding(card,mr),live:$('#dCanvas'),plate:back=>platePair(card,back),scroller:$('#dish .sheet')}:null);if(live)fit(dR,dCam,$('#view'));seg($('#side .seg'),false);seg($('#vseg'),false);stagger($('#side').children);dSheet.scrollTop=0;dbReset();dbMeasure();dishScroll();factsIn()}
@@ -607,7 +607,7 @@ introEnd.then(()=>setTimeout(()=>idleP().then(warm),300))}
 
 /* top bar: mark the section in view (a line 40% down the screen), drawing a zigzag under its link sized to the bold text */
 {const links=[...document.querySelectorAll('header nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
-const zig=a=>{const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(!w)return;let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
+const zig=a=>{const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(w<=0)return;/* hidden on phones */let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
 const n=Math.max(2,Math.round(w/6)),st=w/n;let d='M0 4.5';for(let i=1;i<=n;i++)d+=` L${(i*st).toFixed(1)} ${i%2?1.5:4.5}`;sv.setAttribute('width',w);sv.setAttribute('viewBox',`0 0 ${w} 6`);sv.firstChild.setAttribute('d',d)};
 const draw=()=>links.forEach(zig);(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);addEventListener('resize',draw);
 const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);let cur=null;
@@ -654,3 +654,23 @@ $('#sFoot').innerHTML='<div class="tot"><span>'+n+(n===1?' plate':' plates')+'</
 $('#sAdd').onclick=()=>{for(const l of lines){const c=cart.find(x=>same(x,l.id,l.o,''));if(c)c.q=Math.min(20,c.q+l.q);else cart.push({...l})}save();
 sh.addEventListener('close',()=>requestAnimationFrame(()=>openCart()),{once:true});closeWin(sh)};
 later(()=>{openWin(sh,null,null);stagger([...$('#sBody').children,...$('#sFoot').children])})}}
+
+/* ---------- theme: light or dark, the visitor's choice kept; the page crossfades between them ---------- */
+{const H=document.documentElement,meta=document.querySelector('meta[name=theme-color]');
+const paint=t=>{$('#themeBtn').setAttribute('aria-label',t==='dark'?'Switch to light mode':'Switch to dark mode');document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeSet===t))};
+const setTheme=t=>{if(H.dataset.theme===t)return;try{localStorage.setItem('bd-theme',t)}catch(e){}const go=()=>{H.dataset.theme=t;if(meta)meta.content=t==='dark'?'#141312':'#f8f6f3';paint(t)};if(document.startViewTransition&&!still)document.startViewTransition(go);else go()};
+paint(H.dataset.theme||'light');$('#themeBtn').onclick=()=>setTheme(H.dataset.theme==='dark'?'light':'dark');
+document.querySelectorAll('[data-theme-set]').forEach(b=>b.onclick=()=>setTheme(b.dataset.themeSet));
+/* follow the phone's setting while the visitor hasn't chosen */
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>{try{if(localStorage.getItem('bd-theme'))return}catch(_){}H.dataset.theme=e.matches?'dark':'light';paint(H.dataset.theme)})}
+
+/* ---------- phones: the chopsticks menu. The button's own circle grows into the panel (clip from its rect), links rise in ---------- */
+{const btn=$('#mnav'),pn=$('#mpanel');let anim=null;
+const rectClip=()=>{const b=btn.getBoundingClientRect(),p=pn.getBoundingClientRect();return 'inset(0px '+(p.right-b.right)+'px '+(p.height-b.height)+'px '+(b.left-p.left)+'px round 22px)'};/* the panel opens under the bar, so it grows from a button-sized pill on its top edge, right under the chopsticks */
+const open=()=>{if(anim)anim.cancel();pn.hidden=false;btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-label','Close menu');
+if(!still){anim=pn.animate([{clipPath:rectClip()},{clipPath:'inset(0 0 0 0 round 30px)'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'});[...pn.querySelectorAll('nav a,.mtheme')].forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(10px)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:120+i*60,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}))}};
+const close=()=>{if(pn.hidden)return;btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label','Open menu');if(still){pn.hidden=true;return}
+if(anim)anim.cancel();anim=pn.animate([{clipPath:'inset(0 0 0 0 round 30px)'},{clipPath:rectClip()}],{duration:260,easing:'cubic-bezier(.4,0,.6,1)'});anim.onfinish=()=>{pn.hidden=true;anim=null}};
+btn.onclick=()=>pn.hidden?open():close();
+pn.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();close();setTimeout(()=>{const h=a.getAttribute('href');scrollToTarget(h==='#top'?null:document.querySelector(h))},200)}});
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('pointerdown',e=>{if(!pn.hidden&&!pn.contains(e.target)&&!btn.contains(e.target))close()})}
