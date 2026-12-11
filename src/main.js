@@ -548,7 +548,7 @@ const w=cache.pack[k];if(w&&w.userData.bagReady&&!w.userData.used){w.userData.us
 const m=shared(l.id,o),ls=b.userData.layers||[];m.userData.layers=ls.map(x=>({...x,obj:m.children[b.children.indexOf(x.obj)]})).filter(x=>x.obj);return m};
 /* ahead of Pack my order: the bag, then every ordered plate built and prepared in the bag's graphics context, a piece at a time while the page is calm */
 let packW=null;function warmPack(){if(!gl||packW)return;packW=(async()=>{try{await idleP();await prepBag();for(const l of cart.slice(0,8)){await idleP();const m=await modelForAsync('pack',l.id,l.o||'',true);await bag.warm(m)}}catch(e){}finally{packW=null}})()}
-let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
+let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B,idleP);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
 receipt();packDlg.classList.remove('sealed','nogl','out');packDlg.classList.add('scene');

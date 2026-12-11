@@ -36,12 +36,15 @@ function stickerTex() {
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
 const inOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 
-export async function createBag(canvas, base) {
+/* `wait` is a pause until the page is calm (main.js passes idleP: idle and no tap, scroll or key for a moment). Setting the
+   bag up is split into short steps with these pauses between them: in one go it held the phone for well over a second, so
+   a tap on the order pill made just after adding a dish did nothing until it had finished */
+export async function createBag(canvas, base, wait = () => new Promise(r => setTimeout(r, 0))) {
   const scene = stageScene(), cam = new THREE.PerspectiveCamera(27, 1, .1, 60);
   const r = renderer(canvas, scene, cam);
   const draco = new DRACOLoader(); draco.setDecoderPath(base + 'draco/');
   const gl = new GLTFLoader(); gl.setDRACOLoader(draco);
-  const gltf = await gl.loadAsync(base + 'models/bag.glb'); draco.dispose();
+  const gltf = await gl.loadAsync(base + 'models/bag.glb'); draco.dispose(); await wait();
   /* a pivot at the base, so the bag squashes against the ground rather than about its middle */
   const pivot = new THREE.Group(); scene.add(pivot); const bag = gltf.scene; pivot.add(bag);
   const body = bag.getObjectByName('Bag'), top = bag.getObjectByName('Top'), print = bag.getObjectByName('Print');
@@ -62,6 +65,15 @@ export async function createBag(canvas, base) {
     for (let i = 0; i < p.count; i++) { if (p.getY(i) < lo + .004) continue; const q = near(Math.atan2(p.getZ(i) - cz, p.getX(i) - cx)); p.setX(i, q[0] + (p.getX(i) - q[0]) * .35); p.setZ(i, q[1] + (p.getZ(i) - q[1]) * .35) }
     p.needsUpdate = true; top.geometry.computeBoundingBox(); top.geometry.computeBoundingSphere(); }
   if (top.material.normalScale) top.material.normalScale.set(.4, .4);
+  await wait();
+  /* phones: the bag fills only a corner of a small screen, so its 2048 px paper maps are halved (1024). Uploading one full
+     map to the graphics card took about 0.3 s even on a desktop, long enough to swallow a tap */
+  if (matchMedia('(max-width: 620px), (pointer: coarse)').matches) {
+    const maps = new Set(); for (const m of [body, top]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m.material[k]) maps.add(m.material[k]);
+    for (const t of maps) { const im = t.image; if (!im || !im.width || im.width <= 1024) continue; await wait();
+      const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      t.image = c; t.needsUpdate = true; if (im.close) im.close(); }
+  }
 
   /* stand it on the ground, centred; frame the camera on the open bag, a little from above to see in */
   const box = new THREE.Box3().setFromObject(bag), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -143,11 +155,12 @@ export async function createBag(canvas, base) {
     }
     sp.needsUpdate = true; sg.computeVertexNormals(); sg.computeBoundingSphere();
   };
-  lay(U1, 0, 0);
+  lay(U1, 0, 0); await wait();
   /* printed face out; its back is the plain backing paper (seen while it is still held off the bag) */
   const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(), transparent: true, depthWrite: false, roughness: .6, clearcoat: .15, clearcoatRoughness: .5, envMapIntensity: .25, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.FrontSide }));
   const backing = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xece6da, alphaMap: discAlpha(), transparent: true, depthWrite: false, roughness: .8, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.BackSide }));
   sticker.castShadow = backing.castShadow = false; sticker.receiveShadow = backing.receiveShadow = true;
+  await wait();
   const hold = new THREE.Group(); hold.position.set(px, py, pz); hold.add(sticker, backing); top.add(hold); hold.visible = false;
   let laid = -1;
   const stickAt = k => {
@@ -226,9 +239,9 @@ export async function createBag(canvas, base) {
   }
   shape();
   /* prepare the shaders and upload the paper textures now (this runs in the background, ahead of Pack my order) */
-  const idle = () => new Promise(res => (window.requestIdleCallback || setTimeout)(res, { timeout: 400 }));
+  await wait(); const idle = wait;
   /* the sticker, chopsticks and napkins are prepared too (compiling skips hidden things), then one frame is drawn so every buffer is already on the graphics card */
-  const ex = extras(); hold.visible = true; inside.add(ex.sticks, ex.napkins);
+  const ex = extras(); await wait(); hold.visible = true; inside.add(ex.sticks, ex.napkins);
   try { await (r.compileAsync ? r.compileAsync(scene, cam) : r.compile(scene, cam)); for (const m of [body, top, print]) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m.material[k]) { await idle(); r.initTexture(m.material[k]); } await idle(); r.draw(); } catch (e) {} finally { inside.remove(ex.sticks, ex.napkins); hold.visible = false; }
   const small = matchMedia('(max-width: 620px), (pointer: coarse)');
   return {

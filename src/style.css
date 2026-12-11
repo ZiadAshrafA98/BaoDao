@@ -4,7 +4,7 @@
            Brand red only for actions and the brush-lettered names. Orange #b64400 marks "Chef recommends".
    TYPE: Onest at Apple weights (600 headlines, tight tracking), Zhi Mang Xing for the Chinese names.
    Light mode only. */
-:root{color-scheme:light;
+:root{color-scheme:only light;
 --bg:#f8f6f3;--card:#f0ebe8;--sheet:#fcfbf9;--ink:#1d1d1f;--ink2:#433f3e;--mute:#706a68;--line:#ddd5d1;--soft:#f3eeeb;--fill:#e8e1de;
 --red:#d0101e;--redh:#b80d1a;--new:#b64400;--focus:#0071e3;
 --r-tile:28px;--r-ctl:12px;--ease:cubic-bezier(.28,.11,.32,1);
