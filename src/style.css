@@ -43,6 +43,10 @@ nav a{color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:99px
 .picker button::after{content:"";position:absolute;inset:-5px;border-radius:50%;box-shadow:0 0 0 2px transparent;transition:box-shadow .25s var(--ease)}
 .picker button:hover{transform:scale(1.06)}
 .picker button[aria-pressed=true]::after{box-shadow:0 0 0 2px var(--ink)}
+/* a tapped plate still being made: its ring turns as an arc until the plate slides in */
+.picker button.ld::after{box-shadow:none;border:2px solid rgb(29 29 31/.14);border-top-color:var(--ink);inset:-6px;animation:pkspin .7s linear infinite}
+@keyframes pkspin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.picker button.ld::after{animation:none;border-color:var(--ink);opacity:.5}}
 .picker button:focus-visible{outline:0}.picker button:focus-visible::after{box-shadow:0 0 0 3px var(--focus)}
 .hero .pickname{margin:18px auto 0;max-width:none;color:var(--ink);font-size:17px;display:flex;gap:10px;justify-content:center;align-items:baseline}
 .pickname b{font-weight:600;font-size:21px;letter-spacing:-.02em}

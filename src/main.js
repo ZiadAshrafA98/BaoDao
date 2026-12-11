@@ -47,20 +47,16 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opt=(id,k)=>(byId[id].opts||[]).find(o=>o.k===k);
 const defOpt=id=>byId[id].opts?byId[id].opts[0].k:'';
 
-/* drag turns the plate. With `sw` (the hero), a touch that starts beside the plate swipes to the next or previous dish instead */
-function spinner(el,o,sw){let down=null;o.vel=0;
-el.addEventListener('pointerdown',e=>{const s=!!sw&&e.pointerType!=='mouse'&&!sw.on(e.clientX);down={x:e.clientX,rot:o.rot,sw:s,lx:e.clientX,lt:performance.now(),v:0};if(s)sw.start();try{el.setPointerCapture(e.pointerId)}catch(_){}});
-el.addEventListener('pointermove',e=>{if(!down)return;if(down.sw){const n=performance.now(),dt=Math.max(1,n-down.lt);down.v=down.v*.6+(e.clientX-down.lx)/dt*.4;down.lx=e.clientX;down.lt=n;sw.move(e.clientX-down.x);return}
-o.rot=down.rot+(e.clientX-down.x)*.012;o.vel=e.movementX*.012;o.held=true});
-/* a scroll taking over (pointercancel) never counts as a swipe: the plate springs back */
-const up=(e,ok)=>{if(!down)return;const d=down;down=null;o.held=false;if(d.sw)sw.end(ok?e.clientX-d.x:0,ok&&performance.now()-d.lt<120?d.v:0)};
-el.addEventListener('pointerup',e=>up(e,true));el.addEventListener('pointercancel',e=>up(e,false))}
+function spinner(el,o){let down=null;o.vel=0;
+el.addEventListener('pointerdown',e=>{down={x:e.clientX,rot:o.rot};el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',e=>{if(!down)return;o.rot=down.rot+(e.clientX-down.x)*.012;o.vel=e.movementX*.012;o.held=true});
+const up=()=>{down=null;o.held=false};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
 let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webgl2')}catch(e){gl=false}
 
 /* ---------- 3D ----------
    Each view keeps one model per dish and reuses it. They used to be rebuilt on every filter
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
-const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null,sw:0,ox:0,swiping:false};let heroR,heroS,heroCam,heroModel;
+const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
 const cache={hero:{},card:{},dish:{},base:{},pack:{}};
 /* a plate is built once and shared: the hero and the menu card each get a light copy (same geometry and materials)
    instead of building it again; the dish window keeps its own, since it lifts the pieces and fades their shadows */
@@ -79,7 +75,7 @@ const idleP=()=>new Promise(r=>{const f=()=>{const n=performance.now(),w=Math.ma
    hero's or the cards' scene could let a frame be drawn with two plates in it. One material, then one texture, per step,
    then one unseen draw with shadows so their shaders exist too; each step waits for a calm moment (bg) or the next frame */
 let CS=null;const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
-async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;const core=heroR.core,wait=bg?idleP:nextFrame;if(!CS){CS=stageScene();CS.environment=heroS.environment}
+async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;let t0=performance.now();/* when someone is waiting, several steps share a frame (up to 10 ms) */const core=heroR.core,wait=bg?idleP:()=>performance.now()-t0<10?Promise.resolve():nextFrame().then(()=>{t0=performance.now()});if(!CS){CS=stageScene();CS.environment=heroS.environment}
 const meshes=[],tx=new Set();m.traverse(o=>{if(o.isMesh)meshes.push(o);if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});
 const groups=new Map();for(const o of meshes){const k=[].concat(o.material).map(x=>x.uuid).join()+(o.isInstancedMesh?'i':'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
 const vis=meshes.map(o=>o.visible),par=m.parent;
@@ -100,22 +96,14 @@ if(view==='dish')return cache.dish[k]=m;if(!cache.base[k])cache.base[k]=m;return
 /* a plate not built yet (tapped in the first seconds) is built and readied on the graphics card first, then slides in:
    building it inside the tap stalled the frame and the plate popped in mid-slide */
 let heroWant=null;
-/* phones: swiping beside the hero plate moves through the dishes like a carousel. The plate follows the finger (with resistance
-   at the first and last dish), and a swipe past 70px or a quick flick slides the next plate in from that side; otherwise it springs back */
-const heroIds=()=>D.filter(d=>d.model).map(d=>d.id);
-const heroSwipe={
-on(x){if(!heroModel||hero.slide>0)return true;const r=plateRect(heroModel,heroCam,heroR.domElement);return Math.abs(x-(r.left+r.width/2))<r.width*.36},
-start(){hero.swiping=true;hold(1200)},
-move(dx){const ids=heroIds(),i=ids.indexOf(heroWant||hero.id),end=(dx>0&&i<=0)||(dx<0&&i>=ids.length-1),d=heroCam.position.distanceTo(heroCam.userData.target),u=2*Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d/heroR.domElement.clientHeight;
-hero.sw=end?Math.sign(dx)*Math.pow(Math.abs(dx),.7)*u*.5:dx*u},
-end(dx,v){hero.swiping=false;const ids=heroIds(),i=ids.indexOf(heroWant||hero.id),go=Math.abs(dx)>70||(Math.abs(v)>.35&&Math.abs(dx)>16),j=i+(dx<0?1:-1);
-if(go&&j>=0&&j<ids.length)setHero(ids[j])}};
-async function readyHero(id){const m=await modelForAsync('hero',id);return warmGPU(m,heroCam,false)}
-function setHero(id){hold(1700);if(gl&&!cache.hero[id+'|']&&!cache.base[id+'|']){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
-readyHero(id).then(()=>{if(heroWant===id){heroWant=null;setHero(id)}},()=>{if(heroWant===id)heroWant=null});return}heroWant=null;const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
+/* a tapped plate is built in 12 ms slices (the visitor is waiting for it; nothing else is moving) */
+const heroP={};function readyHero(id){return heroP[id]||(heroP[id]=modelForAsync('hero',id,'',false,12).then(m=>warmGPU(m,heroCam,false)).finally(()=>delete heroP[id]))}
+const heroLd=id=>document.querySelectorAll('#picker button').forEach(b=>b.classList.toggle('ld',b.dataset.id===id));
+function setHero(id){hold(1700);if(gl&&!cache.hero[id+'|']&&!cache.base[id+'|']){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));heroLd(id);
+readyHero(id).then(()=>{if(heroWant===id){heroWant=null;setHero(id)}},()=>{if(heroWant===id){heroWant=null;heroLd(null)}});return}heroWant=null;heroLd(null);const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
 if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
 /* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
-if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1;hero.ox=hero.sw;hero.sw=0}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
+if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
 heroModel=next;heroModel.position.x=0;/* the bowl is taller and narrower than the plates, so it read as sitting higher: bring it a little forward to line up */heroModel.position.z=id==='hotcracker'?.5:0;heroS.add(heroModel)}
 /* the hero's words: Chinese name, English name, description, then the price. Each has a fixed one-line (or two-line) box,
    so nothing reflows. On a change the old words slide out toward the leaving plate and the new ones in with the new plate;
@@ -146,7 +134,7 @@ function explodeTowards(to){ex.from=explodeT;ex.t0=performance.now();explodeTo=t
 const labelsEl=()=>document.getElementById('labels');
 function initGL(){
 heroS=stageScene();heroCam=new THREE.PerspectiveCamera(28,1,.1,50);heroCam.position.set(0,3.3,5.2);heroCam.lookAt(0,.08,0);heroCam.userData={base:heroCam.position.clone(),target:new THREE.Vector3(0,.08,0),minAspect:1.55};
-heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);{/* compile the shadow and lit programs now, inside the start-up block, not on the first visible frame */const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);heroR.render(heroS,heroCam);heroS.remove(w);w.geometry.dispose();w.material.dispose()}spinner(document.getElementById('heroCanvas'),hero,heroSwipe);
+heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);{/* compile the shadow and lit programs now, inside the start-up block, not on the first visible frame */const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);heroR.render(heroS,heroCam);heroS.remove(w);w.geometry.dispose();w.material.dispose()}spinner(document.getElementById('heroCanvas'),hero);
 new ResizeObserver(()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1);heroR.draw()}).observe(document.getElementById('heroStage'));
 cardS=stageScene();cardCam=new THREE.PerspectiveCamera(27,CW/CH,.1,50);cardCam.position.set(0,3.5,5.5);cardCam.lookAt(0,.2,0);
 dS=stageScene();dCam=new THREE.PerspectiveCamera(30,1,.1,50);dCam.userData.minAspect=1.2}
@@ -161,8 +149,7 @@ let last=performance.now(),heroVisible=true;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
-if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=hero.ox*(1-e)-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null;hero.ox=0}}}
-/* a swipe that did not go far enough springs back; while the finger is down the plate follows it */else{if(!hero.swiping&&hero.sw){hero.sw*=Math.exp(-dt*12);if(Math.abs(hero.sw)<.002)hero.sw=0}heroModel.position.x=hero.sw}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||hero.swiping||hero.sw!==0||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw(busy||hero.f%8===1)}
+if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw(busy||hero.f%8===1)}
 if(cardR)for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);
 c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(cardR.domElement,0,0);if(!c.shown){c.shown=1;c.ctx.canvas.classList.add('on')}break}
 if(dishDlg.open&&dModel&&!dPhoto&&dR){const k=Math.min(1,(now-ex.t0)/ex.ms);explodeT=ex.from+(explodeTo-ex.from)*inOut(k);if(!dish.held&&now>dish.hold){dish.rot+=reduce?0:dt*.18+dish.vel;dish.vel*=.92}dModel.rotation.y=dish.rot;
@@ -225,6 +212,8 @@ function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;blurSwap(lab,txt)
 
 /* hero: dishes with a 3D plate */
 $('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'" title="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
+/* the plate starts building as the finger goes down (or the mouse comes over it), a little before the click */
+if(gl)for(const ev of ['pointerdown','pointerover'])$('#picker').addEventListener(ev,e=>{const b=e.target.closest('button');if(b&&heroR&&!cache.hero[b.dataset.id+'|']&&!cache.base[b.dataset.id+'|'])readyHero(b.dataset.id).catch(()=>{})});
 $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);
 $('#heroAdd').onclick=e=>{addItem(hero.id,defOpt(hero.id),1);confirmBtn(e.currentTarget,'Added')};$('#heroMore').onclick=e=>openDish(hero.id,true,e.currentTarget);
 
@@ -612,9 +601,9 @@ cartDlg.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)
 /* modelled dishes load after the page is up; swap them in where they are showing */
 if(gl)introEnd.then(()=>preload(B)).then(ids=>{if(!ids.length)return;modelGen++;for(const v of Object.values(cache))for(const k in v)if(ids.includes(k.split('|')[0]))delete v[k];for(const id of ids)modelForAsync('hero',id).then(m=>prep(heroR,heroS,heroCam,m)).then(()=>{if(hero.id===id)setHero(id)}).catch(()=>{});/* the cards keep their places; only their plates are swapped, built again in idle time */for(const c of cards)if(ids.includes(c.id)&&c.model){c.model=null;c.dirty=true}warmCards()});
 /* the other hero plates are built and prepared on the graphics card in idle moments, one at a time, so picking one never stalls */
-if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id);
+if(gl){const idle=window.requestIdleCallback||(f=>setTimeout(f,200));const q=D.filter(d=>d.model).map(d=>d.id).filter(id=>id!=='yuxiang');
 const warm=()=>{const id=q.shift();if(!id)return;modelForAsync('hero',id,'',true).then(m=>m!==heroModel&&m!==hero.out?prep(heroR,heroS,heroCam,m):m).catch(()=>{}).finally(()=>idleP().then(warm))};
-introEnd.then(()=>setTimeout(()=>idleP().then(warm),2500))}
+introEnd.then(()=>setTimeout(()=>idleP().then(warm),300))}
 
 /* top bar: mark the section in view (a line 40% down the screen), drawing a zigzag under its link sized to the bold text */
 {const links=[...document.querySelectorAll('header nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';

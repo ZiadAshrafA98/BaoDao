@@ -454,9 +454,9 @@ let gate=null;export function setGate(f){gate=f}
 export function buildAsync(id,opt,slice=6,bg=false){
 /* a build already under way is not rushed through in one go (that held up a frame): it carries on in slices, no longer
    waiting for calm moments, and this one starts when it is done */
-if(pending){const q=pending;q.bg=false;return q.done.then(()=>buildAsync(id,opt,slice,bg))}
-let res;const done=new Promise(r=>res=r),p={g:buildG(id,opt),res,bg,done};pending=p;
-const step=()=>{if(pending!==p)return;if(p.bg&&gate&&!gate()){setTimeout(step,120);return}DEAD=performance.now()+slice;let r;try{r=p.g.next()}catch(e){DEAD=Infinity;pending=null;throw e}DEAD=Infinity;if(r.done){pending=null;res(r.value)}else requestAnimationFrame(()=>setTimeout(step,0))};step();return done}
+if(pending){const q=pending;q.bg=false;q.slice=Math.max(q.slice,slice);/* the same plate already being built (in the background, say): wait for that one, never build it twice */if(q.key===id+'|'+opt)return q.done;return q.done.then(()=>buildAsync(id,opt,slice,bg))}
+let res;const done=new Promise(r=>res=r),p={g:buildG(id,opt),res,bg,done,slice,key:id+'|'+opt};pending=p;
+const step=()=>{if(pending!==p)return;if(p.bg&&gate&&!gate()){setTimeout(step,120);return}DEAD=performance.now()+p.slice;let r;try{r=p.g.next()}catch(e){DEAD=Infinity;pending=null;throw e}DEAD=Infinity;if(r.done){pending=null;res(r.value)}else requestAnimationFrame(()=>setTimeout(step,0))};step();return done}
 
 /* ---------- lighting and renderer ---------- */
 let HDRTEX;
