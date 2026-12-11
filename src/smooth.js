@@ -6,7 +6,10 @@ import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import {still} from './motion.js';
 
-export const lenis = still ? null : new Lenis({
+/* desktop only (a mouse or trackpad): phones and tablets keep their own scrolling, and their in-page links glide with the
+   browser's own smooth scrolling (CSS scroll-behavior) */
+const desk = matchMedia('(hover: hover) and (pointer: fine)').matches;
+export const lenis = still || !desk ? null : new Lenis({
   autoRaf: true,
   lerp: 0.1,
   smoothWheel: true,
@@ -17,7 +20,7 @@ export const lenis = still ? null : new Lenis({
 
 /* scroll the page to an element (or the top); Lenis itself honours the page's scroll-padding-top, so it lands below the fixed header */
 export function scrollToTarget(el) {
-  if (!lenis) { if (el) el.scrollIntoView(); else scrollTo({top: 0}); return }
+  if (!lenis) { if (el) el.scrollIntoView({behavior: still ? 'auto' : 'smooth'}); else scrollTo({top: 0, behavior: still ? 'auto' : 'smooth'}); return }
   lenis.scrollTo(el || 0, {duration: 1.1});
 }
 
