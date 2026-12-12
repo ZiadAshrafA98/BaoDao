@@ -825,7 +825,7 @@ dialog.m-hide>.m-ghost{opacity:1;transition:none}
 @media(min-width:621px){
 /* nothing in the bar changes size while scrolling (that re-laid out the page every frame): the island is a layer behind
    the bar whose sides draw in and whose opacity rises, and the brand and order button slide inward with it */
-header{--hp:0;transition:--hp .3s var(--out)}
+header{--hp:0;transition:--hp .62s cubic-bezier(.22,1,.36,1)}header.sh{--hp:1}
 .bar{--in:calc(var(--inmax,0px) * var(--hp));max-width:1208px;height:60px;padding:0 14px;position:relative;isolation:isolate;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .bar::before{content:"";position:absolute;z-index:-1;top:2px;bottom:2px;left:var(--in);right:var(--in);border-radius:99px;opacity:var(--hp);
 background:rgb(252 251 249/.8);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 0 0 1px rgb(60 30 20/.07),0 10px 28px -16px rgb(60 30 20/.28)}
@@ -955,7 +955,7 @@ html.lenis{scroll-behavior:auto}
    #ff5c63 (6.2:1); red buttons keep #d0101e with white text (5.6:1). Plates stay white; their stages go charcoal. */
 html[data-theme=dark]{color-scheme:dark;--onink:#141312;--fillh:#3a3633;--inkh:#fff;--glassh:#3a3633;--bg:#141312;--card:#1f1d1b;--sheet:#232120;--ink:#f3f0eb;--ink2:#d9d3cc;--mute:#a8a29b;--line:#3a3633;--soft:#1b1918;--fill:#2e2a28;--red:#d0101e;--redh:#e3202d;--redt:#ff5c63;--new:#ff9a4d;--focus:#4da3ff}
 html[data-theme=dark] body{background:var(--bg);color:var(--ink)}
-html[data-theme=dark] header{background:rgb(20 19 18/.78);border-color:rgb(255 255 255/.06)}
+html[data-theme=dark] header{background:none;border-color:transparent}
 html[data-theme=dark] .bar::before{background:rgb(35 33 32/.8);box-shadow:0 0 0 1px rgb(255 255 255/.06),0 10px 28px -16px rgb(0 0 0/.6)}@media(max-width:620px){html[data-theme=dark] .bar{background:rgb(35 33 32/.8)}}
 html[data-theme=dark] .cartbtn,html[data-theme=dark] .plus{background:#f3f0eb;color:#141312}
 
@@ -1122,3 +1122,9 @@ transition:opacity .18s var(--out),translate .32s cubic-bezier(.22,1,.36,1)}
 #heroAdd{will-change:auto}#heroAdd .bl{white-space:nowrap}
 /* phones and tablets: the hint sits up in the empty space under the plate, well clear of the thumbnails and the selected ring */
 @media(max-width:1023px){html .hero .hturn{bottom:-4px}html .hero .stage{margin-bottom:22px}}
+
+/* behind the bar: no hard band, just the page colour fading out below it, there only once the page is scrolled */
+header::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(100% + 36px);z-index:-1;pointer-events:none;opacity:0;transition:opacity .5s cubic-bezier(.22,1,.36,1);
+background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 82%,transparent) 30%,color-mix(in srgb,var(--bg) 40%,transparent) 62%,transparent 100%)}
+header.sh::before{opacity:1}
+@media(prefers-reduced-motion:reduce){header::before{transition:none}}

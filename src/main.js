@@ -649,8 +649,9 @@ const mark=()=>{const y=innerHeight*.4;let on=null;for(const s of secs){const r=
 let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()})},{passive:true});mark()}
 
 /* the top bar forms as the page scrolls: at the very top it is just the brand, links and order button on the page;
-   over the first stretch of scroll a frosted island gathers around them (see --hp in style.css) and melts back on the way up */
-{const hd=document.querySelector('header');let qd=0;const hp=()=>{qd=0;hd.style.setProperty('--hp',Math.min(1,Math.max(0,(scrollY-6)/150)).toFixed(3))};
+   once the page is scrolled a frosted island gathers around them in one eased move (see --hp in style.css) and melts back near the top */
+{const hd=document.querySelector('header');/* one eased change, not scrubbed by the wheel: past 40px it gathers, back within 12px of the top it melts (the gap stops it flickering at the edge) */
+let qd=0;const hp=()=>{qd=0;const y=scrollY,on=hd.classList.contains('sh');if(!on&&y>40)hd.classList.add('sh');else if(on&&y<12)hd.classList.remove('sh')};
 addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp();
 /* how far the island may draw in: the room between the centred links and whatever is beside them, less a little air (offsetLeft ignores transforms; the links are pulled back by half their width) */
 const bar=hd.querySelector('.bar'),nv=bar.querySelector('nav'),br=bar.querySelector('.brand'),rt=bar.querySelector('.themebtn')||bar.querySelector('.cartbtn');
