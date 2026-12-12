@@ -210,8 +210,10 @@ let packT=0;
 let tt,th;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);clearTimeout(th);try{if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch(e){}t.classList.remove('on');void t.offsetWidth;t.classList.add('on');tt=setTimeout(()=>{t.classList.remove('on');th=setTimeout(()=>{try{t.hidePopover()}catch(e){}},400)},1900)}
 /* a button that sizes to its words glides to the new width instead of snapping when the old words leave */
 const mctx=document.createElement('canvas').getContext('2d');
+/* the computed `font` shorthand comes back empty when a longhand can't be folded into it, so build it from its parts */
+const fontOf=f=>`${f.fontStyle} ${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
 function glideW(b,lab,txt){const ps=b.parentElement&&getComputedStyle(b.parentElement);if(still||!ps||ps.display!=='flex'||!b.offsetParent){blurSwap(lab,txt);return}
-const f=getComputedStyle(lab);mctx.font=f.font;try{mctx.letterSpacing=f.letterSpacing}catch(e){}
+const f=getComputedStyle(lab);mctx.font=fontOf(f);try{mctx.letterSpacing=f.letterSpacing}catch(e){}
 const from=lab.dataset.t??lab.textContent,w0=b.getBoundingClientRect().width,w1=Math.max(parseFloat(getComputedStyle(b).minWidth)||0,w0+mctx.measureText(txt).width-mctx.measureText(from).width);
 blurSwap(lab,txt);b.getAnimations().forEach(a=>a.id==='gw'&&a.cancel());b.style.width=w1+'px';
 const a=b.animate([{width:w0+'px'},{width:w1+'px'}],{duration:380,easing:'cubic-bezier(.28,.11,.32,1)'});a.id='gw';
@@ -444,7 +446,12 @@ function showModel(apart){if(dModel)dS.remove(dModel);dModel=modelFor('dish',cur
 labelsEl().innerHTML=dModel.userData.layers.map(l=>'<div class="lab" style="opacity:0"><i style="background:'+l.color+'"></i>'+esc(l.name)+'</div>').join('')}
 let dPhoto=false;function setView(p,anim){dPhoto=p;const v=$('#view');if(!anim){v.classList.add('snap');requestAnimationFrame(()=>requestAnimationFrame(()=>v.classList.remove('snap')))}v.classList.toggle('isphoto',p);document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='photo')===p));seg($('#vseg'),anim)}
 $('#vseg').onclick=e=>{const b=e.target.closest('button');if(b&&b.getAttribute('aria-pressed')!=='true')setView(b.dataset.v==='photo',true)};
-function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo);b.setAttribute('aria-pressed',!!explodeTo)}
+/* both labels share one grid cell, so the cell is sized to the visible one; the width glides between them */
+function paintToggle(){const b=$('#explode');b.classList.toggle('on',!!explodeTo);b.setAttribute('aria-pressed',!!explodeTo);
+sizeTl()}
+/* layout width (the window's opening zoom doesn't skew it); measured again whenever a label first gets a size, e.g. once the 3D view shows */
+function sizeTl(){const tl=$('#explode .tl'),sp=tl&&tl.querySelector(explodeTo?'.b':'.a');if(sp&&sp.offsetWidth)tl.style.width=sp.offsetWidth+1+'px'}
+if(window.ResizeObserver){const ro=new ResizeObserver(sizeTl);document.querySelectorAll('#explode .tl>*').forEach(e=>ro.observe(e))}
 $('#explode').onclick=()=>{explodeTowards(explodeTo?0:1);paintToggle()};
 function paintAdd(){tick($('#dQ'),cur.q);tick($('#dAddP'),egp(unit(cur)*cur.q));const lo=$('#side [data-q="-1"]'),hi=$('#side [data-q="1"]');if(lo)lo.disabled=cur.q<=1;if(hi)hi.disabled=cur.q>=20}
 wireWin(dishDlg);
