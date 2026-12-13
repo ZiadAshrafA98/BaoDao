@@ -1265,3 +1265,14 @@ html.tt header::before{display:none}
 html.tt .bar::before{opacity:min(1,calc(var(--hp) * 2.5))}
 html.tt[data-theme=dark] .bar::before{background:rgb(35 33 32/.92)}
 html.tt .hero>:not(.stage){position:relative;z-index:1}
+/* phone menu: the section you are in gets the same red zigzag under its English label (drawn in each time the menu
+   opens), and the label turns red. The desktop link rules (bold copy, crossfade) do not apply here. */
+.mpanel nav a::before{content:none}
+.mpanel nav a>span{opacity:1;font-weight:inherit;transition:none}
+.mpanel .mtx{position:relative;transition:color .3s var(--out)}
+.mpanel nav a[aria-current] .mtx{color:var(--redt)}
+.mpanel .zz{position:absolute;left:0;bottom:-7px;transform:none;height:6px;overflow:visible;pointer-events:none}
+.mpanel .zz path{fill:none;stroke:var(--redt);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0;transition:none}
+.mpanel nav a[aria-current] .zz path{opacity:1;animation:mzz .55s cubic-bezier(.4,0,.2,1) .22s both}
+@keyframes mzz{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.mpanel nav a[aria-current] .zz path{animation:none;stroke-dashoffset:0}}

@@ -1,0 +1,15 @@
+# Test branch only: after each push here, re-run the Pages workflow on main, which builds this branch into /BaoDao/test/
+# beside the live site (the live site is built from main as always).
+name: Refresh the test preview
+on:
+  push:
+    branches: [test/turntable]
+permissions:
+  actions: write
+jobs:
+  kick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
