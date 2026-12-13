@@ -108,16 +108,24 @@ export function turntable({r: rend, scene, cam, canvas, stage, ids, get, onPick,
   /* the canvas runs from the top of the page to just under the thumbnails and from a little left of the stage to the edge
      of the screen, so the table is never cut inside the page: it melts out under the top bar and under the thumbnails */
   const picker = document.getElementById('picker');
+  const wideQ = matchMedia('(min-width:1024px)');
   function layout() {
-    const sr = stage.getBoundingClientRect(), pr0 = picker.getBoundingClientRect(), vw = document.documentElement.clientWidth, L = -60;
-    const T = -Math.round(sr.top + scrollY), w = Math.round(vw - sr.left - L), h = Math.round(pr0.bottom - sr.top - T + 34);
-    const fadeTop = 118, fadeFrom = Math.round(pr0.top - sr.top - T - 30);
+    const sr = stage.getBoundingClientRect(), pr0 = picker.getBoundingClientRect(), vw = document.documentElement.clientWidth, wide = wideQ.matches;
+    const L = wide ? -60 : -Math.round(sr.left), T = -Math.round(sr.top + scrollY), w = Math.round(vw - sr.left - L), h = Math.round(pr0.bottom - sr.top - T + 34);
+    const py = y => y - sr.top - T;   // a page position (from getBoundingClientRect) in canvas pixels
+    /* one column: the plate sits in the middle of the room between the words above the stage and the thumbnails, and the
+       picture is fully hidden behind the title so the words keep their contrast */
+    let prev = stage.previousElementSibling; while (prev && !prev.getClientRects().length) prev = prev.previousElementSibling;
+    const above = prev ? prev.getBoundingClientRect().bottom : sr.top;
+    const fadeTop = wide ? 118 : Math.round(py(above) + 36), clearTop = wide ? 0 : Math.round(py(above) - 6), fadeFrom = Math.round(py(pr0.top) - 30);
     Object.assign(canvas.style, {position: 'absolute', left: L + 'px', top: T + 'px', width: w + 'px', height: h + 'px'});
-    const mask = `linear-gradient(to bottom,transparent 0,#000 ${fadeTop}px,#000 ${fadeFrom}px,transparent ${h}px)`;
+    const mask = `linear-gradient(to bottom,transparent ${clearTop}px,#000 ${fadeTop}px,#000 ${fadeFrom}px,transparent ${h}px)`;
     canvas.style.webkitMaskImage = canvas.style.maskImage = mask;
     const pr = Math.min(devicePixelRatio || 1, 2); rend.setPixelRatio(pr); rend.setSize(w, h);
     // where the plate in front sits and how big it is
-    const ax = -L + sr.width * .58, ay = -T + sr.height * .6, plateW = Math.min(470, sr.width * .64);
+    const room = py(pr0.top) - py(above);
+    const ax = wide ? -L + sr.width * .57 : w / 2, ay = wide ? -T + sr.height * .6 : py(above) + room * .52,
+      plateW = wide ? Math.min(540, sr.width * .73) : Math.min(w * .72, room * 1.25);
     const D = 8.39 * Dp;
     const T3 = new THREE.Vector3(r * Math.cos(TIP), .1 * Dp, r * Math.sin(TIP)), A = TIP + AZ;
     cam.position.set(T3.x + D * Math.cos(EL) * Math.cos(A), T3.y + D * Math.sin(EL), T3.z + D * Math.cos(EL) * Math.sin(A)); cam.lookAt(T3);
@@ -161,12 +169,25 @@ export function turntable({r: rend, scene, cam, canvas, stage, ids, get, onPick,
     rend.passes(layers, true); st.first = true;
     return true }
 
-  /* drag turns the glass; let go and it eases on to the nearest plate */
-  const pxPerDish = () => Math.max(200, canvas.clientWidth * .3);
+  /* drag: the glass is grabbed where the cursor is and that spot follows the cursor round the middle, whichever way you
+     move; let go and it eases on to the nearest plate. A click on another plate turns to it. */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  function onGlass(e) { const b = canvas.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
+    ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(plane, hit) ? hit : null }
+  const ang = p => Math.atan2(p.z, p.x), unwrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   function snap() { const j = Math.round(st.pos); const id = ids[((j % n) + n) % n]; st.from = st.pos; st.to = j; st.t0 = performance.now(); st.ms = 420 + 300 * Math.abs(j - st.pos); st.anim = true; onPick(id) }
-  canvas.addEventListener('pointerdown', e => { if (e.button) return; st.drag = {x: e.clientX, pos: st.pos}; st.anim = false; st.vel = 0; canvas.setPointerCapture(e.pointerId) });
-  canvas.addEventListener('pointermove', e => { if (!st.drag) return; const p = st.drag.pos + (e.clientX - st.drag.x) / pxPerDish(); st.vel = p - st.pos; st.pos = p });
-  const up = () => { if (!st.drag) return; const moved = Math.abs(st.pos - st.drag.pos) > .02; st.drag = null; if (moved) { st.pos += st.vel * 6; st.vel = 0; snap() } };
+  canvas.addEventListener('pointerdown', e => { if (e.button) return; const p = onGlass(e); if (!p) return;
+    st.drag = {a: ang(p), start: ang(p), last: ang(p), pos: st.pos, far: Math.hypot(p.x, p.z) > .6 * Dp, x: e.clientX, y: e.clientY, moved: false}; st.anim = false; st.vel = 0; canvas.setPointerCapture(e.pointerId) });
+  canvas.addEventListener('pointermove', e => { const d = st.drag; if (!d) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
+    const p = onGlass(e); if (!p || !d.far || Math.hypot(p.x, p.z) < .6 * Dp) return;
+    const a = ang(p); d.a += unwrap(a - d.last); d.last = a;   // the angle swept so far, round the middle of the glass
+    const np = d.pos - (d.a - d.start) / STEP; st.vel = np - st.pos; st.pos = np });
+  const up = e => { const d = st.drag; if (!d) return; st.drag = null;
+    if (d.moved) { st.pos += st.vel * 6; st.vel = 0; snap(); return }
+    // a click: turn to the plate under the cursor, if it is not the one in front already
+    const p = onGlass(e); if (!p) return; let best = null, bd = .62 * Dp;
+    for (let j = 0; j < n; j++) { const k = wrap(j - st.pos), th = TIP + k * STEP, dd = Math.hypot(p.x - r * Math.cos(th), p.z - r * Math.sin(th)); if (dd < bd) { bd = dd; best = j } }
+    if (best !== null && Math.abs(wrap(best - st.pos)) > .3) onPick(ids[best]) };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 
   return {go, frame, get held() { return !!st.drag }, get pos() { return st.pos }, redraw() { st.dirty = true }}
