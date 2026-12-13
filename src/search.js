@@ -351,11 +351,12 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const pill = (t, i) => '<button class="sres-tag" type="button" data-i="' + i + '" data-k="' + esc(t.toLowerCase()) + '" aria-label="Remove ' + esc(t) + '">' + esc(t) + X + '</button>';
   const why = (d, p) => { const a = p.no.filter(x => d.al.includes(x)).map(x => ALG[x].replace(' (gluten)', '').toLowerCase()); return esc(d.en) + ' is left out: it has ' + a.join(' and ') + '.' };
 
-  /* nothing found: an empty bowl with its chopsticks laid across, in the flat warm greys of the other drawings */
+  /* nothing found: an empty bowl with its chopsticks laid across, in the flat warm greys of the other drawings.
+     Now and then the chopsticks pinch together twice, as if reaching for something that is not there. */
   const BOWL = '<svg class="sres-bowl" viewBox="0 0 160 112" aria-hidden="true"><ellipse class="s0" cx="80" cy="100" rx="50" ry="7"/><g class="rk">' +
     '<path class="s1" d="M24 50h112c0 26-22 46-56 46S24 76 24 50z"/><path class="s2" d="M64 94h32l-3 6H67z"/><ellipse class="s3" cx="80" cy="50" rx="56" ry="13"/>' +
     '<ellipse class="s4" cx="80" cy="51" rx="48" ry="9.5"/><path class="s5" d="M58 87c8 3 30 3 42 0" fill="none"/></g>' +
-    '<g class="ck"><path class="s6" d="M18 40 L144 46"/><path class="s6" d="M22 33 L146 42"/></g></svg>';
+    '<g class="ck"><path class="s6 c2" d="M18 40 L144 46"/><path class="s6 c1" d="M22 31 L146 36"/></g></svg>';
   const tryRow = () => '<div class="sres-try"><span>Try</span><div>' + TRY.map(t => '<button type="button" data-q="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div></div>';
   const lit = (t, n) => n ? '<b>' + esc(t.slice(0, n)) + '</b>' + esc(t.slice(n)) : esc(t);
   const MINI = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.6" cy="7.6" r="5.4"/><path d="M11.6 11.6 L15.4 15.4"/></svg>';
