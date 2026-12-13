@@ -1264,3 +1264,4 @@ html.tt .hero .stage canvas:active{cursor:grabbing}
 html.tt header::before{display:none}
 html.tt .bar::before{opacity:min(1,calc(var(--hp) * 2.5))}
 html.tt[data-theme=dark] .bar::before{background:rgb(35 33 32/.92)}
+html.tt .hero>:not(.stage){position:relative;z-index:1}
