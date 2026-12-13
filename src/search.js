@@ -205,7 +205,9 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   document.body.append(scrim, pane);
   const inner = pane.firstChild;
 
-  let open = false, span = 300, beat = 0, rest = 0, drop = new Set(), lastKey = '';
+  let open = false, span = 300, beat = 0, rest = 0, lastKey = '', tags = [], sugs = [];
+  /* what is being searched: the words already turned into tags, then whatever is in the field */
+  const full = (t = field.value.trim()) => [...tags, t].filter(Boolean).join(', ');
 
   /* ── the width is the state ──────────────────────────────────────────────────────────────────────────────────────────
      Everything else (the field's fade, the name or links giving way) is derived from how far through it is. */
@@ -256,7 +258,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const hide = (refocus) => {
     if (!open) return;
     open = false; delete sek.dataset.open; head.classList.remove('seeking'); hit.setAttribute('aria-expanded', 'false');
-    field.value = ''; drop.clear(); lastKey = ''; field.tabIndex = -1;
+    field.value = ''; tags = []; lastKey = ''; field.tabIndex = -1;
     if (document.activeElement === field) field.blur();
     w.to(SHUT(), still, 380);
     const done = () => { scrim.hidden = true; pane.hidden = true };
@@ -269,29 +271,64 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   };
 
   hit.addEventListener('click', start);
-  clear.addEventListener('click', () => { if (field.value) { field.value = ''; drop.clear(); render(); field.focus() } else hide(true) });
+  clear.addEventListener('click', () => { if (field.value || tags.length) { field.value = ''; tags = []; render(); field.focus() } else hide(true) });
   scrim.addEventListener('click', () => hide());
   /* the blurred page does not scroll underneath */
   scrim.addEventListener('wheel', e => e.preventDefault(), {passive: false});
   scrim.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
-  /* arrows walk the suggestions, Enter takes the one picked (or, with none picked, puts the keyboard away) */
+  /* arrows walk the suggestions. Enter turns what was typed (or the suggestion picked) into a tag and keeps the field,
+     so the next word can follow; it never puts the keyboard away. Backspace in an empty field takes the last tag back. */
   let act = -1;
   const mark = i => { const o = [...inner.querySelectorAll('.sres-sug')]; const n = o.length + 1; act = o.length ? ((i + 1) % n + n) % n - 1 : -1;
     o.forEach((x, j) => x.classList.toggle('on', j === act)); act >= 0 ? field.setAttribute('aria-activedescendant', o[act].id) : field.removeAttribute('aria-activedescendant') };
   field.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); hide(true) }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(act + (e.key === 'ArrowDown' ? 1 : -1)) }
-    else if (e.key === 'Enter') { e.preventDefault(); const o = inner.querySelectorAll('.sres-sug')[act]; if (o) take(o.dataset.ins); else field.blur() }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const o = inner.querySelectorAll('.sres-sug')[act], t = field.value.trim();
+      /* half a word or a typo becomes the word it was heading for; a whole sentence stays as it was written */
+      if (o) commit(o.dataset.ins); else if (t) commit(sugs.length && !find(D, t).understood ? sugs[0].ins : t);
+    }
+    else if (e.key === 'Backspace' && !field.value && tags.length) { e.preventDefault(); tags.pop(); render() }
   });
-  const take = v => { field.value = v; drop.clear(); act = -1; render(); field.focus(); const n = v.length; field.setSelectionRange(n, n) };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) hide(true) });
-  document.addEventListener('focusin', e => { if (open && !field.value.trim() && !sek.contains(e.target) && !pane.contains(e.target)) hide() });
+  document.addEventListener('keydown', e => {
+    if (!open) return;
+    if (e.key === 'Escape') hide(true);
+    /* nothing under the blur moves: with the field not focused, space, arrows and page keys go back to the field */
+    else if ((e.target === document.body || e.target === document.documentElement) && [' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) { e.preventDefault(); field.focus({preventScroll: true}) }
+  });
+  document.addEventListener('focusin', e => { if (open && !field.value.trim() && !tags.length && !sek.contains(e.target) && !pane.contains(e.target)) hide() });
+
+  /* the typed words lift out of the field and settle into a pill above the results: the same words, now held */
+  function commit(text) {
+    const parts = text.split(/[,;]/).map(x => x.trim()).filter(x => x && !tags.some(t => t.toLowerCase() === x.toLowerCase())).map(x => x[0].toUpperCase() + x.slice(1));
+    const from = field.getBoundingClientRect();
+    field.value = ''; act = -1;
+    if (!parts.length) { render(); return }
+    const n0 = tags.length; tags.push(...parts); render();
+    field.focus({preventScroll: true});
+    if (still) return;
+    const els = [...inner.querySelectorAll('.sres-tag')].slice(n0);
+    els.forEach((el, i) => {
+      const to = el.getBoundingClientRect(), cs = getComputedStyle(el), k = 15 / parseFloat(cs.fontSize), pad = parseFloat(cs.paddingLeft);
+      const g = el.cloneNode(true); g.classList.add('ghost'); g.removeAttribute('id');
+      Object.assign(g.style, {position: 'fixed', left: '0', top: '0', margin: '0', zIndex: 70, pointerEvents: 'none', transformOrigin: '0 0', width: to.width + 'px'});
+      document.body.append(g);
+      el.style.visibility = 'hidden';
+      const x0 = from.left - pad * k, y0 = from.top + from.height / 2 - to.height * k / 2;
+      g.animate([
+        {transform: `translate(${x0}px,${y0}px) scale(${k})`, backgroundColor: 'transparent', color: getComputedStyle(field).color},
+        {transform: `translate(${to.left}px,${to.top}px) scale(1)`, backgroundColor: cs.backgroundColor, color: cs.color}],
+        {duration: 520, delay: i * 50, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}).onfinish = () => { el.style.visibility = ''; g.remove() };
+    });
+  }
   addEventListener('resize', () => { if (open) { measure(); w.to(span, true); place() } else w.jump(SHUT()) });
 
   /* the lens acknowledges typing without performing it — one short beat per burst, not one per character */
   field.addEventListener('input', () => {
     sek.dataset.busy = 'true'; clearTimeout(rest); rest = setTimeout(() => delete sek.dataset.busy, 340);
-    drop.clear(); render();
+    render();
   });
 
   /* under the bar, lined up with its right end on a wide screen, edge to edge on a phone */
@@ -311,7 +348,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     '<button class="sres-open" type="button" aria-label="' + esc(d.en) + ', ' + egp(d.price) + '. Open details"><img src="' + sm(d.id) + '" alt="" loading="lazy" decoding="async" width="360" height="360"></button>' +
     '<h3>' + esc(d.en) + '</h3><p>' + SPICE[d.spice] + ' · ' + algs(d) + '</p>' +
     '<div class="sres-f"><b>' + egp(d.price) + '</b><button class="sres-add" type="button" aria-label="Add ' + esc(d.en) + ' to your order"><span class="i">' + PLUS + '</span><span class="i ok">' + TICK + '</span></button></div></article>';
-  const chip = (k, txt, no) => '<button class="sres-chip' + (no ? ' no' : '') + '" type="button" data-k="' + k + '" aria-label="Remove ' + txt + '">' + txt + X + '</button>';
+  const pill = (t, i) => '<button class="sres-tag" type="button" data-i="' + i + '" data-k="' + esc(t.toLowerCase()) + '" aria-label="Remove ' + esc(t) + '">' + esc(t) + X + '</button>';
   const why = (d, p) => { const a = p.no.filter(x => d.al.includes(x)).map(x => ALG[x].replace(' (gluten)', '').toLowerCase()); return esc(d.en) + ' is left out: it has ' + a.join(' and ') + '.' };
 
   /* nothing found: an empty bowl with its chopsticks laid across, in the flat warm greys of the other drawings */
@@ -324,25 +361,24 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const MINI = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.6" cy="7.6" r="5.4"/><path d="M11.6 11.6 L15.4 15.4"/></svg>';
 
   function render(first) {
-    const q = field.value.trim(), key = q + '|' + [...drop].join(',');
+    const typed = field.value.trim(), q = full(typed), key = q + '|' + field.value;
     if (!first && key === lastKey) return; lastKey = key; act = -1; field.removeAttribute('aria-activedescendant');
     const tag = el => el.dataset.id || (el.dataset.k ? 'k:' + el.dataset.k : '');
-    const before = new Set([...inner.querySelectorAll('.sres-card,.sres-chip')].map(tag));
-    let html = '', sugs = [];
+    const before = new Set([...inner.querySelectorAll('.sres-card,.sres-tag')].map(tag));
+    let html = tags.length ? '<div class="sres-tags">' + tags.map(pill).join('') + '</div>' : '';
+    sugs = [];
     if (!q) html = tryRow();
     else {
-      sugs = suggest(D, field.value);
-      let r = find(D, q, drop), guess = '';
+      sugs = typed ? suggest(D, field.value) : [];
+      let r = find(D, q), guess = '';
       /* half a word, or a typo: show what the best suggestion finds instead of "nothing" */
-      if (sugs.length && (!r.understood || !r.hits.length || (sugs[0].kind === 'w' && sugs[0].score >= 3))) { const g = find(D, sugs[0].ins, drop); if (g.hits.length) { r = g; guess = sugs[0].ins } }
+      if (sugs.length && (!r.understood || !r.hits.length || (sugs[0].kind === 'w' && sugs[0].score >= 3))) { const g = find(D, full(sugs[0].ins)); if (g.hits.length) { r = g; guess = sugs[0].ins } }
       const {p} = r;
       if (sugs.length) html += '<div class="sres-sugs" role="listbox" aria-label="Suggestions">' + sugs.map((x, i) => {
-        const n = find(D, x.ins).hits.length;
+        const n = find(D, full(x.ins)).hits.length;
         return '<button class="sres-sug" type="button" role="option" id="sug-' + i + '" data-ins="' + esc(x.ins) + '">' +
           (x.kind === 'd' ? '<img src="' + B + 'thumbs/' + x.d.id + '.jpg" alt="">' : '<span class="ic">' + MINI + '</span>') +
           '<span class="t">' + lit(x.t, x.hl) + '</span><span class="m">' + (x.kind === 'd' ? egp(x.d.price) : n ? n + (n === 1 ? ' dish' : ' dishes') : '') + '</span></button>' }).join('') + '</div>';
-      const chips = p.want.map(k => chip(k, LABEL[k])).join('') + p.avoid.map(k => chip('x-' + k, 'No ' + LABEL[k].toLowerCase(), true)).join('') + p.no.map(a => chip('no-' + a, 'No ' + ALG[a].toLowerCase(), true)).join('');
-      if (chips && !guess) html += '<div class="sres-chips">' + chips + '</div>';
       if (r.hits.length) html += '<p class="sres-n" aria-live="polite">' + (guess ? 'Showing ' + esc(guess.toLowerCase()) + ' · ' : '') + (r.hits.length === D.length ? 'All ' + D.length + ' dishes' : r.hits.length + (r.hits.length === 1 ? ' dish' : ' dishes')) + '</p><div class="sres-cards">' + r.hits.map(card).join('') + '</div>';
       /* a few near misses are named one by one; many are one line, so the reason is never a wall of text */
       if (r.out.length && r.out.length <= 2) html += r.out.map(d => '<p class="sres-out"><img src="' + sm(d.id) + '" alt="">' + why(d, p) + '</p>').join('');
@@ -351,12 +387,14 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
         const gl = p.no.includes('gluten') && D.every(d => d.al.includes('gluten'));
         const msg = 'Hi Bao Dao! I’m looking for something: ' + q;
         html += '<div class="sres-none" aria-live="polite">' + BOWL + '<h3>' + (gl ? 'No gluten-free dishes yet' : r.understood ? 'Nothing matches all of that' : 'Not on our menu yet') + '</h3><p>' +
-          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : r.understood ? 'Remove a word above, or ask the kitchen. They can often adjust a dish.' : 'Ask the kitchen, they might make it for you. Or try one of these.') +
+          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : r.understood ? 'Remove a tag above, or ask the kitchen. They can often adjust a dish.' : 'Ask the kitchen, they might make it for you. Or try one of these.') +
           '</p><a class="sres-btn" href="https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Ask the kitchen on WhatsApp</a>' +
-          (r.understood ? '' : tryRow()) + '</div>';
+          (r.understood || tags.length ? '' : tryRow()) + '</div>';
       }
     }
     field.setAttribute('aria-expanded', String(sugs.length > 0));
+    /* once something is held, the field asks for the next word */
+    field.placeholder = tags.length ? 'Add another word' : 'Search, or ask: spicy, no peanuts';
     const h0 = pane.hidden ? 0 : inner.offsetHeight;
     inner.innerHTML = html;
     /* nothing jumps: the panel glides to its new height, and only what is new rises in (cards already showing stay put) */
@@ -364,15 +402,15 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
       const h1 = inner.offsetHeight;
       if (Math.abs(h1 - h0) > 2) pane.animate([{height: h0 + 'px'}, {height: h1 + 'px'}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)'});
     }
-    if (!still) [...inner.querySelectorAll('.sres-card,.sres-try button,.sres-none,.sres-out,.sres-chip')].filter(el => !tag(el) || !before.has(tag(el))).forEach((el, i) =>
+    if (!still) [...inner.querySelectorAll('.sres-card,.sres-try button,.sres-none,.sres-out')].filter(el => !tag(el) || !before.has(tag(el))).forEach((el, i) =>
       el.animate([{opacity: 0, transform: 'translateY(6px)', filter: 'blur(3px)'}, {opacity: 1, transform: 'none', filter: 'none'}], {duration: 460, delay: Math.min(i, 6) * 35, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}));
   }
 
   pane.addEventListener('click', e => {
     const t = e.target.closest('button,a'); if (!t) return;
-    if (t.dataset.q) { take(t.dataset.q); return }
-    if (t.dataset.ins != null) { take(t.dataset.ins); return }
-    if (t.classList.contains('sres-chip')) { drop.add(t.dataset.k); render(); return }
+    if (t.dataset.q) { commit(t.dataset.q); return }
+    if (t.dataset.ins != null) { commit(t.dataset.ins); return }
+    if (t.classList.contains('sres-tag')) { removeTag(t); return }
     const c = t.closest('.sres-card');
     if (t.classList.contains('sres-add') && c) {
       addItem(c.dataset.id, defOpt(c.dataset.id), 1);
@@ -380,6 +418,15 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     }
     if (t.classList.contains('sres-open') && c) { const id = c.dataset.id; hide(); setTimeout(() => openDish(id, false, null), still ? 0 : 160) }
   });
+
+  /* a removed tag shrinks away in place before the rest close up */
+  function removeTag(t) {
+    const i = +t.dataset.i; if (!(i >= 0)) return;
+    const done = () => { tags.splice(i, 1); render(); field.focus({preventScroll: true}) };
+    if (still) return done();
+    t.style.pointerEvents = 'none';
+    t.animate([{opacity: 1, transform: 'none', filter: 'none'}, {opacity: 0, transform: 'scale(.8)', filter: 'blur(3px)'}], {duration: 180, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards'}).onfinish = done;
+  }
 
   /* fonts and the island settle after load; the shut size follows the breakpoint */
   matchMedia('(max-width:620px)').addEventListener('change', () => { if (!open) w.jump(SHUT()) });

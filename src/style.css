@@ -1144,7 +1144,10 @@ scale:var(--sk);transform-origin:100% 50%;transition:scale .3s var(--out)}
 /* two surfaces: the hover wash (eased) and the open fill (follows the spring, so no transition of its own) */
 .sek-skin::before,.sek-skin::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
 .sek-skin::before{background:var(--fillh);opacity:0;transition:opacity .2s}
-.sek-skin::after{background:var(--pane);box-shadow:inset 0 0 0 1px var(--pane-edge);opacity:var(--p,0)}
+.sek-skin::after{background:var(--pane);box-shadow:inset 0 0 0 1px var(--pane-edge);opacity:var(--p,0);transition:box-shadow .25s var(--out)}
+/* while you type in it, the field has a clear edge: soft ink on the light page, soft white on the dark one */
+.sek{--ring:rgb(29 29 31/.42)}html[data-theme=dark] .sek{--ring:rgb(255 255 255/.6)}
+.sek[data-open] .sek-skin:has(.sek-field:focus)::after{box-shadow:inset 0 0 0 1.5px var(--ring)}
 .sek:not([data-open]):hover .sek-skin::before{opacity:1}
 .sek[data-press] .sek-skin{--sk:.96;transition-duration:.09s}
 /* the lens sits a fixed inset from the box's left edge: centred while shut, the field's icon once open */
@@ -1182,14 +1185,14 @@ html[data-theme=dark] .sres{box-shadow:0 30px 80px -24px rgb(0 0 0/.6),0 0 0 1px
 .sres-in{padding:16px}
 .sres-try{display:flex;flex-direction:column;gap:10px}
 .sres-try>span,.sres-n{font-size:12px;font-weight:500;color:var(--mute);margin:0}
-.sres-try>div,.sres-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sres-try>div,.sres-tags{display:flex;flex-wrap:wrap;gap:6px}
 .sres-try button{border:0;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit;font-size:14px;font-weight:500;line-height:1;padding:10px 14px;transition:background .2s}
 .sres-try button:hover{background:var(--fillh)}
-.sres-chips{margin-bottom:12px}
-.sres-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit;font-size:13px;font-weight:500;line-height:1;padding:7px 8px 7px 12px;transition:background .2s}
-.sres-chip:hover{background:var(--fillh)}
-.sres-chip.no{color:var(--redt)}
-.sres-chip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6}
+.sres-tags{margin-bottom:12px}
+.sres-tag{display:inline-flex;white-space:nowrap;align-items:center;gap:4px;border:0;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit;font-size:13px;font-weight:500;line-height:1;padding:7px 8px 7px 12px;transition:background .2s}
+.sres-tag:hover{background:var(--fillh)}
+.sres-tag.ghost:hover{background:none}
+.sres-tag svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6}
 .sres-n{margin-bottom:10px}
 .sres-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
 .sres-card{display:flex;flex-direction:column;background:var(--card);border-radius:20px;padding:8px 8px 10px;min-width:0}
