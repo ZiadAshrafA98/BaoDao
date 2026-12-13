@@ -1148,7 +1148,9 @@ scale:var(--sk);transform-origin:100% 50%;transition:scale .3s var(--out)}
 /* while you type in it, the field has a clear edge: soft ink on the light page, soft white on the dark one */
 .sek{--ring:rgb(29 29 31/.42)}html[data-theme=dark] .sek{--ring:rgb(255 255 255/.6)}
 .sek[data-open] .sek-skin:has(.sek-field:focus)::after{box-shadow:inset 0 0 0 1.5px var(--ring)}
-.sek:not([data-open]):hover .sek-skin::before{opacity:1}
+/* a hover wash for a mouse only: on a phone a held tap would leave a grey circle behind */
+@media(hover:hover){.sek:not([data-open]):hover .sek-skin::before{opacity:1}}
+.sek-hit,.sek-clear{-webkit-tap-highlight-color:transparent}
 .sek[data-press] .sek-skin{--sk:.96;transition-duration:.09s}
 /* the lens sits a fixed inset from the box's left edge: centred while shut, the field's icon once open */
 .sek-lens{position:absolute;z-index:1;left:calc((var(--shut) - 20px) / 2);top:calc(50% - 10px);width:20px;height:20px;fill:none;
@@ -1159,19 +1161,22 @@ font:inherit;font-family:var(--font-ui);font-size:15px;font-weight:500;line-heig
 .sek-field::placeholder{color:var(--mute);opacity:1}
 .sek-field::-webkit-search-cancel-button{display:none}
 .sek:not([data-open]) .sek-field{pointer-events:none;caret-color:transparent}
-.sek-clear{position:absolute;z-index:1;right:4px;top:calc(50% - 16px);width:32px;height:32px;border:0;border-radius:50%;padding:0;background:none;color:var(--mute);
+.sek-clear{position:absolute;z-index:1;right:4px;top:calc(50% - 17px);width:34px;height:34px;border:0;border-radius:50%;padding:0;background:none;color:var(--mute);
 display:grid;place-items:center;opacity:var(--say,0);transition:background .2s,color .2s}
-.sek-clear:hover{background:var(--fillh);color:var(--ink)}
-.sek-clear svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(hover:hover){.sek-clear:hover{background:var(--fillh);color:var(--ink)}}
+.sek-clear svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
 .sek:not([data-open]) .sek-clear{pointer-events:none;visibility:hidden}
 /* the button only exists while shut: open, the field is what you are touching */
 .sek-hit{position:absolute;inset:0;z-index:2;border:0;border-radius:99px;background:none;padding:0;cursor:pointer}
 .sek[data-open] .sek-hit{display:none}
 .sek-skin:has(.sek-hit:focus-visible){box-shadow:0 0 0 2px var(--focus)}
 /* what gives way as the field comes: the links (desktop) or the name (phone), faded by how far open it is */
-header nav[aria-label=Main]{opacity:calc(1 - var(--sp,0) * 1.6)}
-@media(max-width:620px){.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.6)}}
-header.seeking{z-index:62}
+/* they go into the distance: smaller, softer and fainter as the field reaches them, and come back the same way */
+header nav[aria-label=Main]{opacity:calc(1 - var(--sp,0) * 1.4);scale:calc(1 - var(--sp,0) * .14)}
+header.sk-up nav[aria-label=Main]{filter:blur(calc(var(--sp,0) * 5px))}
+@media(max-width:620px){.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.4);scale:calc(1 - var(--sp,0) * .14);transform-origin:0 50%}
+header.sk-up .bar>.brand{filter:blur(calc(var(--sp,0) * 5px))}}
+header.sk-up{z-index:62}
 header.seeking nav[aria-label=Main],header.seeking .bar>.brand{pointer-events:none}
 @media(min-width:621px){.bar>.sek{translate:calc(-1 * var(--in) + 6px * var(--hp)) 0}}
 @media(max-width:620px){.sek{--shut:44px;margin-inline-start:0}.sek+.themebtn+.mnav{margin-inline-start:0}}

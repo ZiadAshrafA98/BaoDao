@@ -205,7 +205,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   document.body.append(scrim, pane);
   const inner = pane.firstChild;
 
-  let open = false, span = 300, beat = 0, rest = 0, wipe = 0, lastKey = '', tags = [], sugs = [];
+  let open = false, span = 300, beat = 0, rest = 0, wipe = 0, tidy = 0, lastKey = '', tags = [], sugs = [];
   /* what is being searched: the words already turned into tags, then whatever is in the field */
   const full = (t = field.value.trim()) => [...tags, t].filter(Boolean).join(', ');
 
@@ -237,7 +237,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const start = () => {
     if (open) return;
     /* reopened while still closing: start from an empty field, and drop any close fade still holding the panels */
-    clearTimeout(wipe); field.value = ''; scrim.getAnimations().forEach(a => a.cancel()); pane.getAnimations().forEach(a => a.cancel());
+    clearTimeout(wipe); clearTimeout(tidy); field.value = ''; scrim.getAnimations().forEach(a => a.cancel()); pane.getAnimations().forEach(a => a.cancel());
     sek.dataset.press = 'true';
     clearTimeout(beat);
     /* focus inside the tap itself, so a phone raises its keyboard; the field is see-through until --say lets it show */
@@ -246,12 +246,13 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   };
   const show = () => {
     open = true; measure();
-    sek.dataset.open = 'true'; head.classList.add('seeking'); hit.setAttribute('aria-expanded', 'true');
+    sek.dataset.open = 'true'; head.classList.add('seeking', 'sk-up'); hit.setAttribute('aria-expanded', 'true');
     w.to(span, still);
     place(); render(true);
     scrim.hidden = false; pane.hidden = false;
     if (!still) {
-      scrim.animate([{opacity: 0}, {opacity: 1}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)'});
+      /* the blur itself grows (not just its opacity), so the page goes soft gradually rather than switching */
+      scrim.animate([{opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}, {opacity: 1}], {duration: 520, easing: 'cubic-bezier(.33,0,.2,1)'});
       pane.animate([{opacity: 0, transform: 'translateY(-10px) scale(.98)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 60, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'});
     }
   };
@@ -266,10 +267,15 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     w.to(SHUT(), still, 520);
     clearTimeout(wipe); wipe = setTimeout(() => { if (!open) field.value = '' }, still ? 0 : 540);
     const done = () => { scrim.hidden = true; pane.hidden = true };
-    if (still) done();
+    if (still) { done(); head.classList.remove('sk-up') }
     else {
       /* the same curve as opening, a little quicker: the panel lifts back toward the field as the blur clears */
-      scrim.animate([{opacity: 1}, {opacity: 0}], {duration: 440, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) scrim.hidden = true };
+      /* the blur thins out on an even ease-in-out over 0.62 s, as slowly as the field closes; the bar stays above it
+         (sk-up) until it is gone, so the bag and the links are never caught under the blur on the way out */
+      scrim.animate([{opacity: 1}, {opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}], {duration: 620, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards'})
+        .onfinish = e => { e.target.cancel(); if (!open) { scrim.hidden = true; head.classList.remove('sk-up') } };
+      /* if a busy page holds the last frames back, the cleanup still happens */
+      clearTimeout(tidy); tidy = setTimeout(() => { if (!open) { scrim.getAnimations().forEach(x => x.cancel()); scrim.hidden = true; pane.hidden = true; head.classList.remove('sk-up') } }, 1200);
       pane.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-10px) scale(.98)'}], {duration: 340, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) pane.hidden = true };
     }
     if (refocus) hit.focus({preventScroll: true});
