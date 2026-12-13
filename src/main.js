@@ -4,6 +4,7 @@ import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from 
 import {createBag} from './bag3d.js';
 import {scrollToTarget} from './smooth.js';
 import {ZH} from './zhpaths.js';
+import {mountSearch} from './search.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
 
@@ -657,11 +658,13 @@ let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;ma
 
 /* the top bar forms as the page scrolls: at the very top it is just the brand, links and order button on the page;
    once the page is scrolled a frosted island gathers around them in one eased move (see --hp in style.css) and melts back near the top */
+/* search in the top bar: the magnifier grows into a field (src/search.js) */
+mountSearch({D,ALG,SPICE,B,egp,esc,addItem,defOpt,openDish,whatsapp:WHATSAPP,still});
 {const hd=document.querySelector('header');/* one eased change, not scrubbed by the wheel: past 40px it gathers, back within 12px of the top it melts (the gap stops it flickering at the edge) */
 let qd=0;const hp=()=>{qd=0;const y=scrollY,on=hd.classList.contains('sh');if(!on&&y>40)hd.classList.add('sh');else if(on&&y<12)hd.classList.remove('sh')};
 addEventListener('scroll',()=>{if(!qd){qd=1;requestAnimationFrame(hp)}},{passive:true});hp();
 /* how far the island may draw in: the room between the centred links and whatever is beside them, less a little air (offsetLeft ignores transforms; the links are pulled back by half their width) */
-const bar=hd.querySelector('.bar'),nv=bar.querySelector('nav'),br=bar.querySelector('.brand'),rt=bar.querySelector('.themebtn')||bar.querySelector('.cartbtn');
+const bar=hd.querySelector('.bar'),nv=bar.querySelector('nav'),br=bar.querySelector('.brand'),rt=bar.querySelector('.sek')||bar.querySelector('.themebtn')||bar.querySelector('.cartbtn');
 const fit=()=>{if(getComputedStyle(nv).display==='none')return;const nl=nv.offsetLeft-nv.offsetWidth/2,L=nl-(br.offsetLeft+br.offsetWidth),R=rt.offsetLeft-(nl+nv.offsetWidth);bar.style.setProperty('--inmax',Math.max(0,Math.min(150,Math.min(L,R)-28))+'px')};
 fit();addEventListener('resize',fit);(document.fonts?document.fonts.ready:Promise.resolve()).then(fit)}
 

@@ -1128,3 +1128,91 @@ header::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(100
 background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 82%,transparent) 30%,color-mix(in srgb,var(--bg) 40%,transparent) 62%,transparent 100%)}
 header.sh::before{opacity:1}
 @media(prefers-reduced-motion:reduce){header::before{transition:none}}
+
+/* ── search (src/search.js). The magnifier and the field are one box whose width is the state (adapted from Bencho's
+   Seek, MIT, bencho.dev/licence). Its tokens are mapped here onto the site's own: ink, ground, surface, Onest. ──
+   --w   the box's width, sprung in JS          --p    0 shut .. 1 open
+   --say when the placeholder and caret show    --sk   the press and hover scale
+   --lx/--ly the magnet's lean, a few px        --shut the closed size: a circle, as wide as it is tall */
+.sek{--shut:40px;--ink-rgb:29 29 31;--pane:var(--fill);--pane-edge:rgb(0 0 0/.06);--font-ui:inherit;
+position:relative;flex:none;width:var(--shut);height:var(--shut);margin-inline-start:auto;z-index:2}
+html[data-theme=dark] .sek{--ink-rgb:243 240 235;--pane-edge:rgb(255 255 255/.07)}
+.sek+.themebtn{margin-inline-start:2px}
+/* the slot never changes size; the skin grows out of it to the left, its right edge pinned, so nothing beside it moves */
+.sek-skin{--sk:1;position:absolute;right:0;top:0;height:100%;width:var(--w,var(--shut));border-radius:99px;
+translate:var(--lx,0px) var(--ly,0px);scale:var(--sk);transform-origin:100% 50%;transition:scale .32s var(--spring-soft),translate .5s var(--out)}
+/* two surfaces: the hover wash (eased) and the open fill (follows the spring, so no transition of its own) */
+.sek-skin::before,.sek-skin::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.sek-skin::before{background:var(--fillh);opacity:0;transition:opacity .2s}
+.sek-skin::after{background:var(--pane);box-shadow:inset 0 0 0 1px var(--pane-edge);opacity:var(--p,0)}
+.sek:not([data-open]):hover .sek-skin::before{opacity:1}
+@media(hover:hover){.sek:not([data-open]):hover .sek-skin{--sk:1.045}}
+.sek[data-press] .sek-skin{--sk:.93;transition-duration:.09s}
+/* the lens sits a fixed inset from the box's left edge: centred while shut, the field's icon once open */
+.sek-lens{position:absolute;z-index:1;left:calc((var(--shut) - 20px) / 2);top:calc(50% - 10px);width:20px;height:20px;fill:none;
+stroke:rgb(var(--ink-rgb));stroke-width:1.5;stroke-linecap:round;opacity:calc(.78 + .22 * var(--p,0));transition:stroke-width .34s var(--out)}
+.sek[data-busy] .sek-lens{stroke-width:1.8}
+.sek-field{position:absolute;z-index:1;left:calc(var(--shut) - 4px);right:38px;top:0;height:100%;min-width:0;border:0;padding:0;margin:0;background:none;outline:0;
+font:inherit;font-family:var(--font-ui);font-size:15px;font-weight:500;line-height:1;color:var(--ink);opacity:var(--say,0);translate:calc((1 - var(--say,0)) * 6px) 0;-webkit-appearance:none;appearance:none}
+.sek-field::placeholder{color:var(--mute);opacity:1}
+.sek-field::-webkit-search-cancel-button{display:none}
+.sek:not([data-open]) .sek-field{pointer-events:none;caret-color:transparent}
+.sek-clear{position:absolute;z-index:1;right:4px;top:calc(50% - 16px);width:32px;height:32px;border:0;border-radius:50%;padding:0;background:none;color:var(--mute);
+display:grid;place-items:center;opacity:var(--say,0);transition:background .2s,color .2s}
+.sek-clear:hover{background:var(--fillh);color:var(--ink)}
+.sek-clear svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.sek:not([data-open]) .sek-clear{pointer-events:none;visibility:hidden}
+/* the button only exists while shut: open, the field is what you are touching */
+.sek-hit{position:absolute;inset:0;z-index:2;border:0;border-radius:99px;background:none;padding:0;cursor:pointer}
+.sek[data-open] .sek-hit{display:none}
+.sek-skin:has(.sek-hit:focus-visible){box-shadow:0 0 0 2px var(--focus)}
+/* what gives way as the field comes: the links (desktop) or the name (phone), faded by how far open it is */
+header nav[aria-label=Main],.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.6)}
+header.seeking{z-index:62}
+header.seeking nav[aria-label=Main],header.seeking .bar>.brand{pointer-events:none}
+@media(min-width:621px){.bar>.sek{translate:calc(-1 * var(--in) + 6px * var(--hp)) 0}}
+@media(max-width:620px){.sek{--shut:44px;margin-inline-start:0}.sek+.themebtn+.mnav{margin-inline-start:0}}
+
+/* the page behind, blurred; and the results under the bar */
+.sres-scrim{position:fixed;inset:0;z-index:61;background:color-mix(in srgb,var(--bg) 42%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.sres{position:fixed;z-index:63;max-height:calc(100svh - var(--top,80px) - 16px);overflow:hidden auto;overscroll-behavior:contain;border-radius:28px;background:var(--sheet);
+box-shadow:0 30px 80px -24px rgb(0 0 0/.32),0 0 0 1px rgb(0 0 0/.05);transform-origin:100% 0}
+html[data-theme=dark] .sres{box-shadow:0 30px 80px -24px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.06)}
+.sres[hidden],.sres-scrim[hidden]{display:none}
+.sres-in{padding:16px}
+.sres-try{display:flex;flex-direction:column;gap:10px}
+.sres-try>span,.sres-n{font-size:12px;font-weight:500;color:var(--mute);margin:0}
+.sres-try>div,.sres-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sres-try button{border:0;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit;font-size:14px;font-weight:500;line-height:1;padding:10px 14px;transition:background .2s}
+.sres-try button:hover{background:var(--fillh)}
+.sres-chips{margin-bottom:12px}
+.sres-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit;font-size:13px;font-weight:500;line-height:1;padding:7px 8px 7px 12px;transition:background .2s}
+.sres-chip:hover{background:var(--fillh)}
+.sres-chip.no{color:var(--redt)}
+.sres-chip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6}
+.sres-n{margin-bottom:10px}
+.sres-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.sres-card{display:flex;flex-direction:column;background:var(--card);border-radius:20px;padding:8px 8px 10px;min-width:0}
+.sres-open{display:block;border:0;padding:0;background:none;border-radius:14px;overflow:hidden;cursor:pointer}
+.sres-open img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;transition:scale .5s var(--out)}
+@media(hover:hover){.sres-open:hover img{scale:1.04}}
+.sres-card h3{font-size:14px;font-weight:600;letter-spacing:-.01em;margin:10px 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sres-card p{font-size:12px;color:var(--mute);margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sres-f{display:flex;align-items:center;justify-content:space-between;margin:10px 0 0 4px}
+.sres-f b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.sres-add{position:relative;width:36px;height:36px;border:0;border-radius:50%;background:var(--ink);color:var(--onink);display:grid;place-items:center;padding:0;transition:background .2s}
+.sres-add:hover{background:var(--inkh)}
+.sres-add .i{grid-area:1/1;display:grid;transition:opacity .3s var(--out),scale .45s var(--spring-soft),filter .3s var(--out)}
+.sres-add svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sres-add .ok,.sres-add.done .i:not(.ok){opacity:0;scale:.5;filter:blur(3px)}
+.sres-add.done .ok{opacity:1;scale:1;filter:none}
+.sres-out{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin:12px 0 0;line-height:1.35}
+.sres-out img{width:28px;height:28px;border-radius:8px;flex:none;filter:grayscale(1);opacity:.7}
+.sres-none{text-align:center;padding:14px 8px 6px}
+.sres-none h3{font-size:17px;font-weight:600;margin:0 0 6px}
+.sres-none p{font-size:14px;color:var(--mute);margin:0 auto 14px;max-width:34ch;line-height:1.45}
+.sres-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:99px;background:var(--ink);color:var(--onink);font-weight:500;font-size:14px;text-decoration:none}
+.sres-btn:hover{background:var(--inkh)}
+.sres :is(button,a):active{scale:.96}
+@media(max-width:620px){.sres{border-radius:26px}.sres-in{padding:12px}.sres-cards{grid-template-columns:1fr 1fr;gap:8px}.sres-try button{padding:11px 14px}}
+@media(prefers-reduced-motion:reduce){.sek-skin,.sek-skin::before,.sek-lens,.sres-add .i,.sres-open img{transition:none}}

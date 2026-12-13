@@ -274,3 +274,9 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - One hover label `.ptip` glides between picker thumbs (hover-capable devices only).
 - The bar's 饱到 (`.brand .zh`) is drawn from zhpaths with CSS transitions (`--i`/`--j` per stroke): written when the hero's `.kicker` passes under the bar, unwritten in reverse when it comes back. Its box never changes size.
 - header / .mbar / .mpanel carry view-transition-names so the theme crossfade doesn't blink them.
+
+## Search (Dec 2026)
+- A magnifier in the top bar (`src/search.js`, mounted from main.js): before the theme button on desktop, right beside the chopsticks on phones. It is a vanilla port of Bencho's Seek component (MIT, credited in the file): one box whose width is the state, sprung in JS, growing leftward from its pinned right edge (the links or the name fade as it opens); press beat 90 ms, hover 1.045, a small magnet lean on mouse only. Unlike the original, the phone keyboard comes up (it is a real search).
+- Opening blurs the page (`.sres-scrim`) and shows results in `.sres` under the bar: example searches when empty, removable chips for what was understood, compact cards (photo `photos/<id>-sm.jpg`, 360 px; spice and allergens; price; add with the default option), tapping a photo opens the dish window.
+- No AI: `read()` turns a sentence into wants (chicken, beef, noodles, spicy, mild, crispy, cheap...), avoids ("no beef") and allergens (clauses with no / free / allergic / can't). Facts come from the dish data (`facts()`). Allergies are never loosened: dishes with an avoided allergen are left out and named with the reason (many collapse into one line). "Gluten free" says plainly that every dish has wheat today and offers WhatsApp.
+- Esc or the clear button (when empty) closes and returns focus to the magnifier; a tap on the blurred page closes.
