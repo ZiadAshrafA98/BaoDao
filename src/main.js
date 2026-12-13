@@ -648,12 +648,14 @@ const warm=()=>{const id=q.shift();if(!id)return;modelForAsync('hero',id,'',true
 introEnd.then(()=>setTimeout(()=>idleP().then(warm),300))}
 
 /* top bar: mark the section in view (a line 40% down the screen), drawing a zigzag under its link sized to the bold text */
-{const links=[...document.querySelectorAll('header .bar nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
-const zig=a=>{const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(w<=0)return;/* hidden on phones */let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
+{const links=[...document.querySelectorAll('header .bar nav a[href^="#"]')],mlinks=[...document.querySelectorAll('#mpanel nav a[href^="#"]')];const NS='http://www.w3.org/2000/svg';
+const zig=a=>{if(a.closest('#mpanel'))a=a.querySelector('.mtx')||a;/* phone menu: under the English label */const w=Math.round(a.getBoundingClientRect().width-(parseFloat(getComputedStyle(a).paddingLeft)+parseFloat(getComputedStyle(a).paddingRight)));if(w<=0)return;/* hidden on phones */let sv=a.querySelector('.zz');if(!sv){sv=document.createElementNS(NS,'svg');sv.setAttribute('class','zz');sv.setAttribute('aria-hidden','true');const p=document.createElementNS(NS,'path');p.setAttribute('pathLength','1');sv.append(p);a.append(sv)}
 const n=Math.max(2,Math.round(w/6)),st=w/n;let d='M0 4.5';for(let i=1;i<=n;i++)d+=` L${(i*st).toFixed(1)} ${i%2?1.5:4.5}`;sv.setAttribute('width',w);sv.setAttribute('viewBox',`0 0 ${w} 6`);sv.firstChild.setAttribute('d',d)};
-const draw=()=>links.forEach(zig);(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);addEventListener('resize',draw);
+const draw=()=>{links.forEach(zig);mlinks.forEach(zig)};(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);addEventListener('resize',draw);
+/* the phone menu is hidden until opened, so its zigzags are measured each time it opens */
+{const mp=document.getElementById('mpanel');if(mp)new MutationObserver(()=>{if(!mp.hidden)mlinks.forEach(zig)}).observe(mp,{attributes:true,attributeFilter:['hidden']})}
 const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);let cur=null;
-const mark=()=>{const y=innerHeight*.4;let on=null;for(const s of secs){const r=s.getBoundingClientRect();if(r.top<=y&&r.bottom>y)on=s}if(on===cur)return;cur=on;links.forEach(a=>{if(on&&a.getAttribute('href')==='#'+on.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})};
+const mark=()=>{const y=innerHeight*.4;let on=null;for(const s of secs){const r=s.getBoundingClientRect();if(r.top<=y&&r.bottom>y)on=s}if(on===cur)return;cur=on;[...links,...mlinks].forEach(a=>{if(on&&a.getAttribute('href')==='#'+on.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})};
 let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()})},{passive:true});mark()}
 
 /* the top bar forms as the page scrolls: at the very top it is just the brand, links and order button on the page;
