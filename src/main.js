@@ -4,7 +4,8 @@ import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from 
 import {createBag} from './bag3d.js';
 import {scrollToTarget} from './smooth.js';
 import {ZH} from './zhpaths.js';
-import {mountSearch} from './search.js';
+import {mountSearch} from './search.js'
+import {turntable} from './turntable.js';
 import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
 import './style.css';
 
@@ -58,6 +59,9 @@ let gl=true;try{const c=document.createElement('canvas');gl=!!c.getContext('webg
    Each view keeps one model per dish and reuses it. They used to be rebuilt on every filter
    change and every sheet open, which grew GPU memory for as long as the tab stayed open. */
 const hero={rot:-.4,id:'yuxiang',rise:0,wait:1,slide:0,dir:1,out:null};let heroR,heroS,heroCam,heroModel;
+/* test branch: on a desktop with a mouse the hero is a turntable (src/turntable.js); phones and tablets keep the plate */
+const TTM=gl&&matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)').matches;let TT=null;const ttP={};
+const ttGet=id=>{const m=cache.hero[id+'|'];if(m&&m.userData.warm)return m;if(!ttP[id])ttP[id]=modelForAsync('hero',id,'',true).then(m=>warmGPU(m,heroCam,true)).then(()=>TT&&TT.redraw()).catch(()=>{}).finally(()=>delete ttP[id]);return null};
 const cache={hero:{},card:{},dish:{},base:{},pack:{}};
 /* a plate is built once and shared: the hero and the menu card each get a light copy (same geometry and materials)
    instead of building it again; the dish window keeps its own, since it lifts the pieces and fades their shadows */
@@ -100,9 +104,10 @@ let heroWant=null;
 /* a tapped plate is built in 12 ms slices (the visitor is waiting for it; nothing else is moving) */
 const heroP={};function readyHero(id){return heroP[id]||(heroP[id]=modelForAsync('hero',id,'',false,12).then(m=>warmGPU(m,heroCam,false)).finally(()=>delete heroP[id]))}
 const heroLd=id=>document.querySelectorAll('#picker button').forEach(b=>b.classList.toggle('ld',b.dataset.id===id));
-function setHero(id){hold(1700);if(gl&&!cache.hero[id+'|']&&!cache.base[id+'|']){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));heroLd(id);
+function setHero(id){hold(1700);if(gl&&(TT?!(cache.hero[id+'|']&&cache.hero[id+'|'].userData.warm):!cache.hero[id+'|']&&!cache.base[id+'|'])){heroWant=id;document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));heroLd(id);
 readyHero(id).then(()=>{if(heroWant===id){heroWant=null;setHero(id)}},()=>{if(heroWant===id){heroWant=null;heroLd(null)}});return}heroWant=null;heroLd(null);const same=id===hero.id,dir=heroModel&&!same?(D.findIndex(d=>d.id===id)>D.findIndex(d=>d.id===hero.id)?1:-1):0;setPick(id,dir);hero.id=id;
-if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}const next=modelFor('hero',id);if(next===heroModel)return;
+if(!gl){const im=document.querySelector('#heroStage img');if(im)im.src=byId[id].photo;return}
+if(TT){if(!heroModel)hero.rise=1;heroModel=modelFor('hero',id);TT.go(id,!dir);/* the dishes either side (two each way) are readied in calm moments, so a turn never shows an empty spot */const ps=D.filter(d=>d.model).map(d=>d.id),i=ps.indexOf(id);for(const k of [1,-1,2,-2])ttGet(ps[(i+k+ps.length)%ps.length]);return}const next=modelFor('hero',id);if(next===heroModel)return;
 /* the first plate rises from below; picking another slides the old one out to the side and the new one in from the other; a reloaded model just takes its place */
 if(heroModel&&dir){if(hero.out&&hero.out!==next)heroS.remove(hero.out);hero.out=heroModel;hero.dir=dir;hero.slide=1}else{if(heroModel)heroS.remove(heroModel);if(!heroModel)hero.rise=1}
 heroModel=next;heroModel.position.x=0;/* the bowl is taller and narrower than the plates, so it read as sitting higher: bring it a little forward to line up */heroModel.position.z=id==='hotcracker'?.5:0;heroS.add(heroModel)}
@@ -135,8 +140,8 @@ function explodeTowards(to){ex.from=explodeT;ex.t0=performance.now();explodeTo=t
 const labelsEl=()=>document.getElementById('labels');
 function initGL(){
 heroS=stageScene();heroCam=new THREE.PerspectiveCamera(28,1,.1,50);heroCam.position.set(0,3.3,5.2);heroCam.lookAt(0,.08,0);heroCam.userData={base:heroCam.position.clone(),target:new THREE.Vector3(0,.08,0),minAspect:1.55};
-heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);{/* compile the shadow and lit programs now, inside the start-up block, not on the first visible frame */const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);heroR.render(heroS,heroCam);heroS.remove(w);w.geometry.dispose();w.material.dispose()}spinner(document.getElementById('heroCanvas'),hero);
-new ResizeObserver(()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1);heroR.draw()}).observe(document.getElementById('heroStage'));
+heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);{/* compile the shadow and lit programs now, inside the start-up block, not on the first visible frame */const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);heroR.render(heroS,heroCam);heroS.remove(w);w.geometry.dispose();w.material.dispose()}if(TTM){document.documentElement.classList.add('tt');TT=turntable({r:heroR,scene:heroS,cam:heroCam,canvas:document.getElementById('heroCanvas'),stage:document.getElementById('heroStage'),ids:D.filter(d=>d.model).map(d=>d.id),get:ttGet,still,onPick:id=>{if(id!==(heroWant||hero.id))setHero(id)}})}else{spinner(document.getElementById('heroCanvas'),hero);
+new ResizeObserver(()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1);heroR.draw()}).observe(document.getElementById('heroStage'))}
 cardS=stageScene();cardCam=new THREE.PerspectiveCamera(27,CW/CH,.1,50);cardCam.position.set(0,3.5,5.5);cardCam.lookAt(0,.2,0);
 dS=stageScene();dCam=new THREE.PerspectiveCamera(30,1,.1,50);dCam.userData.minAspect=1.2}
 /* the menu cards' and the dish window's renderers each cost a graphics context and an environment map: they are made
@@ -148,7 +153,8 @@ const v3=new THREE.Vector3(),box3=new THREE.Box3(),camA={p:new THREE.Vector3(0,3
 let last=performance.now(),heroVisible=true;
 /* one loop for every canvas; each part only draws when it has something to show */
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
-if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
+if(TT){if(heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);hero.held=TT.held;TT.frame(dt,hero.rise)}}
+else if(heroModel&&heroVisible&&!(dishDlg.open||cartDlg.open)){if(!hero.held){hero.rot+=reduce?0:dt*.2+hero.vel;hero.vel*=.92}heroModel.rotation.y=hero.rot;
 /* a new plate glides up from below and settles, instead of popping in */
 if(!hero.wait)hero.rise=Math.max(0,hero.rise-dt*1.6);const r=hero.rise*hero.rise*hero.rise;heroModel.position.y=-.55*r;heroModel.rotation.x=.12*r;/* like a carousel: the two plates are a whole view apart, so the old one leaves the frame completely as the new one comes in from outside it */if(hero.slide>0){hero.slide=Math.max(0,hero.slide-dt*1.25);const e=inOut(1-hero.slide),d=heroCam.position.distanceTo(heroCam.userData.target),w=(Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect+1.9)*hero.dir;heroModel.position.x=w*(1-e);if(hero.out){hero.out.position.x=-w*e;if(!hero.slide){heroS.remove(hero.out);hero.out.position.x=0;hero.out=null}}}/* the idle spin is slow, so it draws every other frame; anything moving draws every frame */const busy=hero.rise>0||hero.slide>0||hero.held||Math.abs(hero.vel)>.0005||reduce;hero.f=(hero.f||0)+1;if(busy||hero.f%2)heroR.draw(busy||hero.f%8===1)}
 if(cardR)for(const c of cards){const spin=c.hover&&!reduce&&now>(c.hold||0);if(!c.vis||c.photo||!c.model||!(c.dirty||spin))continue;c.dirty=false;if(spin)c.rot+=dt*.9;c.model.rotation.y=c.rot;cardS.add(c.model);cardR.draw();cardS.remove(c.model);

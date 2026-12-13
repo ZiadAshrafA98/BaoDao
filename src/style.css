@@ -1255,3 +1255,12 @@ html[data-theme=dark] .sres-bowl .s1{fill:#4a4542}html[data-theme=dark] .sres-bo
 @keyframes spinch2{0%,46%,100%{transform:none}54%,57%{transform:rotate(-.5deg)}64%{transform:none}71%,73%{transform:rotate(-.5deg)}82%{transform:none}}
 @media(prefers-reduced-motion:reduce){.sres-bowl .rk,.sres-bowl .ck,.sres-bowl .c1,.sres-bowl .c2{animation:none}}
 @media(prefers-reduced-motion:reduce){.sek-skin,.sek-skin::before,.sek-lens,.sres-add .i,.sres-open img{transition:none}}
+
+/* test branch: turntable hero (desktop with a mouse). The table is only ever cut by the screen's edge, so the canvas has no fade.
+   Top bar: no page-colour fade under its full width (it showed as a pale smudge over the wood); instead the island turns solid
+   early in the scroll, and the dark island is more solid, so links and icons keep their contrast over a white plate */
+html.tt .hero .stage canvas{-webkit-mask-image:none;mask-image:none;cursor:grab}
+html.tt .hero .stage canvas:active{cursor:grabbing}
+html.tt header::before{display:none}
+html.tt .bar::before{opacity:min(1,calc(var(--hp) * 2.5))}
+html.tt[data-theme=dark] .bar::before{background:rgb(35 33 32/.92)}

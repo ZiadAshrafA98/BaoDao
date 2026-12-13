@@ -486,6 +486,14 @@ R.setViewport(0,H-h,w,h);R.setScissor(0,H-h,w,h);R.render(s,c);ctx.clearRect(0,0
 return {domElement:canvas,shadowMap:R.shadowMap,core:R,
 setPixelRatio(p){pr=p},getPixelRatio(){return pr},setSize(w,h){canvas.width=Math.floor(w*pr);canvas.height=Math.floor(h*pr)},
 render:blit,draw(sh=true){if(sh)R.shadowMap.needsUpdate=true;blit(scene,cam)},
+/* turntable test: the scene drawn in layers, back to front, each copied with its own 2D blur and opacity (a lens-like
+   depth of field without a post-processing pass). list: [{objs, blur, alpha}]; objs not in a layer are hidden for it.
+   The shadow map is drawn once first with everything shown, so hidden plates still cast their shadow on the table. */
+passes(list,sh,s=scene,c=cam){const w=canvas.width,h=canvas.height;if(!w||!h)return;if(TEXQ.length)fillTex();const C=R.domElement;
+if(C.width<w||C.height<h)R.setSize(Math.max(C.width,w),Math.max(C.height,h),false);const H=C.height,all=list.flatMap(l=>l.objs),vis=all.map(o=>o.visible);
+R.setViewport(0,H-h,w,h);if(sh){R.shadowMap.needsUpdate=true;R.setScissor(0,H-1,1,1);R.render(s,c)}R.setScissor(0,H-h,w,h);ctx.clearRect(0,0,w,h);
+for(const l of list){all.forEach((o,i)=>o.visible=vis[i]&&l.objs.includes(o));R.render(s,c);ctx.globalAlpha=l.alpha??1;ctx.filter=l.blur>.05?'blur('+l.blur.toFixed(2)+'px)':'none';ctx.drawImage(C,0,0,w,h,0,0,w,h)}
+ctx.globalAlpha=1;ctx.filter='none';all.forEach((o,i)=>o.visible=vis[i])},
 compile:(s,c)=>R.compile(s,c),compileAsync:R.compileAsync?(s,c)=>R.compileAsync(s,c):undefined,initTexture:t=>R.initTexture(t)}}
 /* the key light's shadow covers a box around the middle; on the wide hero a plate sliding in or out passed its edge and lost
    its shadow along a diagonal line, so the hero's box is sized to the whole visible width (bigger map, same sharpness) */
