@@ -108,10 +108,17 @@ export function turntable({r: rend, scene, cam, canvas, stage, ids, get, onPick,
   /* the canvas runs from the top of the page to just under the thumbnails and from a little left of the stage to the edge
      of the screen, so the table is never cut inside the page: it melts out under the top bar and under the thumbnails */
   const picker = document.getElementById('picker');
-  const wideQ = matchMedia('(min-width:1024px)');
+  const wideQ = matchMedia('(min-width:1024px)'), hero = stage.closest('.hero') || stage.parentElement, rg = document.createRange();
+  /* where the words on the left end: the right end of their actual lines of text (and of the buttons), not their boxes */
+  function wordsRight() { let x = 0;
+    for (const el of hero.querySelectorAll('h1, p, .kicker, #heroTag, .heroact button')) { if (!el.getClientRects().length || stage.contains(el)) continue;
+      if (el.matches('button')) { x = Math.max(x, el.getBoundingClientRect().right); continue }
+      rg.selectNodeContents(el); for (const q of rg.getClientRects()) if (q.width) x = Math.max(x, q.right) }
+    return x }
   function layout() {
     const sr = stage.getBoundingClientRect(), pr0 = picker.getBoundingClientRect(), vw = document.documentElement.clientWidth, wide = wideQ.matches;
-    const L = wide ? -60 : -Math.round(sr.left), T = -Math.round(sr.top + scrollY), w = Math.round(vw - sr.left - L), h = Math.round(pr0.bottom - sr.top - T + 34);
+    const limit = wide ? wordsRight() + 28 : 0;   // the table must stay clear of the words, whole: never cut by the canvas edge
+    const L = wide ? Math.round(Math.min(-60, limit - 20 - sr.left)) : -Math.round(sr.left), T = -Math.round(sr.top + scrollY), w = Math.round(vw - sr.left - L), h = Math.round(pr0.bottom - sr.top - T + 34);
     const py = y => y - sr.top - T;   // a page position (from getBoundingClientRect) in canvas pixels
     /* one column: the plate sits in the middle of the room between the words above the stage and the thumbnails, and the
        picture is fully hidden behind the title so the words keep their contrast */
@@ -124,14 +131,19 @@ export function turntable({r: rend, scene, cam, canvas, stage, ids, get, onPick,
     const pr = Math.min(devicePixelRatio || 1, 2); rend.setPixelRatio(pr); rend.setSize(w, h);
     // where the plate in front sits and how big it is
     const room = py(pr0.top) - py(above);
-    const ax = wide ? -L + sr.width * .57 : w / 2, ay = wide ? -T + sr.height * .6 : py(above) + room * .52,
+    let ax = wide ? -L + sr.width * .57 : w / 2, ay = wide ? -T + sr.height * .6 : py(above) + room * .52,
       plateW = wide ? Math.min(540, sr.width * .73) : Math.min(w * .72, room * 1.25);
     const D = 8.39 * Dp;
     const T3 = new THREE.Vector3(r * Math.cos(TIP), .1 * Dp, r * Math.sin(TIP)), A = TIP + AZ;
     cam.position.set(T3.x + D * Math.cos(EL) * Math.cos(A), T3.y + D * Math.sin(EL), T3.z + D * Math.cos(EL) * Math.sin(A)); cam.lookAt(T3);
     cam.fov = 2 * Math.atan((Dp / D) * h / (2 * plateW)) * 180 / Math.PI; cam.aspect = w / h; cam.near = .5; cam.far = D * 4;
-    cam.setViewOffset(w, h, w / 2 - ax, h / 2 - ay, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); st.zT = D; st.dirty = true }
-  new ResizeObserver(layout).observe(stage); addEventListener('resize', layout); layout();
+    cam.setViewOffset(w, h, w / 2 - ax, h / 2 - ay, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    if (wide) { // slide the picture right until the table's left edge is past the words
+      let minX = 1e9; const e = new THREE.Vector3(); for (let i = 0; i < 96; i++) { const a = i / 96 * 2 * Math.PI; e.set(Math.cos(a) * (Rt + .03 * Dp), y0, Math.sin(a) * (Rt + .03 * Dp)).project(cam);
+        if (e.z < 1) minX = Math.min(minX, (e.x + 1) / 2 * w) }
+      const need = limit - sr.left - L; if (minX < need) { ax += need - minX; cam.setViewOffset(w, h, w / 2 - ax, h / 2 - ay, w, h); cam.updateProjectionMatrix() } }
+    st.zT = D; st.dirty = true }
+  new ResizeObserver(layout).observe(stage); addEventListener('resize', layout); document.fonts?.ready.then(layout); layout();
 
   const wrap = k => ((k % n) + n * 1.5) % n - n / 2;   // offset of dish j from the turn position, in (-n/2, n/2]
   function go(id, jump) {
