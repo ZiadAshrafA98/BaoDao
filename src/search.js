@@ -205,7 +205,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   document.body.append(scrim, pane);
   const inner = pane.firstChild;
 
-  let open = false, span = 300, beat = 0, rest = 0, lastKey = '', tags = [], sugs = [];
+  let open = false, span = 300, beat = 0, rest = 0, wipe = 0, lastKey = '', tags = [], sugs = [];
   /* what is being searched: the words already turned into tags, then whatever is in the field */
   const full = (t = field.value.trim()) => [...tags, t].filter(Boolean).join(', ');
 
@@ -236,6 +236,8 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
      search, so the keyboard comes up.) */
   const start = () => {
     if (open) return;
+    /* reopened while still closing: start from an empty field, and drop any close fade still holding the panels */
+    clearTimeout(wipe); field.value = ''; scrim.getAnimations().forEach(a => a.cancel()); pane.getAnimations().forEach(a => a.cancel());
     sek.dataset.press = 'true';
     clearTimeout(beat);
     /* focus inside the tap itself, so a phone raises its keyboard; the field is see-through until --say lets it show */
@@ -258,14 +260,17 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const hide = (refocus) => {
     if (!open) return;
     open = false; delete sek.dataset.open; head.classList.remove('seeking'); hit.setAttribute('aria-expanded', 'false');
-    field.value = ''; tags = []; lastKey = ''; field.tabIndex = -1;
+    /* the words stay in the field and fade with it (--say), and are cleared once it is shut */
+    tags = []; lastKey = ''; field.tabIndex = -1;
     if (document.activeElement === field) field.blur();
-    w.to(SHUT(), still, 380);
+    w.to(SHUT(), still, 520);
+    clearTimeout(wipe); wipe = setTimeout(() => { if (!open) field.value = '' }, still ? 0 : 540);
     const done = () => { scrim.hidden = true; pane.hidden = true };
     if (still) done();
     else {
-      scrim.animate([{opacity: 1}, {opacity: 0}], {duration: 220, easing: 'ease-in'});
-      pane.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-6px) scale(.98)'}], {duration: 200, easing: 'cubic-bezier(.4,0,1,1)'}).onfinish = () => { if (!open) done() };
+      /* the same curve as opening, a little quicker: the panel lifts back toward the field as the blur clears */
+      scrim.animate([{opacity: 1}, {opacity: 0}], {duration: 440, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) scrim.hidden = true };
+      pane.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-10px) scale(.98)'}], {duration: 340, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) pane.hidden = true };
     }
     if (refocus) hit.focus({preventScroll: true});
   };
@@ -323,7 +328,14 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
         {duration: 520, delay: i * 50, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}).onfinish = () => { el.style.visibility = ''; g.remove() };
     });
   }
-  addEventListener('resize', () => { if (open) { measure(); w.to(span, true); place() } else w.jump(SHUT()) });
+  /* Only a change of WIDTH re-measures. A phone's keyboard coming up or going away resizes the window too (height only),
+     and answering that used to snap the field open, or shut mid-close, so on phones it seemed to just vanish. */
+  let lastW = innerWidth;
+  addEventListener('resize', () => {
+    if (innerWidth === lastW) { if (open) place(); return }
+    lastW = innerWidth;
+    if (open) { measure(); w.to(span, true); place() } else w.jump(SHUT());
+  });
 
   /* the lens acknowledges typing without performing it — one short beat per burst, not one per character */
   field.addEventListener('input', () => {
