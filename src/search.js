@@ -131,7 +131,7 @@ function glide(set) {
     raf = k < 1 ? requestAnimationFrame(tick) : 0;
   };
   return {
-    to(v, instant, ms = 560) { cancelAnimationFrame(raf); raf = 0; if (instant) { cur = target = v; set(v); return } from = cur; target = v; dur = ms; t0 = 0; raf = requestAnimationFrame(tick) },
+    to(v, instant, ms = 640) { cancelAnimationFrame(raf); raf = 0; if (instant) { cur = target = v; set(v); return } from = cur; target = v; dur = ms; t0 = 0; raf = requestAnimationFrame(tick) },
     jump(v) { cancelAnimationFrame(raf); raf = 0; cur = target = v; set(v) },
     get value() { return cur },
   };
@@ -252,8 +252,8 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     scrim.hidden = false; pane.hidden = false;
     if (!still) {
       /* the blur itself grows (not just its opacity), so the page goes soft gradually rather than switching */
-      scrim.animate([{opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}, {opacity: 1}], {duration: 520, easing: 'cubic-bezier(.33,0,.2,1)'});
-      pane.animate([{opacity: 0, transform: 'translateY(-10px) scale(.98)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 60, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'});
+      scrim.animate([{opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}, {opacity: 1}], {duration: 600, easing: 'cubic-bezier(.33,0,.2,1)'});
+      pane.animate([{opacity: 0, transform: 'translateY(-10px) scale(.98)'}, {opacity: 1, transform: 'none'}], {duration: 480, delay: 70, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'});
     }
   };
   /* Away with nothing typed and it goes back. Away with something typed it stays open only while you are still inside it;
@@ -264,19 +264,19 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     /* the words stay in the field and fade with it (--say), and are cleared once it is shut */
     tags = []; lastKey = ''; field.tabIndex = -1;
     if (document.activeElement === field) field.blur();
-    w.to(SHUT(), still, 520);
-    clearTimeout(wipe); wipe = setTimeout(() => { if (!open) field.value = '' }, still ? 0 : 540);
+    w.to(SHUT(), still, 600);
+    clearTimeout(wipe); wipe = setTimeout(() => { if (!open) field.value = '' }, still ? 0 : 620);
     const done = () => { scrim.hidden = true; pane.hidden = true };
     if (still) { done(); head.classList.remove('sk-up') }
     else {
       /* the same curve as opening, a little quicker: the panel lifts back toward the field as the blur clears */
       /* the blur thins out on an even ease-in-out over 0.62 s, as slowly as the field closes; the bar stays above it
          (sk-up) until it is gone, so the bag and the links are never caught under the blur on the way out */
-      scrim.animate([{opacity: 1}, {opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}], {duration: 620, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards'})
+      scrim.animate([{opacity: 1}, {opacity: 0, backdropFilter: 'blur(0px) saturate(1)', WebkitBackdropFilter: 'blur(0px) saturate(1)'}], {duration: 700, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards'})
         .onfinish = e => { e.target.cancel(); if (!open) { scrim.hidden = true; head.classList.remove('sk-up') } };
       /* if a busy page holds the last frames back, the cleanup still happens */
-      clearTimeout(tidy); tidy = setTimeout(() => { if (!open) { scrim.getAnimations().forEach(x => x.cancel()); scrim.hidden = true; pane.hidden = true; head.classList.remove('sk-up') } }, 1200);
-      pane.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-10px) scale(.98)'}], {duration: 340, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) pane.hidden = true };
+      clearTimeout(tidy); tidy = setTimeout(() => { if (!open) { scrim.getAnimations().forEach(x => x.cancel()); scrim.hidden = true; pane.hidden = true; head.classList.remove('sk-up') } }, 1300);
+      pane.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-10px) scale(.98)'}], {duration: 400, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'}).onfinish = e => { e.target.cancel(); if (!open) pane.hidden = true };
     }
     if (refocus) hit.focus({preventScroll: true});
   };

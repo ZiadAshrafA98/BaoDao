@@ -1172,7 +1172,7 @@ display:grid;place-items:center;opacity:var(--say,0);transition:background .2s,c
 .sek-skin:has(.sek-hit:focus-visible){box-shadow:0 0 0 2px var(--focus)}
 /* what gives way as the field comes: the links (desktop) or the name (phone), faded by how far open it is */
 /* they go into the distance: smaller, softer and fainter as the field reaches them, and come back the same way */
-header nav[aria-label=Main]{opacity:calc(1 - var(--sp,0) * 1.4);scale:calc(1 - var(--sp,0) * .14)}
+header nav[aria-label=Main]{opacity:calc(1 - var(--sp,0) * 1.1);scale:calc(1 - var(--sp,0) * .14)}
 header.sk-up nav[aria-label=Main]{filter:blur(calc(var(--sp,0) * 5px))}
 @media(max-width:620px){.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.4);scale:calc(1 - var(--sp,0) * .14);transform-origin:0 50%}
 header.sk-up .bar>.brand{filter:blur(calc(var(--sp,0) * 5px))}}
