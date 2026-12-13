@@ -1133,21 +1133,20 @@ header.sh::before{opacity:1}
    Seek, MIT, bencho.dev/licence). Its tokens are mapped here onto the site's own: ink, ground, surface, Onest. ──
    --w   the box's width, sprung in JS          --p    0 shut .. 1 open
    --say when the placeholder and caret show    --sk   the press and hover scale
-   --lx/--ly the magnet's lean, a few px        --shut the closed size: a circle, as wide as it is tall */
+   --shut the closed size: a circle, as wide as it is tall. Calm on purpose: no hover growth, no lean, no overshoot */
 .sek{--shut:40px;--ink-rgb:29 29 31;--pane:var(--fill);--pane-edge:rgb(0 0 0/.06);--font-ui:inherit;
 position:relative;flex:none;width:var(--shut);height:var(--shut);margin-inline-start:auto;z-index:2}
 html[data-theme=dark] .sek{--ink-rgb:243 240 235;--pane-edge:rgb(255 255 255/.07)}
 .sek+.themebtn{margin-inline-start:2px}
 /* the slot never changes size; the skin grows out of it to the left, its right edge pinned, so nothing beside it moves */
 .sek-skin{--sk:1;position:absolute;right:0;top:0;height:100%;width:var(--w,var(--shut));border-radius:99px;
-translate:var(--lx,0px) var(--ly,0px);scale:var(--sk);transform-origin:100% 50%;transition:scale .32s var(--spring-soft),translate .5s var(--out)}
+scale:var(--sk);transform-origin:100% 50%;transition:scale .3s var(--out)}
 /* two surfaces: the hover wash (eased) and the open fill (follows the spring, so no transition of its own) */
 .sek-skin::before,.sek-skin::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
 .sek-skin::before{background:var(--fillh);opacity:0;transition:opacity .2s}
 .sek-skin::after{background:var(--pane);box-shadow:inset 0 0 0 1px var(--pane-edge);opacity:var(--p,0)}
 .sek:not([data-open]):hover .sek-skin::before{opacity:1}
-@media(hover:hover){.sek:not([data-open]):hover .sek-skin{--sk:1.045}}
-.sek[data-press] .sek-skin{--sk:.93;transition-duration:.09s}
+.sek[data-press] .sek-skin{--sk:.96;transition-duration:.09s}
 /* the lens sits a fixed inset from the box's left edge: centred while shut, the field's icon once open */
 .sek-lens{position:absolute;z-index:1;left:calc((var(--shut) - 20px) / 2);top:calc(50% - 10px);width:20px;height:20px;fill:none;
 stroke:rgb(var(--ink-rgb));stroke-width:1.5;stroke-linecap:round;opacity:calc(.78 + .22 * var(--p,0));transition:stroke-width .34s var(--out)}
@@ -1167,7 +1166,8 @@ display:grid;place-items:center;opacity:var(--say,0);transition:background .2s,c
 .sek[data-open] .sek-hit{display:none}
 .sek-skin:has(.sek-hit:focus-visible){box-shadow:0 0 0 2px var(--focus)}
 /* what gives way as the field comes: the links (desktop) or the name (phone), faded by how far open it is */
-header nav[aria-label=Main],.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.6)}
+header nav[aria-label=Main]{opacity:calc(1 - var(--sp,0) * 1.6)}
+@media(max-width:620px){.bar>.brand{opacity:calc(1 - var(--sp,0) * 1.6)}}
 header.seeking{z-index:62}
 header.seeking nav[aria-label=Main],header.seeking .bar>.brand{pointer-events:none}
 @media(min-width:621px){.bar>.sek{translate:calc(-1 * var(--in) + 6px * var(--hp)) 0}}
@@ -1215,4 +1215,30 @@ html[data-theme=dark] .sres{box-shadow:0 30px 80px -24px rgb(0 0 0/.6),0 0 0 1px
 .sres-btn:hover{background:var(--inkh)}
 .sres :is(button,a):active{scale:.96}
 @media(max-width:620px){.sres{border-radius:26px}.sres-in{padding:12px}.sres-cards{grid-template-columns:1fr 1fr;gap:8px}.sres-try button{padding:11px 14px}}
+/* suggestions: what you are typing, finished for you */
+.sres-sugs{display:flex;flex-direction:column;margin:-6px -6px 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sres-sug{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 6px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;transition:background .2s}
+.sres-sug:hover,.sres-sug.on{background:var(--fill)}
+.sres-sug img,.sres-sug .ic{width:32px;height:32px;border-radius:10px;flex:none}
+.sres-sug .ic{display:grid;place-items:center;background:var(--fill);color:var(--mute)}
+.sres-sug:hover .ic,.sres-sug.on .ic{background:var(--sheet)}
+.sres-sug .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.sres-sug .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.sres-sug .t b{font-weight:500;color:var(--ink)}
+.sres-sug .t:not(:has(b)){color:var(--ink)}
+.sres-sug .m{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.sres-none .sres-try{align-items:center;margin-top:18px}
+.sres-none .sres-try>div{justify-content:center}
+/* the empty bowl: rocks gently on its foot, the chopsticks rest across it and lift a touch */
+.sres-bowl{display:block;width:132px;height:auto;margin:4px auto 10px;overflow:visible}
+.sres-bowl .s0{fill:var(--line);opacity:.55}
+.sres-bowl .s1{fill:var(--fillh)}.sres-bowl .s2{fill:var(--line)}.sres-bowl .s3{fill:var(--fill)}.sres-bowl .s4{fill:var(--line)}
+.sres-bowl .s5{stroke:var(--red);stroke-width:2.4;stroke-linecap:round;opacity:.85}
+.sres-bowl .s6{stroke:#b98b5e;stroke-width:4;stroke-linecap:round}
+html[data-theme=dark] .sres-bowl .s6{stroke:#9a7350}
+html[data-theme=dark] .sres-bowl .s1{fill:#4a4542}html[data-theme=dark] .sres-bowl .s3{fill:#5a5450}html[data-theme=dark] .sres-bowl .s4,html[data-theme=dark] .sres-bowl .s2{fill:#36322f}
+.sres-bowl .rk{transform-box:view-box;transform-origin:80px 100px;animation:erock 3.2s cubic-bezier(.45,0,.55,1) infinite alternate}
+.sres-bowl .ck{transform-box:view-box;transform-origin:20px 40px;animation:sbowl 3.2s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes sbowl{from{transform:translateY(0) rotate(0)}to{transform:translateY(-3px) rotate(-1.5deg)}}
+@media(prefers-reduced-motion:reduce){.sres-bowl .rk,.sres-bowl .ck{animation:none}}
 @media(prefers-reduced-motion:reduce){.sek-skin,.sek-skin::before,.sek-lens,.sres-add .i,.sres-open img{transition:none}}

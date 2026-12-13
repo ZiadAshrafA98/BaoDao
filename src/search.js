@@ -25,7 +25,7 @@ const WANT = [
   ['crispy', /\bcrisp(y)?\b|\bcrunchy\b|\bfried\b/],
   ['light', /\blight\b|\blow.?cal(orie)?s?\b|\bhealthy\b/],
   ['protein', /\bprotein\b|\bgym\b|\bbulk(ing)?\b/],
-  ['cheap', /\bcheap(est)?\b|\bbudget\b|\baffordable\b/],
+  ['cheap', /\bcheap(est)?\b|\bbudget\b|\baffordable\b|\bunder 200\b/],
 ];
 const MILD = /\bmild\b|not (too |very |that )?spicy|\bno spice\b|\bnot hot\b/;
 export const LABEL = {chicken: 'Chicken', beef: 'Beef', meat: 'Meat', noodles: 'Noodles', rice: 'Rice', dumplings: 'Dumplings', spicy: 'Spicy', mild: 'Not too spicy',
@@ -81,7 +81,7 @@ export function find(D, q, drop = new Set()) {
     pool = words.length ? D.filter(d => words.some(w => (d.en + ' ' + d.hook + ' ' + d.desc).toLowerCase().includes(w))) : D;
   }
   const hits = pool.filter(d => !p.no.some(a => d.al.includes(a))), out = pool.filter(d => !hits.includes(d));
-  return {p, hits, out, understood: understood || pool.length > 0};
+  return {p, hits, out, understood};
 }
 
 /* ── Seek ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -112,39 +112,27 @@ export function find(D, q, drop = new Set()) {
    The press is a real beat. A click compresses the object for a moment before it expands, because a thing that yields
    before it moves reads as having been pushed, and a thing that only moves reads as having been triggered. */
 
-/* 0..100 into the two numbers a spring actually has. The pair is chosen by DAMPING RATIO and then written back as
-   stiffness and decay, because the ratio is the thing a person is actually setting.
-     zeta = -ln(d) / (2 * sqrt(k))
-     0   → zeta ~0.85, heavy, arrives without a ring
-     50  → zeta ~0.41
-     100 → zeta ~0.20, lively, two visible rebounds */
-const springOf = tune => ({
-  /* stiffness: how hard it is pulled toward the target */
-  k: 0.08 + (tune / 100) * 0.16,
-  /* decay, per frame: how much of the velocity survives */
-  d: 0.62 + (tune / 100) * 0.2,
-});
+/* HERE the width eases instead of springing. The original springs it with a slight overshoot; beside the site's other
+   controls that read as a bounce, and everything else here moves on one gentle curve (--out, cubic-bezier(.22,1,.36,1)):
+   fast to leave, long soft arrival, nothing past the mark. It still continues from wherever it is, so an open that is
+   interrupted closes from where it got to. */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-/* Frames, not milliseconds. `dt` is expressed in sixtieths of a second and the damping is RAISED to it rather than
-   multiplied by it, so a dropped frame decays the same amount of energy as the two frames it replaced. Multiplying is the
-   version that makes a spring behave differently on a busy page, which is the hardest kind of bug to see.
-
-   Units matter. The snap threshold is absolute, so this works in pixels — a spring driven over 0..1 would be "settled"
-   before it had visibly moved. The loop parks itself the moment the value has settled. */
-function spring(set, tune) {
-  let cur = 0, vel = 0, target = 0, raf = 0, prev = 0;
-  const {k, d} = springOf(tune);
+const bezier = (x1, y1, x2, y2) => {
+  const f = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  return x => { let lo = 0, hi = 1, t = x; for (let i = 0; i < 24; i++) { const v = f(t, x1, x2); if (Math.abs(v - x) < 1e-4) break; v < x ? lo = t : hi = t; t = (lo + hi) / 2 } return f(t, y1, y2) };
+};
+const OUT = bezier(.22, 1, .36, 1);
+function glide(set) {
+  let cur = 0, from = 0, target = 0, t0 = 0, dur = 1, raf = 0;
   const tick = t => {
-    const dt = prev ? clamp((t - prev) / 16.67, 0, 2.5) : 1; prev = t;
-    vel += (target - cur) * k * dt; vel *= Math.pow(d, dt); cur += vel * dt;
-    if (Math.abs(target - cur) < 0.02 && Math.abs(vel) < 0.02) { cur = target; vel = 0; set(cur); raf = 0; return }
-    set(cur); raf = requestAnimationFrame(tick);
+    if (!t0) t0 = t;
+    const k = Math.min(1, (t - t0) / dur);
+    cur = from + (target - from) * OUT(k); set(cur);
+    raf = k < 1 ? requestAnimationFrame(tick) : 0;
   };
   return {
-    /* continues from wherever it is, so an interrupted open closes from where it got to */
-    to(v, instant) { target = v; if (instant) { cancelAnimationFrame(raf); raf = 0; cur = v; vel = 0; set(v); return } if (!raf) { prev = 0; raf = requestAnimationFrame(tick) } },
-    jump(v) { cur = target = v; vel = 0; set(v) },
+    to(v, instant, ms = 560) { cancelAnimationFrame(raf); raf = 0; if (instant) { cur = target = v; set(v); return } from = cur; target = v; dur = ms; t0 = 0; raf = requestAnimationFrame(tick) },
+    jump(v) { cancelAnimationFrame(raf); raf = 0; cur = target = v; set(v) },
     get value() { return cur },
   };
 }
@@ -154,7 +142,6 @@ function spring(set, tune) {
 const SHUT = () => matchMedia('(max-width:620px)').matches ? 44 : 40;
 /* the lens. Every round icon button sits between 0.44 and 0.50 of its button; 20 on 40-44 is in with them. The svg is an
    18-unit viewBox, so stroke 1.5 is 0.0833 of the glyph, the same weight as a 2-on-24 icon. */
-const LENS = 20;
 
 const MAG = '<svg class="sek-lens" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.6" cy="7.6" r="5.4"/><path d="M11.6 11.6 L15.4 15.4"/></svg>';
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
@@ -162,17 +149,51 @@ const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>';
 const TRY = ['Spicy, no peanuts', 'Noodles', 'Something with beef', 'I can’t eat egg', 'High protein'];
 
+/* ── suggestions while typing ───────────────────────────────────────────────────────────────────────────────────────
+   Nobody should have to guess the right word. Whatever is being typed (the last clause, or its last word) is matched
+   against the words the reader knows and the dish names, by start of word and, for longer words, one typo either way
+   ("chiken", "noodels"). The best guess also drives the results, so half a word already shows dishes. */
+const WORDS = ['Chicken', 'Beef', 'Meat', 'Noodles', 'Rice', 'Dumplings', 'Spicy', 'Not too spicy', 'Sweet', 'Sour', 'Crispy', 'High protein', 'Lighter', 'Cheap',
+  'No peanuts', 'No egg', 'No sesame', 'No soy', 'Gluten free', 'Peanut allergy'];
+/* one edit apart: a letter missing, extra, changed or two swapped */
+const near = (a, b) => {
+  if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const r = (x, y) => a.slice(x) === b.slice(y);
+  return r(i + 1, i + 1) || r(i + 1, i) || r(i, i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && r(i + 2, i + 2));
+};
+export function suggest(D, q) {
+  const m = q.match(/^(.*?)([^,;.!?]*)$/), head = m[1], clause = m[2].replace(/^\s+/, ''), lead = m[2].slice(0, m[2].length - clause.length);
+  const cl = clause.toLowerCase(), wm = clause.match(/^(.*?)(\S*)$/), word = wm[2].toLowerCase();
+  if (!cl) return [];
+  const terms = WORDS.map(t => ({t, kind: 'w'})).concat(D.map(d => ({t: d.en.replace(/,.*$/, ''), kind: 'd', d})));
+  const mid = x => (wm[1] || head) && x.kind === 'w' ? x.t.toLowerCase() : x.t, seen = new Set();
+  const out = [];
+  for (const x of terms) {
+    const tl = x.t.toLowerCase(); let score = 0, ins = null, hl = 0;
+    if (tl === cl) continue;
+    if (seen.has(tl)) continue;
+    const neg = /^(no |not |gluten free|peanut allergy)/.test(tl);
+    if (tl.startsWith(cl)) { score = 3; ins = head + lead + (head ? mid(x) : x.t); hl = cl.length }
+    else if (neg) continue;
+    else if (word && word.length < cl.length && tl.startsWith(word) && !cl.endsWith(tl)) { score = 2; ins = head + lead + wm[1] + mid(x); hl = word.length }
+    else if (word.length >= 3 && tl.split(' ').some(tw => tw.startsWith(word) && tw !== word)) { score = 1.5; ins = head + lead + (tl.startsWith(word) ? wm[1] + mid(x) : x.t); hl = 0 }
+    else if (word.length >= 4 && tl.split(' ').some(tw => near(word, tw.slice(0, word.length)) || near(word, tw))) { score = 1; ins = head + lead + wm[1] + mid(x); hl = 0 }
+    if (score) seen.add(tl);
+    if (score) out.push({...x, score: score + (x.kind === 'w' ? .1 : 0), ins, hl});
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
 export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDish, whatsapp, still}) {
   const bar = document.querySelector('header .bar'), anchor = document.getElementById('themeBtn');
   if (!bar || !anchor) return;
   const head = bar.closest('header'), phone = () => matchMedia('(max-width:620px)').matches;
-  /* the magnet reaches for a mouse, never a finger */
-  const fine = matchMedia('(hover:hover) and (pointer:fine)');
 
   const sek = document.createElement('div');
   sek.className = 'sek';
   sek.innerHTML = '<div class="sek-skin">' + MAG + '<input class="sek-field" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" ' +
-    'placeholder="Search, or ask: spicy, no peanuts" aria-label="Search the menu" aria-controls="sres" tabindex="-1">' +
+    'placeholder="Search, or ask: spicy, no peanuts" aria-label="Search the menu" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sres" tabindex="-1">' +
     '<button class="sek-clear" type="button" aria-label="Clear search" tabindex="-1">' + X + '</button>' +
     '<button class="sek-hit" type="button" aria-label="Search the menu" aria-expanded="false" aria-controls="sres"></button></div>';
   anchor.before(sek);
@@ -187,9 +208,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   let open = false, span = 300, beat = 0, rest = 0, drop = new Set(), lastKey = '';
 
   /* ── the width is the state ──────────────────────────────────────────────────────────────────────────────────────────
-     Tuned toward the firm end: this is a control, and a control that wobbles reads as decoration. What the spring is for
-     here is the tiny overshoot at the end — enough that the object arrives rather than stops, and not enough to notice as
-     a bounce. Everything else (the field's fade, the name or links giving way) is derived from how far through it is. */
+     Everything else (the field's fade, the name or links giving way) is derived from how far through it is. */
   const paint = w => {
     const s = SHUT(), p = clamp((w - s) / Math.max(1, span - s), 0, 1);
     sek.style.setProperty('--w', Math.max(s, w).toFixed(2) + 'px');
@@ -198,7 +217,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     sek.style.setProperty('--say', clamp((p - 0.55) / 0.45, 0, 1).toFixed(3));
     head.style.setProperty('--sp', p.toFixed(3));
   };
-  const w = spring(paint, 30);
+  const w = glide(paint);
   w.jump(SHUT());
 
   /* how wide open is: over the links on a wide screen, out to the name's edge on a phone */
@@ -208,27 +227,8 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     span = Math.max(SHUT() + 120, span);
   };
 
-  /* ── the magnet ──────────────────────────────────────────────────────────────────────────────────────────────────────
-     Measured from the slot, which never moves, and not from the object, which does. A vector read off a thing the vector
-     is currently displacing is a feedback loop: it converges, but by ringing. A FEW PIXELS: past about seven the object
-     stops acknowledging you and starts being dragged around. Here it is turned down, as it sits in a row of other
-     controls. Off entirely once open — a field that drifts while you click into it is a field fighting you. */
-  {
-    let raf = 0, at = {x: 0, y: 0};
-    const publish = () => { raf = 0; skin.style.setProperty('--lx', at.x.toFixed(2) + 'px'); skin.style.setProperty('--ly', at.y.toFixed(2) + 'px') };
-    const set = v => { at = v; if (!raf) raf = requestAnimationFrame(publish) };
-    document.addEventListener('pointermove', e => {
-      if (open || still || !fine.matches || e.pointerType !== 'mouse') return;
-      const b = sek.getBoundingClientRect(), dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2), dd = Math.hypot(dx, dy), R = 90;
-      if (dd > R) { if (at.x || at.y) set({x: 0, y: 0}); return }
-      const pull = (1 - dd / R) ** 1.4 * 3;
-      set({x: dx / (dd || 1) * pull, y: dy / (dd || 1) * pull});
-    }, {passive: true});
-    document.addEventListener('pointerleave', () => set({x: 0, y: 0}));
-  }
-
   /* ── opening ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-     Compress, then expand, then focus. 90ms is long enough to be felt as the object yielding and short enough that nobody
+     Press in a little (to 96%, like every button here), then expand, then focus. 90ms is long enough to be felt as the object yielding and short enough that nobody
      waits for it. Focus lands with the expansion rather than at the end of it, so the caret is already there when the
      field arrives. (The original keeps a phone's keyboard down because it is a demo block on a wall; this one is a real
      search, so the keyboard comes up.) */
@@ -241,7 +241,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     beat = setTimeout(() => { delete sek.dataset.press; show() }, still ? 0 : 90);
   };
   const show = () => {
-    open = true; measure(); skin.style.setProperty('--lx', '0px'); skin.style.setProperty('--ly', '0px');
+    open = true; measure();
     sek.dataset.open = 'true'; head.classList.add('seeking'); hit.setAttribute('aria-expanded', 'true');
     w.to(span, still);
     place(); render(true);
@@ -258,7 +258,7 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
     open = false; delete sek.dataset.open; head.classList.remove('seeking'); hit.setAttribute('aria-expanded', 'false');
     field.value = ''; drop.clear(); lastKey = ''; field.tabIndex = -1;
     if (document.activeElement === field) field.blur();
-    w.to(SHUT(), still);
+    w.to(SHUT(), still, 380);
     const done = () => { scrim.hidden = true; pane.hidden = true };
     if (still) done();
     else {
@@ -274,7 +274,16 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   /* the blurred page does not scroll underneath */
   scrim.addEventListener('wheel', e => e.preventDefault(), {passive: false});
   scrim.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
-  field.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(true) } if (e.key === 'Enter') { e.preventDefault(); field.blur() } });
+  /* arrows walk the suggestions, Enter takes the one picked (or, with none picked, puts the keyboard away) */
+  let act = -1;
+  const mark = i => { const o = [...inner.querySelectorAll('.sres-sug')]; const n = o.length + 1; act = o.length ? ((i + 1) % n + n) % n - 1 : -1;
+    o.forEach((x, j) => x.classList.toggle('on', j === act)); act >= 0 ? field.setAttribute('aria-activedescendant', o[act].id) : field.removeAttribute('aria-activedescendant') };
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); hide(true) }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(act + (e.key === 'ArrowDown' ? 1 : -1)) }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = inner.querySelectorAll('.sres-sug')[act]; if (o) take(o.dataset.ins); else field.blur() }
+  });
+  const take = v => { field.value = v; drop.clear(); act = -1; render(); field.focus(); const n = v.length; field.setSelectionRange(n, n) };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) hide(true) });
   document.addEventListener('focusin', e => { if (open && !field.value.trim() && !sek.contains(e.target) && !pane.contains(e.target)) hide() });
   addEventListener('resize', () => { if (open) { measure(); w.to(span, true); place() } else w.jump(SHUT()) });
@@ -305,41 +314,64 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
   const chip = (k, txt, no) => '<button class="sres-chip' + (no ? ' no' : '') + '" type="button" data-k="' + k + '" aria-label="Remove ' + txt + '">' + txt + X + '</button>';
   const why = (d, p) => { const a = p.no.filter(x => d.al.includes(x)).map(x => ALG[x].replace(' (gluten)', '').toLowerCase()); return esc(d.en) + ' is left out: it has ' + a.join(' and ') + '.' };
 
+  /* nothing found: an empty bowl with its chopsticks laid across, in the flat warm greys of the other drawings */
+  const BOWL = '<svg class="sres-bowl" viewBox="0 0 160 112" aria-hidden="true"><ellipse class="s0" cx="80" cy="100" rx="50" ry="7"/><g class="rk">' +
+    '<path class="s1" d="M24 50h112c0 26-22 46-56 46S24 76 24 50z"/><path class="s2" d="M64 94h32l-3 6H67z"/><ellipse class="s3" cx="80" cy="50" rx="56" ry="13"/>' +
+    '<ellipse class="s4" cx="80" cy="51" rx="48" ry="9.5"/><path class="s5" d="M58 87c8 3 30 3 42 0" fill="none"/></g>' +
+    '<g class="ck"><path class="s6" d="M18 40 L144 46"/><path class="s6" d="M22 33 L146 42"/></g></svg>';
+  const tryRow = () => '<div class="sres-try"><span>Try</span><div>' + TRY.map(t => '<button type="button" data-q="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div></div>';
+  const lit = (t, n) => n ? '<b>' + esc(t.slice(0, n)) + '</b>' + esc(t.slice(n)) : esc(t);
+  const MINI = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.6" cy="7.6" r="5.4"/><path d="M11.6 11.6 L15.4 15.4"/></svg>';
+
   function render(first) {
     const q = field.value.trim(), key = q + '|' + [...drop].join(',');
-    if (!first && key === lastKey) return; lastKey = key;
-    let html;
-    if (!q) html = '<div class="sres-try"><span>Try</span><div>' + TRY.map(t => '<button type="button" data-q="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div></div>';
+    if (!first && key === lastKey) return; lastKey = key; act = -1; field.removeAttribute('aria-activedescendant');
+    const tag = el => el.dataset.id || (el.dataset.k ? 'k:' + el.dataset.k : '');
+    const before = new Set([...inner.querySelectorAll('.sres-card,.sres-chip')].map(tag));
+    let html = '', sugs = [];
+    if (!q) html = tryRow();
     else {
-      const r = find(D, q, drop), {p} = r;
+      sugs = suggest(D, field.value);
+      let r = find(D, q, drop), guess = '';
+      /* half a word, or a typo: show what the best suggestion finds instead of "nothing" */
+      if (sugs.length && (!r.understood || !r.hits.length || (sugs[0].kind === 'w' && sugs[0].score >= 3))) { const g = find(D, sugs[0].ins, drop); if (g.hits.length) { r = g; guess = sugs[0].ins } }
+      const {p} = r;
+      if (sugs.length) html += '<div class="sres-sugs" role="listbox" aria-label="Suggestions">' + sugs.map((x, i) => {
+        const n = find(D, x.ins).hits.length;
+        return '<button class="sres-sug" type="button" role="option" id="sug-' + i + '" data-ins="' + esc(x.ins) + '">' +
+          (x.kind === 'd' ? '<img src="' + B + 'thumbs/' + x.d.id + '.jpg" alt="">' : '<span class="ic">' + MINI + '</span>') +
+          '<span class="t">' + lit(x.t, x.hl) + '</span><span class="m">' + (x.kind === 'd' ? egp(x.d.price) : n ? n + (n === 1 ? ' dish' : ' dishes') : '') + '</span></button>' }).join('') + '</div>';
       const chips = p.want.map(k => chip(k, LABEL[k])).join('') + p.avoid.map(k => chip('x-' + k, 'No ' + LABEL[k].toLowerCase(), true)).join('') + p.no.map(a => chip('no-' + a, 'No ' + ALG[a].toLowerCase(), true)).join('');
-      html = (chips ? '<div class="sres-chips">' + chips + '</div>' : '');
-      if (r.hits.length) html += '<p class="sres-n" aria-live="polite">' + (r.hits.length === D.length ? 'All ' + D.length + ' dishes' : r.hits.length + (r.hits.length === 1 ? ' dish' : ' dishes')) + '</p><div class="sres-cards">' + r.hits.map(card).join('') + '</div>';
+      if (chips && !guess) html += '<div class="sres-chips">' + chips + '</div>';
+      if (r.hits.length) html += '<p class="sres-n" aria-live="polite">' + (guess ? 'Showing ' + esc(guess.toLowerCase()) + ' · ' : '') + (r.hits.length === D.length ? 'All ' + D.length + ' dishes' : r.hits.length + (r.hits.length === 1 ? ' dish' : ' dishes')) + '</p><div class="sres-cards">' + r.hits.map(card).join('') + '</div>';
       /* a few near misses are named one by one; many are one line, so the reason is never a wall of text */
       if (r.out.length && r.out.length <= 2) html += r.out.map(d => '<p class="sres-out"><img src="' + sm(d.id) + '" alt="">' + why(d, p) + '</p>').join('');
       else if (r.out.length && r.hits.length) html += '<p class="sres-out">' + r.out.length + ' more ' + (r.out.length === 1 ? 'dish is' : 'dishes are') + ' left out for ' + p.no.map(a => ALG[a].toLowerCase()).join(' and ') + '.</p>';
-      if (!r.hits.length) {
+      if (!r.hits.length && !sugs.length) {
         const gl = p.no.includes('gluten') && D.every(d => d.al.includes('gluten'));
         const msg = 'Hi Bao Dao! I’m looking for something: ' + q;
-        html += '<div class="sres-none" aria-live="polite"><h3>' + (gl ? 'No gluten-free dishes yet' : r.understood ? 'Nothing matches all of that' : 'Nothing called that on the menu') + '</h3><p>' +
-          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : r.understood ? 'Remove a word above, or ask the kitchen: they can often adjust a dish.' : 'Try a dish, a meat, or how spicy you like it.') +
-          '</p><div class="sres-acts"><a class="sres-btn" href="https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Ask the kitchen on WhatsApp</a></div></div>';
+        html += '<div class="sres-none" aria-live="polite">' + BOWL + '<h3>' + (gl ? 'No gluten-free dishes yet' : r.understood ? 'Nothing matches all of that' : 'Not on our menu yet') + '</h3><p>' +
+          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : r.understood ? 'Remove a word above, or ask the kitchen. They can often adjust a dish.' : 'Ask the kitchen, they might make it for you. Or try one of these.') +
+          '</p><a class="sres-btn" href="https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Ask the kitchen on WhatsApp</a>' +
+          (r.understood ? '' : tryRow()) + '</div>';
       }
     }
+    field.setAttribute('aria-expanded', String(sugs.length > 0));
     const h0 = pane.hidden ? 0 : inner.offsetHeight;
     inner.innerHTML = html;
-    /* nothing jumps: the panel glides to its new height, and new cards rise in */
+    /* nothing jumps: the panel glides to its new height, and only what is new rises in (cards already showing stay put) */
     if (!still && !pane.hidden && h0) {
       const h1 = inner.offsetHeight;
-      if (Math.abs(h1 - h0) > 2) pane.animate([{height: h0 + 'px'}, {height: h1 + 'px'}], {duration: 300, easing: 'cubic-bezier(.22,1,.36,1)'});
+      if (Math.abs(h1 - h0) > 2) pane.animate([{height: h0 + 'px'}, {height: h1 + 'px'}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)'});
     }
-    if (!still) [...inner.querySelectorAll('.sres-card,.sres-try button,.sres-none,.sres-out')].forEach((el, i) =>
-      el.animate([{opacity: 0, transform: 'translateY(8px)', filter: 'blur(3px)'}, {opacity: 1, transform: 'none', filter: 'none'}], {duration: 420, delay: Math.min(i, 6) * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}));
+    if (!still) [...inner.querySelectorAll('.sres-card,.sres-try button,.sres-none,.sres-out,.sres-chip')].filter(el => !tag(el) || !before.has(tag(el))).forEach((el, i) =>
+      el.animate([{opacity: 0, transform: 'translateY(6px)', filter: 'blur(3px)'}, {opacity: 1, transform: 'none', filter: 'none'}], {duration: 460, delay: Math.min(i, 6) * 35, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}));
   }
 
   pane.addEventListener('click', e => {
     const t = e.target.closest('button,a'); if (!t) return;
-    if (t.dataset.q) { field.value = t.dataset.q; drop.clear(); render(); field.focus(); return }
+    if (t.dataset.q) { take(t.dataset.q); return }
+    if (t.dataset.ins != null) { take(t.dataset.ins); return }
     if (t.classList.contains('sres-chip')) { drop.add(t.dataset.k); render(); return }
     const c = t.closest('.sres-card');
     if (t.classList.contains('sres-add') && c) {
