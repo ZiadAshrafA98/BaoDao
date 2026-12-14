@@ -9,27 +9,74 @@
    Allergies are never loosened to find "something": a dish with an avoided allergen is left out and named, with the reason. */
 
 /* ── the word list ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Arabic and Franco-Arabic ("fera5 mesh 7arra") are turned into the English words below before anything else is read, so
+   "فراخ مش حارة" reads like "chicken not spicy". Whole words only, after dropping و / ال / بال and a final ة. */
+const LOC = {};
+for (const [en, ws] of Object.entries({
+  chicken: 'فراخ فرخه دجاج دجاجه تشكن شيكن fera5 frakh ferakh fra5 frakh ferakh fira5',
+  meat: 'لحم لحمه لحوم la7ma lahma la7m la7ma', beef: 'بقري ستيك ba2ary ba2ari bakary', rice: 'رز ارز ro2z roz rozz',
+  noodles: 'نودلز نودل مكرونه اندومي شعريه makarona', dumplings: 'دامبلنج دامبلينج دمبلنج جيوزا',
+  spicy: 'حار حاره حراق حراقه سبايسي شطه 7ar 7arr 7ara 7arra 7arah harra 7aara shatta spaisy', sweet: 'حلو حلوه مسكر 7elw 7elwa helw',
+  sour: 'حامض لاذع 7ame2', crispy: 'مقرمش مقرمشه كرسبي كريسبي مقلي me2rmesh me2rmesha mo2rmesh me2ramesh', light: 'خفيف خفيفه دايت صحي 5afif 5afifa 5afeef khafif khafifa 5fef',
+  protein: 'بروتين جيم تضخيم', cheap: 'رخيص رخيصه اقتصادي ra5is ra5isa rkhees re5is', cheapest: 'ارخص ar5as',
+  hungry: 'جعان جعانه جوعان مشبع مشبعه ga3an ge3an ga3ana', kids: 'اطفال عيال طفل ولادي للاطفال atfal 3eyal 3yal',
+  popular: 'مشهور اشهر ترشح ترشيح رشحلي الافضل احسن mashhor mashhoor', new: 'جديد gedid', snack: 'سناك تسالي مقبلات',
+  sesame: 'سمسم semsem', egg: 'بيض beid bayd', soy: 'صويا', gluten: 'جلوتين جلوتن قمح', peanuts: 'سوداني مكسرات sodany sudani',
+  allergic: 'حساسيه 7asaseya hasasya 7asasia', not: 'مش مو ليس mesh msh mish', without: 'بدون بلاش غير bedon bdon bedoon',
+  vegetarian: 'نباتي', under: 'تحت', and: 'و',
+})) for (const w of ws.split(' ')) LOC[w] = en;
+const PHRASE = [[/من غير|مش عايز|مش عاوز|men gh?eer|mn gh?er|men 8eer|mn 8er/g, ' without '], [/فول سوداني/g, ' peanuts '], [/لحم[هة]? بقري/g, ' beef '],
+  [/اقل من|ارخص من/g, ' under '], [/اكتر (حاجه )?طلب/g, ' popular '], [/،/g, ','], [/؟/g, '?'], [/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)]];
+const arab = w => {
+  if (LOC[w]) return LOC[w];
+  if (!/[\u0600-\u06ff]/.test(w)) return null;
+  const n = w.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ـ/g, ''), a = n.replace(/^و(?=..)/, ''), b = a.replace(/^(?:بال|فال|وال|ال|لل)(?=..)/, '');
+  for (const x of [n, a, b, b.replace(/^[بل](?=...)/, '')]) for (const y of [x, x.replace(/(?:ه|ات|ين)$/, '')]) if (LOC[y]) return LOC[y];
+  return null;
+};
+/* one typo in a longer word is read as the word ("chiken", "noodels", "peanutz") */
+const VOCAB = ['chicken', 'noodles', 'noodle', 'dumplings', 'dumpling', 'spicy', 'crispy', 'crunchy', 'protein', 'peanuts', 'peanut', 'sesame', 'gluten', 'cheapest', 'filling',
+  'popular', 'healthy', 'allergic', 'without', 'vegetarian', 'recommend', 'pineapple', 'mushrooms'];
+const fix = w => w.length < 5 || VOCAB.includes(w) ? w : VOCAB.find(v => Math.abs(v.length - w.length) <= 1 && near(w, v)) || w;
+
 const ALW = {peanuts: /\bpea?nuts?\b|\bnuts?\b/, gluten: /\bgluten\b|\bwheat\b|\bceliac\b|\bcoeliac\b/, egg: /\beggs?\b/, sesame: /\bsesame\b/, soy: /\bsoy[a]?\b/};
 /* a clause that says "without": no, free, allergic, can't eat... */
-const NEG = /\bno\b|\bnot\b|\bwithout\b|\bfree\b|allerg|intoleran|can'?t|cannot|\bavoid|\bhate\b|\bexcept\b/;
+const NEG = /\bno\b|\bnot\b|\bwithout\b|\bfree\b|allerg|intoleran|can'?t|cannot|\bavoid|\bhate\b|\bexcept\b|\bdon'?t (want|like|eat)\b/;
 const WANT = [
   ['chicken', /\bchick(en|in)s?\b|\bpoultry\b/],
   ['beef', /\bbeef\b|\bsteak\b|\bred meat\b/],
   ['meat', /\bmeat\b/],
-  ['noodles', /\bnoodles?\b|\blo ?mein\b|\bpasta\b/],
+  ['noodles', /\bnoodles?\b|\bpasta\b|\bramen\b/],
   ['rice', /\brice\b/],
   ['dumplings', /\bdumplings?\b|\bpotstickers?\b|\bgyoza\b/],
-  ['spicy', /\bspic[ey]\b|\bhot\b|\bchil+i(es)?\b|\bfiery\b|\bkick\b/],
+  ['hot', /\b(very|extra|really|super|so) (spicy|hot)\b|\bspiciest\b|\bhottest\b|\bfiery\b/],
+  ['medium', /\bmedium\b|\b(a (little|bit)|slightly|mildly|bit) spicy\b/],
+  ['spicy', /\bspic[ey]\b|\bhot\b|\bchil+i(es)?\b|\bkick\b/],
   ['sweet', /\bsweet\b/],
   ['sour', /\bsour\b|\btangy\b/],
   ['crispy', /\bcrisp(y)?\b|\bcrunchy\b|\bfried\b/],
-  ['light', /\blight\b|\blow.?cal(orie)?s?\b|\bhealthy\b/],
-  ['protein', /\bprotein\b|\bgym\b|\bbulk(ing)?\b/],
-  ['cheap', /\bcheap(est)?\b|\bbudget\b|\baffordable\b|\bunder 200\b/],
+  ['light', /\blight(er)?\b|\blow.?cal(orie)?s?\b|\bhealthy\b|\bdiet\b/],
+  ['filling', /\bfilling\b|\bhungry\b|\bstarving\b|\bhearty\b|\bbig\b|\blarge\b|\bcomfort\b|\bmost food\b/],
+  ['protein', /\bprotein\b|\bgym\b|\bbulk(ing)?\b|\bmuscle\b/],
+  ['cheap', /\bcheap(er)?\b|\bbudget\b|\baffordable\b|\binexpensive\b/],
+  ['kids', /\bkids?\b|\bchild(ren)?\b|\btoddlers?\b|\bmy (son|daughter)\b/],
+  ['pick', /\bpopular\b|\bbest\b|\bfavou?rites?\b|\brecommend\w*\b|\bsignature\b|\bchef'?s?\b|\bmust.?try\b|\bgood\b|\bspecial(ity|ty)?\b/],
+  ['new', /\bnew\b|\blatest\b/],
+  ['snack', /\bsnacks?\b|\bstarters?\b|\bappeti[sz]ers?\b|\bsides?\b|\bshar(e|ing)\b|\bsmall\b/],
+  ['veg', /\bvegetarian\b|\bvegan\b|\bveggie\b|\bmeatless\b|\bplant.?based\b/],
+  ['pineapple', /\bpineapples?\b/],
+  ['mushroom', /\bmushrooms?\b|\bwood ear\b/],
+  ['onion', /\bonions?\b|\bscallions?\b/],
+  ['garlic', /\bgarlic\b/],
+  ['ginger', /\bginger\b/],
+  ['peppers', /\bpeppers?\b|\bcapsicum\b/],
 ];
-const MILD = /\bmild\b|not (too |very |that )?spicy|\bno spice\b|\bnot hot\b/;
+const MILD = /\bmild\b|not (too |very |that |so )?(spicy|hot)\b|\bno spic[ey]\b|\bnot hot\b|\bno heat\b/;
+/* a price: "under 250", "less than 200 EGP", "250 or less", "budget 300", "around 200" */
+const PRICE = /(?:under|below|less than|cheaper than|max(?:imum)?|up to|within|budget(?: of| is)?|no more than|<|around|about)\s*(\d{2,4})|(\d{2,4})\s*(?:egp|le|pounds?|gneh)?\s*(?:or less|max|tops|or under)/;
 export const LABEL = {chicken: 'Chicken', beef: 'Beef', meat: 'Meat', noodles: 'Noodles', rice: 'Rice', dumplings: 'Dumplings', spicy: 'Spicy', mild: 'Not too spicy',
-  sweet: 'Sweet', sour: 'Sour', crispy: 'Crispy', light: 'Lighter', protein: 'High protein', cheap: 'Under 200 EGP', soysauce: 'Soy sauce'};
+  sweet: 'Sweet', sour: 'Sour', crispy: 'Crispy', light: 'Lighter', protein: 'High protein', cheap: 'Under 200 EGP', soysauce: 'Soy sauce', hot: 'Extra spicy', medium: 'Medium spicy',
+  filling: 'Filling', kids: 'For kids', pick: 'Chef’s pick', new: 'New', snack: 'To share', veg: 'Vegetarian'};
 
 /* what a dish is, from what the menu already says about it */
 const facts = d => {
@@ -38,10 +85,15 @@ const facts = d => {
     chicken: m.includes('chicken') || (d.opts || []).some(o => o.k === 'chicken'),
     beef: m.includes('beef'), meat: m.includes('beef') || (d.opts || []).some(o => o.k === 'meat'),
     noodles: !d.opts && /noodle/.test(t), rice: (d.opts || []).some(o => o.k === 'rice'), dumplings: /dumpling/.test(t),
-    spicy: d.spice >= 2, mild: d.spice <= 1, sweet: /sweet/.test(t), sour: /sour|tangy/.test(t), crispy: /crisp|crunch|pan-fried/.test(t),
-    light: d.n[0] <= 700, protein: d.n[1] >= 50, cheap: d.price < 200, soysauce: d.al.includes('soy'),
+    spicy: d.spice >= 2, hot: d.spice >= 3, medium: d.spice === 1 || d.spice === 2, mild: d.spice <= 1, sweet: /sweet/.test(t), sour: /sour|tangy/.test(t),
+    crispy: /crisp|crunch|pan-fried/.test(t), light: d.n[0] <= 700, filling: d.n[0] >= 850, protein: d.n[1] >= 50, cheap: d.price < 200, soysauce: d.al.includes('soy'),
+    kids: d.spice === 0 && !d.al.includes('peanuts'), pick: !!d.rec, new: !!d.isNew, snack: /dumpling/.test(t), veg: false,
+    pineapple: /pineapple/.test(t), mushroom: /mushroom|wood ear/.test(t), onion: /onion|scallion/.test(t), garlic: /garlic/.test(t), ginger: /ginger/.test(t), peppers: /pepper/.test(t),
   };
 };
+/* the order that answers the question: "spicy" spiciest first, "protein" most first, "cheap" cheapest first */
+const ORDER = {hot: ['spiciest first', d => -d.spice], spicy: ['spiciest first', d => -d.spice], mild: ['mildest first', d => d.spice], kids: ['mildest first', d => d.spice],
+  protein: ['most protein first', d => -d.n[1]], light: ['lightest first', d => d.n[0]], filling: ['most filling first', d => -d.n[0]], cheap: ['cheapest first', d => d.price]};
 /* a dish named outright: "kung pao", "beijing", "lo mein" */
 const named = (d, q) => {
   const words = (d.en + ' ' + d.id).toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !['chicken', 'pieces', 'with'].includes(w));
@@ -49,8 +101,18 @@ const named = (d, q) => {
 };
 
 export function read(q) {
-  const s = ' ' + q.toLowerCase().replace(/[’']/g, "'") + ' ', want = new Set(), no = new Set(), avoid = new Set();
-  let pos = '', any = false;
+  let s = ' ' + q.toLowerCase().replace(/[’']/g, "'") + ' ';
+  for (const [r, t] of PHRASE) s = s.replace(r, t);
+  s = s.replace(/[^\s,;.!?]+/g, w => arab(w) || fix(w)).replace(/\s+/g, ' ');
+  /* "like kung pao": something similar to a dish, not that dish; its name is not read as wants ("similar to beijing beef") */
+  const lm = s.match(/\b(?:similar to|same as|instead of|other than|alternative to|(?:something|anything|dishes?|one|food) like|^\s*like)\s([^,;.!?]+?)(?=\s*(?:[,;.!?]|\bbut\b|$))/);
+  const like = lm ? lm[1] : '';
+  if (lm) s = s.replace(lm[0], ' ');
+  const want = new Set(), no = new Set(), avoid = new Set();
+  let pos = '', any = false, max = 0, sort = '';
+  const pm = s.match(PRICE);
+  if (pm) { const n = +(pm[1] || pm[2]); max = /around|about/.test(pm[0]) ? n + 30 : n }
+  if (/\bcheapest\b|\blowest price\b|\bleast expensive\b/.test(s)) sort = 'cheap';
   /* clause by clause, so "soy sauce, gluten free" wants soy and avoids gluten */
   for (const cl of s.split(/[,;.!?]|\bbut\b|\band\b(?=\s*(?:no|not|without|i'?m|i am|allerg|can'?t))/)) {
     const neg = NEG.test(cl), alg = Object.values(ALW).some(r => r.test(cl)), mild = MILD.test(cl);
@@ -59,29 +121,51 @@ export function read(q) {
     /* "no beef" says without about something that is not an allergen: beef is then avoided, not wanted.
        "chicken without peanuts" still wants chicken. */
     const off = neg && !alg && !mild;
-    for (const [k, r] of WANT) if (r.test(cl) && !(k === 'spicy' && mild)) (off ? avoid : want).add(k);
+    for (const [k, r] of WANT) if (r.test(cl) && !(['spicy', 'hot', 'medium'].includes(k) && mild)) (off ? avoid : want).add(k);
     if (!off) { pos += cl + ' '; if (/\bor\b/.test(cl)) any = true }
   }
   if (want.has('beef')) want.delete('meat');
-  return {want: [...want], no: [...no], avoid: [...avoid], any, pos};
+  if (want.has('hot') || want.has('medium')) want.delete('spicy');
+  if (max) want.delete('cheap');
+  return {want: [...want], no: [...no], avoid: [...avoid], any, pos, max, sort, like};
 }
 
-/* the dishes for a query: hits, the near misses an allergy took out, and whether anything was understood at all */
+/* the dishes for a query: hits (best first), the near misses an allergy took out, the closest dishes when nothing has
+   everything asked for, and whether anything was understood at all */
 export function find(D, q, drop = new Set()) {
   const p = read(q);
   p.want = p.want.filter(w => !drop.has(w)); p.no = p.no.filter(a => !drop.has('no-' + a)); p.avoid = p.avoid.filter(w => !drop.has('x-' + w));
+  const like = p.like ? D.find(d => named(d, ' ' + p.like + ' ')) : null;
+  const hard = d => !p.avoid.some(w => facts(d)[w]) && !(p.max && d.price > p.max) && d !== like;
+  const meets = d => { const f = facts(d); return p.want.filter(w => f[w]).length };
   /* "meat or soy sauce" is either; "spicy chicken" is both */
-  const fits = d => { const f = facts(d); return (p.want.length ? (p.any ? p.want.some(w => f[w]) : p.want.every(w => f[w])) : true) && !p.avoid.some(w => f[w]) };
-  const byName = D.filter(d => named(d, p.pos));
-  let pool = byName.length && !p.want.length ? byName.filter(fits) : D.filter(fits);
+  const fits = d => hard(d) && (!p.want.length || (p.any ? meets(d) > 0 : meets(d) === p.want.length));
+  const byName = like ? [] : D.filter(d => named(d, p.pos));
+  let pool = byName.length && !p.want.length && !p.max ? byName.filter(hard) : D.filter(fits);
   /* nothing understood and nothing named: try the words against the descriptions before giving up */
-  const understood = p.want.length + p.no.length + p.avoid.length + byName.length > 0;
+  const understood = p.want.length + p.no.length + p.avoid.length + byName.length + (p.max ? 1 : 0) + (p.sort ? 1 : 0) + (like ? 1 : 0) > 0;
   if (!understood) {
     const words = q.toLowerCase().split(/\W+/).filter(w => w.length > 2);
     pool = words.length ? D.filter(d => words.some(w => (d.en + ' ' + d.hook + ' ' + d.desc).toLowerCase().includes(w))) : D;
   }
+  /* best first: closest to the named dish, or by what was asked ("spicy": spiciest first) */
+  let order = '';
+  if (like) {
+    const lf = facts(like), K = ['chicken', 'beef', 'noodles', 'rice', 'spicy', 'mild', 'sweet', 'sour', 'crispy', 'filling'];
+    const sim = d => { const f = facts(d); return K.filter(k => f[k] === lf[k]).length + (f.spicy === lf.spicy ? 3 : 0) };/* heat matters most */
+    pool = pool.map((d, i) => [d, sim(d) * 10 - i]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  } else {
+    const k = p.sort || p.want.find(w => ORDER[w]);
+    if (k) { order = ORDER[k][0]; pool = pool.slice().sort((a, b) => ORDER[k][1](a) - ORDER[k][1](b)) }
+  }
   const hits = pool.filter(d => !p.no.some(a => d.al.includes(a))), out = pool.filter(d => !hits.includes(d));
-  return {p, hits, out, understood};
+  /* nothing has all of it: the dishes that have the most of it, so a search almost never ends empty */
+  let near = [];
+  if (!hits.length && !out.length && p.want.length > 1 && !p.any) {
+    const c = D.filter(d => hard(d) && !p.no.some(a => d.al.includes(a))), best = Math.max(0, ...c.map(meets));
+    if (best) near = c.filter(d => meets(d) === best);
+  }
+  return {p, hits, out, near, understood, order, like};
 }
 
 /* ── Seek ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -147,13 +231,13 @@ const MAG = '<svg class="sek-lens" viewBox="0 0 18 18" aria-hidden="true"><circl
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>';
-const TRY = ['Spicy, no peanuts', 'Noodles', 'Something with beef', 'I can’t eat egg', 'High protein'];
+const TRY = ['Spicy, no peanuts', 'Something filling', 'Under 250, not spicy', 'I can’t eat egg', 'High protein'];
 
 /* ── suggestions while typing ───────────────────────────────────────────────────────────────────────────────────────
    Nobody should have to guess the right word. Whatever is being typed (the last clause, or its last word) is matched
    against the words the reader knows and the dish names, by start of word and, for longer words, one typo either way
    ("chiken", "noodels"). The best guess also drives the results, so half a word already shows dishes. */
-const WORDS = ['Chicken', 'Beef', 'Meat', 'Noodles', 'Rice', 'Dumplings', 'Spicy', 'Not too spicy', 'Sweet', 'Sour', 'Crispy', 'High protein', 'Lighter', 'Cheap',
+const WORDS = ['Chicken', 'Beef', 'Meat', 'Noodles', 'Rice', 'Dumplings', 'Spicy', 'Not too spicy', 'Sweet', 'Sour', 'Crispy', 'High protein', 'Lighter', 'Cheap', 'Cheapest', 'Filling', 'Chef’s pick', 'For kids', 'Something to share', 'Extra spicy', 'Under 250 EGP',
   'No peanuts', 'No egg', 'No sesame', 'No soy', 'Gluten free', 'Peanut allergy'];
 /* one edit apart: a letter missing, extra, changed or two swapped */
 const near = (a, b) => {
@@ -398,15 +482,17 @@ export function mountSearch({D, ALG, SPICE, B, egp, esc, addItem, defOpt, openDi
         return '<button class="sres-sug" type="button" role="option" id="sug-' + i + '" data-ins="' + esc(x.ins) + '">' +
           (x.kind === 'd' ? '<img src="' + B + 'thumbs/' + x.d.id + '.jpg" alt="">' : '<span class="ic">' + MINI + '</span>') +
           '<span class="t">' + lit(x.t, x.hl) + '</span><span class="m">' + (x.kind === 'd' ? egp(x.d.price) : n ? n + (n === 1 ? ' dish' : ' dishes') : '') + '</span></button>' }).join('') + '</div>';
-      if (r.hits.length) html += '<p class="sres-n" aria-live="polite">' + (guess ? 'Showing ' + esc(guess.toLowerCase()) + ' · ' : '') + (r.hits.length === D.length ? 'All ' + D.length + ' dishes' : r.hits.length + (r.hits.length === 1 ? ' dish' : ' dishes')) + '</p><div class="sres-cards">' + r.hits.map(card).join('') + '</div>';
+      if (r.hits.length) html += '<p class="sres-n" aria-live="polite">' + (guess ? 'Showing ' + esc(guess.toLowerCase()) + ' · ' : '') + (r.like ? 'Like ' + esc(r.like.en.replace(/,.*$/, '')) + ' · ' : '') + (r.hits.length === D.length ? 'All ' + D.length + ' dishes' : r.hits.length + (r.hits.length === 1 ? ' dish' : ' dishes')) + (r.order && r.hits.length > 1 ? ', ' + r.order : '') + '</p><div class="sres-cards">' + r.hits.map(card).join('') + '</div>';
+      /* nothing has everything asked for: the closest dishes, said plainly */
+      else if (r.near.length) html += '<p class="sres-n" aria-live="polite">No dish has all of that. ' + (r.near.length === 1 ? 'This one comes closest.' : 'These come closest.') + '</p><div class="sres-cards">' + r.near.map(card).join('') + '</div>';
       /* a few near misses are named one by one; many are one line, so the reason is never a wall of text */
       if (r.out.length && r.out.length <= 2) html += r.out.map(d => '<p class="sres-out"><img src="' + sm(d.id) + '" alt="">' + why(d, p) + '</p>').join('');
       else if (r.out.length && r.hits.length) html += '<p class="sres-out">' + r.out.length + ' more ' + (r.out.length === 1 ? 'dish is' : 'dishes are') + ' left out for ' + p.no.map(a => ALG[a].toLowerCase()).join(' and ') + '.</p>';
-      if (!r.hits.length && !sugs.length) {
-        const gl = p.no.includes('gluten') && D.every(d => d.al.includes('gluten'));
+      if (!r.hits.length && !r.near.length && !sugs.length) {
+        const gl = p.no.includes('gluten') && D.every(d => d.al.includes('gluten')), vg = p.want.includes('veg');
         const msg = 'Hi Bao Dao! I’m looking for something: ' + q;
-        html += '<div class="sres-none" aria-live="polite">' + BOWL + '<h3>' + (gl ? 'No gluten-free dishes yet' : r.understood ? 'Nothing matches all of that' : 'Not on our menu yet') + '</h3><p>' +
-          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : r.understood ? 'Remove a tag above, or ask the kitchen. They can often adjust a dish.' : 'Ask the kitchen, they might make it for you. Or try one of these.') +
+        html += '<div class="sres-none" aria-live="polite">' + BOWL + '<h3>' + (gl ? 'No gluten-free dishes yet' : vg ? 'No vegetarian dishes yet' : r.understood ? 'Nothing matches all of that' : 'Not on our menu yet') + '</h3><p>' +
+          (gl ? 'Every dish on the menu has wheat today, most of it in the soy sauce. We’d rather tell you than guess.' : vg ? 'Every dish has chicken or beef today. Ask the kitchen, they might make one for you.' : r.understood ? 'Remove a tag above, or ask the kitchen. They can often adjust a dish.' : 'Ask the kitchen, they might make it for you. Or try one of these.') +
           '</p><a class="sres-btn" href="https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Ask the kitchen on WhatsApp</a>' +
           (r.understood || tags.length ? '' : tryRow()) + '</div>';
       }
