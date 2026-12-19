@@ -297,3 +297,8 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - Closing: the blur thins out (backdrop blur radius and opacity together) over 0.7 s ease-in-out; opening grows it over 0.6 s (the user asked for a touch slower). The header keeps `sk-up` (z-index above the scrim) until the blur is gone, so the bag and links are never blurred on the way out; a 1.2 s fallback tidies up if frames are held back.
 - As the field opens, the desktop links (and on phones the logo and name) recede: scale down 14%, blur up to 5 px and fade, all from `--sp`; the desktop links fade over almost the whole opening (1 - sp*1.1), the phone name a little sooner (1.4), and come back the same way on close.
 - Touch: no hover wash or tap highlight on the magnifier or the clear button. The clear X is 18 px in a 34 px button (lens is 20).
+
+## Addresses, tab name, dark fields (Dec 2026)
+- Opening a dish changes the page's address to `/dish/<name>/`, so anything loaded later by a relative address 404s. Always load with `B` (main.js) or the `base` passed to `createBag`, never `import.meta.env.BASE_URL` on its own. This hid the bag's sticker whenever the bag was prepared while a dish window was open (adding from the window does exactly that). It only shows in a production build: the dev server's base is `/`.
+- The browser tab keeps the home name while dishes open and close (`HOME` in main.js, keep it equal to `<title>`). Only a visit arriving on a dish's own page starts with the dish's name.
+- The focused field's background is `--field` (white in light, a step lighter than the field in dark). Details the browser fills in keep the field's own colours (`:autofill` rules).

@@ -27,10 +27,16 @@ function discAlpha() {
 }
 /* the seal: the real Bao Dao sticker, which is the logo (the same image as the top bar's). Drawn up to 1024 px with smoothing
    so it mipmaps cleanly; transparent outside its circle */
-function stickerTex() {
+/* `base` is the site's absolute address. A relative one broke the seal: the bag is often prepared while a dish window is open,
+   when the page's address is /dish/<name>/, so logo.png was looked for there and the sticker stayed see-through.
+   Resolves once the picture is drawn; a failed download is tried twice more */
+async function stickerTex(base) {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const im = new Image(); im.onload = () => { x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, S, S); t.needsUpdate = true; }; im.src = import.meta.env.BASE_URL + 'logo.png';
+  for (let n = 0; n < 3; n++) {
+    const im = new Image(); im.src = base + 'logo.png' + (n ? '?r=' + n : '');
+    try { await im.decode(); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, S, S); t.needsUpdate = true; break; } catch (e) { await new Promise(r => setTimeout(r, 600 * (n + 1))); }
+  }
   return t;
 }
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -157,7 +163,8 @@ export async function createBag(canvas, base, wait = () => new Promise(r => setT
   };
   lay(U1, 0, 0); await wait();
   /* printed face out; its back is the plain backing paper (seen while it is still held off the bag) */
-  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: stickerTex(), transparent: true, depthWrite: false, roughness: .6, clearcoat: .15, clearcoatRoughness: .5, envMapIntensity: .25, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.FrontSide }));
+  const seal = await stickerTex(base);
+  const sticker = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ map: seal, transparent: true, depthWrite: false, roughness: .6, clearcoat: .15, clearcoatRoughness: .5, envMapIntensity: .25, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.FrontSide }));
   const backing = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xece6da, alphaMap: discAlpha(), transparent: true, depthWrite: false, roughness: .8, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.BackSide }));
   sticker.castShadow = backing.castShadow = false; sticker.receiveShadow = backing.receiveShadow = true;
   await wait();

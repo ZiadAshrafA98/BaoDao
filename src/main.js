@@ -13,6 +13,8 @@ const WHATSAPP = '201032800465';
 const WA_SHOWN = '+20 10 3280 0465';
 /* site root as a full address, so photos and models still load after the address changes to a dish link like /BaoDao/dish/kung-pao-chicken/ */
 const B=new URL(import.meta.env.BASE_URL,document.baseURI).href;
+/* the tab's icon keeps its full address too, or it is looked for under /dish/<name>/ once a dish is open */
+document.querySelectorAll('link[rel*=icon]').forEach(l=>{l.href=l.href});
 /* a dish's choices: the first is the default, `fee` is added to the price */
 const RICE=[{k:'rice',l:'Steamed rice'},{k:'noodles',l:'Noodles',fee:20}];
 const ALG={peanuts:'Peanuts',soy:'Soy',gluten:'Wheat (gluten)',egg:'Egg',sesame:'Sesame'};
@@ -678,14 +680,16 @@ function bagURL(){return B+'?bag='+cart.map(l=>[l.id,l.o,l.q].filter(x=>x!=='').
 /* the phone's (or computer's) own share sheet; without one, the link is copied */
 async function shareLink(url,title,text){if(navigator.share){try{await navigator.share({title,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
 try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){prompt('Copy this link',url)}}
-{const TITLE=document.title;let fromPop=false;
-const show=id=>{const d=byId[id];document.title=d.en+' '+d.zh+' | Bao Dao'};
+/* the browser tab keeps one name, whichever dish is open (renaming it per dish confused the owner). Only a visit that arrives on a
+   dish's own page starts with that dish's name, for search engines; it becomes the home name when the dish closes.
+   Keep HOME the same as <title> in index.html */
+{const HOME='Bao Dao 饱到 | Chinese food delivery, order on WhatsApp';let fromPop=false;
 /* opening a dish adds a step to history, so Back (or a swipe back) closes it instead of leaving the site */
-const sync=()=>{if(!dishDlg.open||!cur.id)return;const u=dishURL(cur.id,cur.o),st={dish:cur.id};show(cur.id);
+const sync=()=>{if(!dishDlg.open||!cur.id)return;const u=dishURL(cur.id,cur.o),st={dish:cur.id};
 if(history.state&&history.state.dish)history.replaceState(st,'',u);else history.pushState(st,'',u)};
 new MutationObserver(()=>{if(dishDlg.open&&!dishDlg.classList.contains('closing'))sync()}).observe(dishDlg,{attributes:true,attributeFilter:['open']});
 dishDlg.addEventListener('click',e=>{if(e.target.closest('[data-o]'))sync()});
-dishDlg.addEventListener('close',()=>{document.title=TITLE;if(fromPop){fromPop=false;return}if(history.state&&history.state.dish)history.back()});
+dishDlg.addEventListener('close',()=>{/* after the step back, so the home step gets the name too */setTimeout(()=>{if(!dishDlg.open)document.title=HOME},120);if(fromPop){fromPop=false;return}if(history.state&&history.state.dish)history.back()});
 addEventListener('popstate',()=>{const s=history.state;if(s&&s.dish&&byId[s.dish]){if(!dishDlg.open)openDish(s.dish,false,null)}else if(dishDlg.open){fromPop=true;closeWin(dishDlg)}});
 $('#dShare').onclick=()=>{const d=byId[cur.id];shareLink(dishURL(cur.id,cur.o),d.en+' | Bao Dao',d.en+' '+d.zh+' from Bao Dao')};
 
