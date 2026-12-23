@@ -5,7 +5,8 @@ import {createBag} from './bag3d.js';
 import {scrollToTarget} from './smooth.js';
 import {ZH} from './zhpaths.js';
 import {mountSearch} from './search.js';
-import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import '@fontsource/zhi-mang-xing/400.css';
+import {areaHint,wireArea} from './areas.js';
+import '@fontsource/onest/400.css';import '@fontsource/onest/500.css';import '@fontsource/onest/600.css';import '@fontsource/onest/700.css';import './fonts/zh.css';
 import './style.css';
 
 /* Kitchen WhatsApp, international format, digits only. The only number the site shows. */
@@ -41,7 +42,8 @@ desc:'Crispy beef strips tossed with onions and bell peppers in a sweet, tangy, 
 {id:'dumplings',en:'Dumplings, 10 pieces',zh:'锅贴',price:190,opts:[{k:'chicken',l:'Chicken'},{k:'meat',l:'Meat'}],meat:'Filling 150 g',rec:false,spice:0,isNew:true,model:1,
 hook:'Ten pan-fried dumplings with golden, crisp bottoms. Chicken or meat.',
 desc:'Ten pleated dumplings, pan-fried until the bottoms are golden and crisp. Choose a chicken or meat filling.',n:[620,32,74,20],al:['gluten','soy']}];
-D.forEach(d=>d.photo=B+'photos/'+d.id+'-square.jpg');
+/* photo: the big square; th: 176 px, for anything shown small (hero circles, order rows) */
+D.forEach(d=>{d.photo=B+'photos/'+d.id+'-square.webp';d.th=B+'photos/'+d.id+'-th.webp'});
 const byId=Object.fromEntries(D.map(d=>[d.id,d]));
 /* a dish's link name, e.g. Kung Pao Chicken -> kung-pao-chicken. vite.config.js makes the same names for the dish pages. */
 const slug=en=>en.replace(/,.*$/,'').replace(/^Bao Dao /,'').toLowerCase().replace(/&/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -224,7 +226,7 @@ if(txt===b.dataset.label)a.onfinish=()=>{if(lab.dataset.t===b.dataset.label)b.st
 function confirmBtn(b,txt){const lab=b.querySelector('.bl')||b;glideW(b,lab,txt);b.classList.add('done');clearTimeout(b._t);b._t=setTimeout(()=>{glideW(b,lab,b.dataset.label);b.classList.remove('done')},1300)}
 
 /* hero: dishes with a 3D plate */
-$('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'"><img src="'+d.photo+'" alt=""></button>').join('');
+$('#picker').innerHTML=D.filter(d=>d.model).map(d=>'<button data-id="'+d.id+'" aria-label="'+esc(d.en)+'"><img src="'+d.th+'" alt=""></button>').join('');
 /* the plate starts building as the finger goes down (or the mouse comes over it), a little before the click */
 if(gl)for(const ev of ['pointerdown','pointerover'])$('#picker').addEventListener(ev,e=>{const b=e.target.closest('button');if(b&&heroR&&!cache.hero[b.dataset.id+'|']&&!cache.base[b.dataset.id+'|'])readyHero(b.dataset.id).catch(()=>{})});
 $('#picker').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==(heroWant||hero.id))setHero(b.dataset.id)};setPick(hero.id,0);
@@ -272,7 +274,7 @@ $('#frows').innerHTML=F.filter(x=>x[3]).map(x=>'<label class="sw"><span>'+x[1]+'
 document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
 document.querySelectorAll('#sorts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sortBy));
 document.querySelectorAll('#frows input').forEach(i=>i.checked=free.has(i.dataset.free));
-const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').setAttribute('aria-label',n?'Sort and allergies, '+n+' set':'Sort and allergies');$('#fBtn').classList.toggle('set',!!n);$('#fClear').classList.toggle('on',!!n);
+const n=free.size+(sortBy!=='rec'?1:0);tick($('#fCount'),n||'');$('#fBtn').setAttribute('aria-label',n?'Sort & allergies, '+n+' set':'Sort & allergies');$('#fBtn').classList.toggle('set',!!n);$('#fClear').classList.toggle('on',!!n);
 seg($('#kinds'),anim);tags(anim)}
 /* what is set shows under the bar as small tags, each with its own x, so nobody has to open the panel to see (or undo) it */
 const X='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
@@ -322,16 +324,18 @@ const algTags=d=>'<div class="alg" aria-label="Contains '+d.al.map(a=>ALG[a]).jo
 /* each card is built once and kept: filtering and sorting move the same cards (their plates stay drawn) instead of
    rebuilding the grid, so nothing blanks or flashes. Only the cards move; the rest of the page is left alone. */
 const QTY='<span class="qty" aria-hidden="true"><span class="tk"></span>×</span>';
+/* the plate pictures load a screen or so before their card is reached */
+const picIO=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){picIO.unobserve(en.target);const c=cards.find(c=>c.el===en.target);if(c&&c.pic)c.pic()}},{rootMargin:'700px'});
 const cardEl=new Map(),EASE_GRID='cubic-bezier(.22,1,.36,1)';
 function makeCard(d){const live=gl&&d.model,w=document.createElement('div');w.innerHTML='<article class="card" data-open="'+d.id+'" tabindex="0" aria-label="'+esc(d.en)+', '+egp(d.price)+'. Open details"><div class="top">'+QTY+
 (d.isNew?'<div class="rec new">New</div>':d.rec?CHEF:'<div class="rec" style="visibility:hidden">.</div>')+
-'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i>3D</i><i>Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" src="'+d.photo+'"></div>'+
+'<h3>'+esc(d.en)+'</h3><div class="zh">'+d.zh+'</div></div><div class="media'+(live?'':' photo still')+'">'+(live?'<canvas width="'+CW+'" height="'+CH+'" aria-hidden="true"></canvas><button class="swap" data-swap aria-pressed="false" aria-label="Show the real photo"><i aria-hidden="true">3D</i><i aria-hidden="true">Photo</i></button>':'')+'<img alt="Photo of '+esc(d.en)+' from our kitchen" loading="lazy" '+(live?'data-src':'src')+'="'+d.photo+'"></div>'+
 '<div class="facts"><span><b>'+d.n[0]+'</b>kcal</span><span><b>'+d.n[1]+' g</b>protein</span><span><b>'+d.meat.split(' ')[1]+' g</b>'+d.meat.split(' ')[0].toLowerCase()+'</span><span>'+spice(d.spice)+'</span></div>'+algTags(d)+
 '<div class="cfoot"><span class="price">'+egp(d.price)+'</span><div class="cadd" data-id="'+d.id+'"></div></div></article>';const el=w.firstChild;paintCadd(el.querySelector('.cadd'),false);paintQty(el.querySelector('.qty'),qtyOf(d.id));
 if(gl){const id=el.dataset.open,cv=el.querySelector('canvas');if(cv){const c={el,id,ctx:cv.getContext('2d'),model:null,rot:id.length,vis:false,dirty:true};
 /* the card first shows a picture of its own plate (public/cards, rendered from this same view), so it appears at once; the live plate
    replaces it pixel for pixel when it is built. Phones never build card plates in the background, only for a card that is opened */
-{const im=new Image();im.decoding='async';im.onload=()=>{if(c.model)return;c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(im,0,0,CW,CH);if(!c.shown){c.shown=1;cv.classList.add('on')}};im.onerror=()=>{c.want=true;warmCards()};im.src=B+'cards/'+id+'.webp'}
+{const im=new Image();im.decoding='async';im.onload=()=>{if(c.model)return;c.ctx.clearRect(0,0,CW,CH);c.ctx.drawImage(im,0,0,CW,CH);if(!c.shown){c.shown=1;cv.classList.add('on')}};im.onerror=()=>{c.want=true;warmCards()};c.pic=()=>{c.pic=null;im.src=B+'cards/'+id+'.webp'};picIO.observe(el)}
 /* only a mouse turns a card's plate: on touch a tap while scrolling counted as hover and set plates spinning */el.onpointerenter=e=>{if(e.pointerType!=='mouse')return;c.hover=true;/* build the window's plate ahead, so opening never stalls */if(!c.warm){c.warm=1;setTimeout(()=>modelForAsync('dish',id,defOpt(id)).then(md=>{/* and let the graphics card prepare it now, not at the handover */if(dR&&md!==dModel)warmGPU(md,dCam,true)}).catch(()=>{}),60)}};el.onpointerleave=()=>c.hover=false;cards.push(c)}}
 return el}
 /* card plates are built one at a time in idle moments, the ones on screen first, never all at once while the page loads
@@ -391,7 +395,10 @@ el.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)
 function qtyOf(id){return cart.reduce((n,l)=>n+(l.id===id?l.q:0),0)}
 function paintQty(el,q){if(!el)return;el.classList.toggle('on',q>0);el.setAttribute('aria-hidden',q>0?'false':'true');if(q>0){const t=el.querySelector('.tk');if(!el.offsetParent||!t.children.length){t.textContent='';const n=document.createElement('span');n.textContent=q;t.append(n)}else tick(t,q)}}
 function syncCards(){document.querySelectorAll('.cadd').forEach(el=>paintCadd(el,true));document.querySelectorAll('#grid .card').forEach(c=>paintQty(c.querySelector('.qty'),qtyOf(c.dataset.open)));{const dq=$('#dQty');if(dq.dataset.id)paintQty(dq,qtyOf(dq.dataset.id))}}
-$('#grid').addEventListener('click',e=>{const sw=e.target.closest('[data-swap]');if(sw){e.stopPropagation();const m=sw.parentElement,on=!m.classList.contains('photo');m.classList.toggle('photo',on);sw.setAttribute('aria-pressed',on);sw.setAttribute('aria-label',on?'Show the 3D model':'Show the real photo');const c=cards.find(c=>c.el===sw.closest('.card'));if(c){c.photo=on;c.dirty=true}return}
+/* a card's photo sits hidden behind its 3D plate: it is fetched when someone reaches for the switch, not with the page */
+const needPhoto=e=>{const s=e.target.closest('[data-swap]'),im=s&&s.parentElement.querySelector('img[data-src]');if(im){im.src=im.dataset.src;im.removeAttribute('data-src')}};
+for(const t of ['pointerover','pointerdown','focusin'])$('#grid').addEventListener(t,needPhoto,{passive:true});
+$('#grid').addEventListener('click',e=>{const sw=e.target.closest('[data-swap]');if(sw){e.stopPropagation();needPhoto(e);const m=sw.parentElement,on=!m.classList.contains('photo');m.classList.toggle('photo',on);sw.setAttribute('aria-pressed',on);sw.setAttribute('aria-label',on?'Show the 3D model':'Show the real photo');const c=cards.find(c=>c.el===sw.closest('.card'));if(c){c.photo=on;c.dirty=true}return}
 const a=e.target.closest('[data-add]');if(a){e.stopPropagation();return addItem(a.dataset.add,defOpt(a.dataset.add),1)}
 const s=e.target.closest('[data-cd]');if(s){e.stopPropagation();if(s.disabled)return;const id=s.closest('.cadd').dataset.id,l=lineOf(id);if(l){l.q=Math.min(20,l.q+ +s.dataset.cd);save()}return}
 if(e.target.closest('.cadd'))return;const o=e.target.closest('[data-open]');if(o)openDish(o.dataset.open,false,o)});
@@ -502,7 +509,7 @@ const minus=l=>l.q>1?'<span aria-hidden="true">−</span>':BIN;
 function paintLine(row,l){tick(row.querySelector('output'),l.q);const m=row.querySelector('[data-d="-1"]');
 if((l.q>1)!==(m.dataset.k==='1')){m.dataset.k=l.q>1?'1':'0';m.innerHTML=minus(l);m.setAttribute('aria-label',l.q>1?'Remove one':'Remove '+lineName(l));if(!still)m.firstChild.animate([{opacity:0,scale:.6},{opacity:1,scale:1}],{duration:320,easing:'cubic-bezier(.34,1.56,.64,1)'})}
 row.querySelector('[data-d="1"]').disabled=l.q>=20;tick(row.querySelector('.lt'),egp(unit(l)*l.q))}
-const rowHTML=(l,i)=>'<div class="ci" data-i="'+i+'"><img src="'+byId[l.id].photo+'" alt=""><div class="cmain"><b>'+esc(lineName(l))+'</b><small class="tk lt"></small>'+
+const rowHTML=(l,i)=>'<div class="ci" data-i="'+i+'"><img src="'+byId[l.id].th+'" alt=""><div class="cmain"><b>'+esc(lineName(l))+'</b><small class="tk lt"></small>'+
 (l.n?'<span class="cnote">'+esc(l.n)+'</span>':'')+'<button class="nbtn" data-note>'+(l.n?'Edit note':'Add a note')+'</button></div><div class="step"><button data-d="-1" data-k="'+(l.q>1?1:0)+'" aria-label="'+(l.q>1?'Remove one':'Remove '+esc(lineName(l)))+'">'+minus(l)+'</button><output class="tk"></output><button data-d="1" aria-label="Add one">+</button></div></div>';
 /* Clear all: the first tap arms it (the label melts to "Tap to clear"; both labels share one cell, so the width never changes), a second tap within 3 s empties the order */
 let clearT=0;function clearArm(on){const b=$('#cClear');clearTimeout(clearT);if(b.classList.contains('arm')===on)return;b.classList.toggle('arm',on);b.setAttribute('aria-label',on?'Tap again to clear the order':'Clear all');if(on)clearT=setTimeout(()=>clearArm(false),3000)}
@@ -523,11 +530,11 @@ function paintCart(){const cb=$('#cBody'),cf=$('#cFoot');clearArm(false);$('#cCl
 if(!cart.length){blurSwap($('#cTitle'),'Your order');cb.innerHTML='<div class="empty"><svg class="ebag" viewBox="58 30 84 112" aria-hidden="true"><ellipse cx="100.0" cy="121.0" rx="36" ry="18" fill="#1d1d1f" fill-opacity=".09"/><g class="erock"><polygon points="94.8,45.0 122.5,61.0 122.5,63.1 105.2,73.1 77.5,57.1 77.5,55.0" fill="#9f7d55"/><polygon points="77.5,72.5 105.2,88.5 105.2,133.0 77.5,117.0" fill="#dcc09a"/><polygon points="105.2,88.5 122.5,78.5 122.5,123.0 105.2,133.0" fill="#c9a77c"/><path d="M113.9 117.0L113.9 84.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><path d="M105.2 133.0L113.9 117.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><path d="M122.5 123.0L113.9 117.0" stroke="#b38f63" stroke-width="1.1" stroke-opacity=".9" stroke-linecap="round" fill="none"/><polygon points="77.5,55.0 80.6,58.5 83.6,58.6 86.7,62.0 89.8,62.1 92.9,65.6 96.0,65.7 99.0,69.1 102.1,69.2 105.2,72.7 105.2,89.0 77.5,73.0" fill="#dcc09a"/><polygon points="105.2,71.0 108.7,70.7 112.1,67.0 115.6,66.7 119.1,63.0 122.5,62.7 122.5,79.0 105.2,89.0" fill="#c9a77c"/><path d="M113.9 84.0L113.9 67.0M113.9 84.0L113.9 67.0" stroke="#b38f63" stroke-width="1.1" stroke-linecap="round" fill="none"/></g></svg><b>Your bag is empty</b><span>Pick a dish from the menu and it goes in here.</span></div>';cf.innerHTML='<button class="pill red full" data-close data-go="menu">Browse the menu</button>';return}
 if(stage==='items'){blurSwap($('#cTitle'),'Your order');
 cb.innerHTML=cart.map(rowHTML).join('');cb.querySelectorAll('.ci').forEach((r,i)=>paintLine(r,cart[i]));
-cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">The kitchen confirms the delivery fee on WhatsApp.</p><button class="pill red full" id="toCheckout">Continue to delivery details</button><div class="links"><button class="link" id="shareBag">Share this order</button></div>';tick($('#sub'),egp(total()))}
+cf.innerHTML='<div class="tot"><span>Subtotal</span><span class="tk" id="sub"></span></div><p class="fine">We deliver in Alexandria only. The kitchen confirms the delivery fee on WhatsApp.</p><button class="pill red full" id="toCheckout">Continue to delivery details</button><div class="links"><button class="link" id="shareBag">Share this order</button></div>';tick($('#sub'),egp(total()))}
 else{blurSwap($('#cTitle'),'Delivery details');const v=draft||me||{};
 const inp=(id,lab,extra,val)=>'<div class="fld"><input id="'+id+'" placeholder=" " '+extra+' value="'+esc(val||'')+'"><label for="'+id+'">'+lab+'</label></div><div class="err" id="e-'+id+'"><span class="bs" aria-live="polite"></span></div>';
 cb.innerHTML='<form id="co" novalidate>'+inp('fn','Full name','autocomplete="name" required',v.fn)+inp('ph','Mobile number','type="tel" inputmode="tel" autocomplete="tel" required',v.ph)+
-inp('ar','Area, for example Maadi','autocomplete="address-level2" required',v.ar)+inp('st','Street and building','autocomplete="street-address" required',v.st)+
+inp('ar','Area, for example Smouha','autocomplete="address-level3" aria-describedby="arl" required',v.ar)+areaHint+inp('st','Street and building','autocomplete="street-address" required',v.st)+
 '<div class="two"><div>'+inp('fl','Floor','inputmode="numeric"',v.fl)+'</div><div>'+inp('ap','Apartment','',v.ap)+'</div></div>'+
 inp('lm','Landmark (optional)','',v.lm)+'<div class="fld"><textarea id="nt" rows="2" placeholder=" ">'+esc(v.nt||'')+'</textarea><label for="nt">Notes for the whole order (optional)</label></div>'+
 '<label class="sw"><span>Remember my details on this device</span><input type="checkbox" role="switch" id="rm" '+(me?'checked':'')+'><i aria-hidden="true"></i></label></form>';
@@ -557,6 +564,7 @@ if(e.target.id==='toCheckout'){goStage('form');setTimeout(warmPack,700)}if(e.tar
 if(e.target.id==='back')goStage('items');
 if(e.target.closest('#packIt')){const m=check();if(m)pack(m)}
 const cp=e.target.closest('#copy');if(cp){const m=check();if(m)navigator.clipboard.writeText(m).then(()=>{confirmBtn(cp,'Copied');toast('Order copied')},()=>toast('Copy blocked. Use the WhatsApp button.'))}});
+wireArea(cartDlg);
 cartDlg.addEventListener('input',e=>{if(tried&&e.target.matches('#co input'))check(true)});
 const val=id=>$('#'+id).value.trim().replace(/\s+/g,' ').slice(0,200);
 function check(quiet){if(!quiet)tried=true;const v={fn:val('fn'),ph:val('ph').replace(/[^\d+]/g,''),ar:val('ar'),st:val('st'),fl:val('fl'),ap:val('ap'),lm:val('lm')};
@@ -592,7 +600,7 @@ const w=cache.pack[k];if(w&&w.userData.bagReady&&!w.userData.used){w.userData.us
 const m=shared(l.id,o),ls=b.userData.layers||[];m.userData.layers=ls.map(x=>({...x,obj:m.children[b.children.indexOf(x.obj)]})).filter(x=>x.obj);return m};
 /* ahead of Pack my order: the bag, then every ordered plate built and prepared in the bag's graphics context, a piece at a time while the page is calm */
 let packW=null;function warmPack(){if(!gl||packW)return;packW=(async()=>{try{await idleP();await prepBag();for(const l of cart.slice(0,8)){await idleP();const m=await modelForAsync('pack',l.id,l.o||'',true);await bag.warm(m)}}catch(e){}finally{packW=null}})()}
-let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B,idleP);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
+let bagP=null;function prepBag(){if(!gl)return Promise.reject(new Error('no webgl'));if(!bagP)bagP=(async()=>{try{await document.fonts.load('300px "Zhi Mang Xing"','饱到');await document.fonts.load('600 40px Onest')}catch(e){}bag=await createBag($('#pkCanvas'),B,idleP);new ResizeObserver(()=>bag.resize()).observe($('#pkStage'));return bag})();bagP.catch(()=>{bagP=null});return bagP}
 async function pack(msg){packMsg=msg;packing=true;closeWin(cartDlg);
 $('#pkSend').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
 receipt();packDlg.classList.remove('sealed','nogl','out');packDlg.classList.add('scene');
@@ -683,7 +691,7 @@ try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){promp
 /* the browser tab keeps one name, whichever dish is open (renaming it per dish confused the owner). Only a visit that arrives on a
    dish's own page starts with that dish's name, for search engines; it becomes the home name when the dish closes.
    Keep HOME the same as <title> in index.html */
-{const HOME='Bao Dao 饱到 | Chinese food delivery, order on WhatsApp';let fromPop=false;
+{const HOME='Bao Dao 饱到 | Chinese food delivery in Alexandria, Egypt';let fromPop=false;
 /* opening a dish adds a step to history, so Back (or a swipe back) closes it instead of leaving the site */
 const sync=()=>{if(!dishDlg.open||!cur.id)return;const u=dishURL(cur.id,cur.o),st={dish:cur.id};
 if(history.state&&history.state.dish)history.replaceState(st,'',u);else history.pushState(st,'',u)};
@@ -704,7 +712,7 @@ const lines=(raw||'').split('~').slice(0,12).map(x=>{const p=x.split('.'),id=p[0
 return{id,o:byId[id].opts?(opt(id,o)?o:defOpt(id)):'',q,n:''}}).filter(Boolean);
 if(lines.length&&!dId){const sh=$('#shared');wireWin(sh);
 const n=lines.reduce((s,l)=>s+l.q,0),t=lines.reduce((s,l)=>s+unit(l)*l.q,0);
-$('#sBody').innerHTML=lines.map(l=>'<div class="ci"><img src="'+byId[l.id].photo+'" alt=""><div class="cmain"><b>'+esc(lineName(l))+'</b><small>× '+l.q+'</small></div><span class="sp">'+egp(unit(l)*l.q)+'</span></div>').join('');
+$('#sBody').innerHTML=lines.map(l=>'<div class="ci"><img src="'+byId[l.id].th+'" alt=""><div class="cmain"><b>'+esc(lineName(l))+'</b><small>× '+l.q+'</small></div><span class="sp">'+egp(unit(l)*l.q)+'</span></div>').join('');
 $('#sFoot').innerHTML='<div class="tot"><span>'+n+(n===1?' plate':' plates')+'</span><span>'+egp(t)+'</span></div><p class="fine">Plates are added to what is already in your bag. Prices are from today\'s menu.</p><button class="pill red full" id="sAdd">Add to my bag</button><div class="links"><button class="link" data-close>Just browse</button></div>';
 $('#sAdd').onclick=()=>{for(const l of lines){const c=cart.find(x=>same(x,l.id,l.o,''));if(c)c.q=Math.min(20,c.q+l.q);else cart.push({...l})}save();
 sh.addEventListener('close',()=>requestAnimationFrame(()=>openCart()),{once:true});closeWin(sh)};

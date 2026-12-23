@@ -1271,3 +1271,21 @@ html[data-theme=dark] .sres-bowl .s1{fill:#4a4542}html[data-theme=dark] .sres-bo
 .fld :is(input,textarea):autofill{-webkit-text-fill-color:var(--ink);caret-color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),inset 0 0 0 100px var(--soft)}
 .fld :is(input,textarea):autofill:focus{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 45%,transparent),inset 0 0 0 100px var(--field)}
 .fld :is(input,textarea)[aria-invalid=true]:autofill{box-shadow:inset 0 0 0 1.5px var(--red),inset 0 0 0 100px var(--soft)}
+
+/* delivery is in Alexandria only: the hero says it first (phones show only that sentence), and the Area field repeats it.
+   Under the field one 32px row holds either the line or the district suggestions, so nothing below moves */
+.hsub b{font-weight:500;color:var(--ink)}
+@media(max-width:620px){.hero>p.hsub{display:block;font-size:15px;line-height:1.3;margin-top:-4px}.hsub span{display:none}}
+.arh{position:relative;height:32px;margin-top:6px;font-size:13px}
+.arh p{margin:0;padding:3px 15px 0;color:var(--mute);transition:opacity .2s var(--out)}
+.arh.away p{color:var(--redt)}
+.arc{position:absolute;inset:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .22s var(--out),transform .28s var(--out),visibility 0s .22s}
+.arc::-webkit-scrollbar{display:none}
+.arh.on p{opacity:0}.arh.on .arc{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.arc button{flex:none;height:32px;padding:0 13px;border:0;border-radius:16px;background:var(--fill);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;transition:background .2s,transform .2s var(--out)}
+.arc button:active{transform:scale(.96)}
+@media(hover:hover){.arc button:hover{background:var(--fillh)}}
+@media(prefers-reduced-motion:reduce){.arh p,.arc,.arc button{transition:none}}
+
+/* the Chinese names on cards were too faint to read easily on dark cards (contrast 3.6, now above 4.5) */
+html[data-theme=dark] .card .zh{color:color-mix(in srgb,var(--redt) 80%,var(--mute))}

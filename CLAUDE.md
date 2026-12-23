@@ -23,7 +23,7 @@ npm run build    # production build to dist/
   - `WHATSAPP` constant: kitchen WhatsApp, digits only, international format (201032800465, the restaurant's number, the only one the site shows; the footer's WhatsApp icon uses it too, next to Instagram and Facebook @baodao.eg)
   - App: hero swatch picker, menu filters, cards, dish sheet with exploded view, cart, checkout form, WhatsApp message builder
 - `src/hdri.js` Poly Haven studio HDRI (CC0, from @pmndrs/assets) as base64
-- `public/photos/` dish photos supplied by the owner (2000 px originals, Dec 2026; they replaced the low-resolution crops from `menu-source.pdf`). The site uses the `*-square.jpg` versions: 1200 px square crops centred on the plate, plate filling the frame. `<id>.jpg` is the whole photo at 1600 px.
+- `public/photos/` dish photos supplied by the owner (2000 px originals, Dec 2026; they replaced the low-resolution crops from `menu-source.pdf`). The site uses `*-square.webp` and `*-th.webp` made from them (see "Loading weight"). The `*-square.jpg` sources: 1200 px square crops centred on the plate, plate filling the frame. `<id>.jpg` is the whole photo at 1600 px.
 - `menu-source.pdf` the restaurant's printed menu, source of truth for dishes and prices
 
 ## Design decisions
@@ -43,7 +43,7 @@ npm run build    # production build to dist/
 - Dish sheet info is a bento grid, one fact per tile with the number as the hero: calories with a bar split by share of calories from protein, carbs and fat; spice; protein, carbs, fat (grams plus share of calories, colour dot matching the bar); meat portion; allergens (peanuts in red). No % daily value bars.
 - Real photos are never generated or reshaped to fake a different angle. Consistency comes from cropping, framing and colour matching only.
 - Brand red `#d0101e` used sparingly: primary actions, prices of attention, the brush-lettered Chinese names. Never as large background fields.
-- Type: Onest (UI) + Zhi Mang Xing (Chinese brush names). Self-hosted via @fontsource.
+- Type: Onest (UI, via @fontsource) + Zhi Mang Xing (Chinese brush names, own small file, see "Loading weight").
 - Each dish is a live 3D plate. "Take it apart" lifts ingredient layers with labels. Every plate has a "Real photo" toggle.
 - Copy style: plain, short, sentence case. No em dashes in any copy.
 - Interactions follow the X n O game, same rules everywhere:
@@ -302,3 +302,13 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - Opening a dish changes the page's address to `/dish/<name>/`, so anything loaded later by a relative address 404s. Always load with `B` (main.js) or the `base` passed to `createBag`, never `import.meta.env.BASE_URL` on its own. This hid the bag's sticker whenever the bag was prepared while a dish window was open (adding from the window does exactly that). It only shows in a production build: the dev server's base is `/`.
 - The browser tab keeps the home name while dishes open and close (`HOME` in main.js, keep it equal to `<title>`). Only a visit arriving on a dish's own page starts with the dish's name.
 - The focused field's background is `--field` (white in light, a step lighter than the field in dark). Details the browser fills in keep the field's own colours (`:autofill` rules).
+
+## Alexandria only
+- The kitchen delivers in Alexandria only. It is said in: the hero line (`.hsub`; phones show only its first sentence), the hero info item, the cart's fee line, the Area field, the footer, `<title>` (keep `HOME` in main.js the same), the descriptions, dish page titles and `areaServed` in the JSON-LD.
+- `src/areas.js`: the Area field stays free text. District suggestions (English or Arabic, loose spelling) take the place of the line under the field, in one row of fixed height, so nothing moves. A place known to be in another city turns that line red. It never blocks the order.
+
+## Loading weight
+- Chinese font: `src/fonts/zh.woff2` holds only the characters in use (9 KB; the full font cost about 800 KB per visit). After adding Chinese text run `python tools/fonts/zhsub.py` (fonttools, brotli). The build stops and names any missing character.
+- Photos: `d.photo` is `-square.webp` (1000 px), `d.th` is `-th.webp` (176 px) for anything shown small. Make both for a new dish.
+- A card's photo loads when someone reaches for its 3D/Photo switch (`needPhoto`). Card plate pictures load about 700 px before the card (`picIO`).
+- Top bar logo and tab icon: `logo-sm.webp`. `logo.png` stays for the bag sticker and the home screen icon.

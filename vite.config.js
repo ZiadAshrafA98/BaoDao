@@ -19,11 +19,15 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').r
 const meta=(html,key,val)=>html.replace(new RegExp('(<meta (?:name|property)="'+key+'" content=")[^"]*'),'$1'+esc(val));
 /* search engines and link previews: structured menu data plus a plain-text menu for readers without JavaScript */
 function seo(){let out='dist';return{name:'bao-seo',
+/* the site's Chinese font holds only the characters in use (tools/fonts/zhsub.py): a new one must be added to it first */
+buildStart(){const r=p=>readFileSync(new URL(p,import.meta.url),'utf8'),has=r('./src/fonts/zh.css'),
+  miss=[...new Set((r('./index.html')+r('./src/main.js')).match(/[\u3400-\u9fff]/g)||[])].filter(c=>!has.includes(c));
+  if(miss.length)this.error('Chinese characters missing from src/fonts/zh.woff2: '+miss.join('')+'. Run: python tools/fonts/zhsub.py')},
 configResolved(c){out=resolve(c.root,c.build.outDir)},
 transformIndexHtml(html,ctx){
   const d=dishes();
   const ld={'@context':'https://schema.org','@type':'Restaurant',name:'Bao Dao 饱到',url:SITE,image:SITE+'og.jpg',logo:SITE+'logo.png',
-    servesCuisine:'Chinese',priceRange:'EGP '+Math.min(...d.map(x=>x.price))+'–'+Math.max(...d.map(x=>x.price)),currenciesAccepted:'EGP',address:{'@type':'PostalAddress',addressCountry:'EG'},
+    servesCuisine:'Chinese',priceRange:'EGP '+Math.min(...d.map(x=>x.price))+'–'+Math.max(...d.map(x=>x.price)),currenciesAccepted:'EGP',address:{'@type':'PostalAddress',addressCountry:'EG'},areaServed:{'@type':'City',name:'Alexandria',alternateName:'الإسكندرية',containedInPlace:{'@type':'Country',name:'Egypt'}},
     sameAs:['https://www.instagram.com/baodao.eg/'],acceptsReservations:false,
     hasMenu:{'@type':'Menu',name:'Bao Dao menu',url:SITE+'#menu',hasMenuSection:{'@type':'MenuSection',name:'Plates',
       hasMenuItem:d.map(x=>({'@type':'MenuItem',name:x.en,alternateName:x.zh,description:x.desc,url:SITE+'dish/'+x.slug+'/',image:SITE+'photos/'+x.id+'.jpg',
@@ -40,10 +44,10 @@ transformIndexHtml(html,ctx){
 closeBundle(){
   const home=readFileSync(resolve(out,'index.html'),'utf8'),d=dishes();
   for(const x of d){
-    const url=SITE+'dish/'+x.slug+'/',title=`${x.en} ${x.zh} · EGP ${x.price} | Bao Dao`,desc=x.desc,img=SITE+'og/'+x.id+'.jpg';
+    const url=SITE+'dish/'+x.slug+'/',title=`${x.en} ${x.zh} · EGP ${x.price} | Bao Dao Alexandria`,desc=x.desc,img=SITE+'og/'+x.id+'.jpg';
     let h=home.replace('<head>','<head>\n<base href="../../">').replace(/<title>[^<]*<\/title>/,`<title>${esc(title)}</title>`)
       .replace(/(<link rel="canonical" href=")[^"]*/,'$1'+url);
-    h=meta(h,'description',desc+' Order it from Bao Dao 饱到 on WhatsApp.');
+    h=meta(h,'description',desc+' Delivered across Alexandria by Bao Dao 饱到.');
     for(const k of ['og:url'])h=meta(h,k,url);
     for(const k of ['og:title','twitter:title'])h=meta(h,k,title);
     for(const k of ['og:description','twitter:description'])h=meta(h,k,desc);
