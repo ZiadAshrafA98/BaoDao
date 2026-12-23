@@ -36,7 +36,8 @@ export function seg(el, animate) {
   /* the highlight is measured from its option; when the switch changes size (window resized, font arrives, scrollbar appears,
      or it was measured while hidden) it is measured again in place, without sliding */
   if (!el._ro && window.ResizeObserver) { let w = -1; el._ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; seg(el, false) } }); el._ro.observe(el) }
-  const on = el.querySelector('button[aria-pressed="true"]'); if(!on||covered()||!el.offsetParent) return;
+  const on = el.querySelector('button[aria-pressed="true"]'); /* skipped under the intro, so placed as soon as the page starts to show */if(covered()){if(!el._cv){el._cv=1;(window.__introBuild||Promise.resolve()).then(()=>{el._cv=0;if(!covered())seg(el,false)})}return}
+if(!on||!el.offsetParent) return;
   if (!animate) el.classList.add('no-anim');
   th.style.width = on.offsetWidth + 'px'; th.style.transform = 'translateX(' + on.offsetLeft + 'px)';
   if (!animate) { void th.offsetWidth; el.classList.remove('no-anim') }

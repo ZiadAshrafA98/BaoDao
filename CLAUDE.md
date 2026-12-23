@@ -318,7 +318,7 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - `coreSteps()` (kit3d.js) makes the graphics context, lighting picture, its shaders and the reflections one step per frame, waiting while shaders compile. `core()` finishes whatever is left at once, so a dish opened early still works. `initHero()` (main.js) follows, then the first plate is built.
 - The PMREM shaders must be compiled with a render target set, or three.js makes them twice. This uses private names of three r160: check it when upgrading three.
 - Lighting picture: `src/hdri.js`, packed by `tools/hdr.py`, unpacked by `hdrG()`. It was an EXR; the light is the same and no EXR decoder ships.
-- Under the intro (`covered()` in motion.js) `seg()` and `blurSwap()` measure nothing, and `lockRows()` waits a frame: each read made the browser lay out the whole page again. Do not add layout reads to the start-up block.
+- Under the intro (`covered()` in motion.js) `seg()` and `blurSwap()` measure nothing, and `lockRows()` waits a frame: each read made the browser lay out the whole page again. `seg()` then places its highlight at `__introBuild`. Do not add layout reads to the start-up block.
 
 ## The headline during the intro (Dec 2026)
 - `#icap` in index.html is a copy of the h1 that sits under 饱到 while it is drawn, then glides to the h1's place with it; the h1 takes over on landing (`i-cap` class). **Change the h1 and `#icap` together**: same words, font size, line height and width at each breakpoint, or they break into different lines and the copy fades out instead of travelling.
