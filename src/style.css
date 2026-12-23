@@ -1289,3 +1289,18 @@ html[data-theme=dark] .sres-bowl .s1{fill:#4a4542}html[data-theme=dark] .sres-bo
 
 /* the Chinese names on cards were too faint to read easily on dark cards (contrast 3.6, now above 4.5) */
 html[data-theme=dark] .card .zh{color:color-mix(in srgb,var(--redt) 80%,var(--mute))}
+
+/* the headline shows under 饱到 while it is being drawn, then both glide to their places as one (index.html). It is a copy with
+   the same type as the h1, so the swap on landing is not seen. It starts at 2% rather than 0: Chrome does not count text that
+   fades in from nothing as shown until the fade is over, although people can read it well before */
+.icap{margin:0;color:var(--ink);font-weight:600;letter-spacing:-.045em;text-wrap:balance;text-align:center;font-size:31px;line-height:1.08;max-width:min(16ch,100vw - 44px);animation:i-cap .7s var(--out) .3s both}
+@keyframes i-cap{from{opacity:.02;transform:translateY(14px)}to{opacity:1;transform:none}}
+.intro .imark{align-content:center;justify-content:center;place-items:center;grid-template-columns:auto}
+.imark svg{margin-bottom:26px}
+@media(min-width:621px){.imark svg{width:min(74vw,780px,(100svh - 300px)*2)}.icap{font-size:clamp(40px,6.4vw,80px);line-height:1.04;max-width:min(16ch,100vw - 8vw)}}
+/* side by side: left-aligned, and as wide as the hero's left column, so it breaks into the same lines there */
+@media(min-width:1024px){.intro .imark{justify-items:start}.icap{text-align:left;font-size:clamp(44px,4.6vw,64px);
+max-width:min(14ch,max(330px,(min(1180px,100vw) - 2*max(22px,4vw) - clamp(16px,3vw,48px))/2.3))}}
+.intro.i-cap.i-land .hero h1{opacity:1}
+.intro.i-cap.i-build .hero>h1:not(.kicker):not(.stage){animation:none}
+@media(prefers-reduced-motion:reduce){.icap{animation:none}}

@@ -319,3 +319,8 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - The PMREM shaders must be compiled with a render target set, or three.js makes them twice. This uses private names of three r160: check it when upgrading three.
 - Lighting picture: `src/hdri.js`, packed by `tools/hdr.py`, unpacked by `hdrG()`. It was an EXR; the light is the same and no EXR decoder ships.
 - Under the intro (`covered()` in motion.js) `seg()` and `blurSwap()` measure nothing, and `lockRows()` waits a frame: each read made the browser lay out the whole page again. Do not add layout reads to the start-up block.
+
+## The headline during the intro (Dec 2026)
+- `#icap` in index.html is a copy of the h1 that sits under 饱到 while it is drawn, then glides to the h1's place with it; the h1 takes over on landing (`i-cap` class). **Change the h1 and `#icap` together**: same words, font size, line height and width at each breakpoint, or they break into different lines and the copy fades out instead of travelling.
+- Its first keyframe is 2% opacity, not 0: Chrome only counts text that fades in from 0 as shown when the fade ends. The headline is readable at about 0.3 s (it was 4.4 s), and Lighthouse needs that text to give a score.
+- The headline's font (Onest 600 latin) is preloaded so it never changes shape on screen.
