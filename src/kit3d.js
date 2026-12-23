@@ -3,7 +3,7 @@
    sauces are glossy beds, rice is a molded dome with grains lying along it, noodles tangle into nests.
    Rendered directly (no post chain) so it works on integrated GPUs and phones. */
 import * as THREE from 'three';
-import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
+import {unzlibSync} from 'three/addons/libs/fflate.module.js';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
@@ -460,9 +460,13 @@ const step=()=>{if(pending!==p)return;if(p.bg&&gate&&!gate()){setTimeout(step,12
 
 /* ---------- lighting and renderer ---------- */
 let HDRTEX;
-function hdr(){if(HDRTEX)return HDRTEX;const b=atob(HDRI),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-const d=new EXRLoader().parse(u.buffer);const t=new THREE.DataTexture(d.data,d.width,d.height,d.format,d.type);
-t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.LinearSRGBColorSpace;t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=false;t.needsUpdate=true;return HDRTEX=t}
+/* packed by tools/hdr.py (it was an EXR, whose decoder held a slow phone up for 200 ms) */
+function* hdrG(){const b=atob(HDRI),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+const W=512,H=256,N=W*H,p=unzlibSync(u);yield;for(let k=0;k<3;k++)for(let y=0,i=k*N;y<H;y++)for(let x=0;x<W;x++,i++)p[i]+=(x?p[i-1]:0)+(y?p[i-W]:0)>>1;
+const L=new Uint16Array(256);for(let c=1;c<256;c++)L[c]=THREE.DataUtils.toHalfFloat(c<226?.004*Math.pow(1e6,(c-1)/224):-.01*Math.pow(1400,(c-226)/29));
+yield;const d=new Uint16Array(N*4);for(let i=0;i<N;i++){const g=p[N+i];d[i*4]=L[p[i]+g&255];d[i*4+1]=L[g];d[i*4+2]=L[p[2*N+i]+g&255];d[i*4+3]=15360}
+const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat,THREE.HalfFloatType);
+t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.LinearSRGBColorSpace;t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=false;t.needsUpdate=true;HDRTEX=t}
 /* food photography setup: large warm key from behind-left, cool soft fill from the front, soft shadow on the stage */
 export function stageScene(){const s=new THREE.Scene();
 const key=new THREE.DirectionalLight('#fff0dc',2.6);key.position.set(-2.2,7,-2.4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
@@ -473,12 +477,23 @@ const gr=new THREE.Mesh(new THREE.PlaneGeometry(14,14).rotateX(-Math.PI/2),new T
 /* ONE graphics context for the whole site. Every 3D view (hero, cards, dish window, bag) is a plain 2D canvas: the shared
    renderer draws the view into the top-left corner of its own hidden canvas and the view copies that corner. Shaders and
    textures are compiled and uploaded once, for all views, instead of once per view. */
-let CORE=null,ENV=null;
-function core(){if(CORE)return CORE;const r=new THREE.WebGLRenderer({canvas:document.createElement('canvas'),antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
+let CORE=null,ENV=null,CG=null;
+/* made in steps so no step holds up a frame: the context, the lighting picture, its shaders, then the reflections. A step that
+   yields the renderer has started shaders compiling: coreSteps waits until the graphics card has them. core() finishes
+   whatever is left at once, for someone who opens a dish before the steps are through */
+function core(){if(CORE)return CORE;CG=CG||coreG();while(!CG.next().done);return CORE}
+const shadersIn=async r=>{for(let i=0;i<120&&r.info.programs.some(p=>!p.isReady());i++)await new Promise(f=>setTimeout(f,8))};
+export async function coreSteps(pause){CG=CG||coreG();while(!CORE){await pause();if(CORE)break;const s=CG.next();if(s.value)await shadersIn(s.value)}}
+function* coreG(){const r=new THREE.WebGLRenderer({canvas:document.createElement('canvas'),antialias:true,alpha:true,powerPreference:'high-performance'});r.setClearColor(0,0);
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;
 /* the shadow map (a VSM with blur passes) is the heaviest part of a frame; views ask for it only when something moved */
 r.shadowMap.autoUpdate=false;r.setPixelRatio(1);r.setSize(16,16,false);r.setScissorTest(true);
-const pm=new THREE.PMREMGenerator(r);ENV=pm.fromEquirectangular(hdr()).texture;pm.dispose();return CORE=r}
+yield;yield* hdrG();yield;const pm=new THREE.PMREMGenerator(r);
+/* its shaders are compiled for the kind of target they draw into, else they are made again, with the page waiting, at first use.
+   three.js has no public call for the blur one (r160, private names): without them it still works, only less smoothly */
+if(pm._allocateTargets){pm._setSize(128);const t=pm._allocateTargets();r.setRenderTarget(t);pm.compileEquirectangularShader();pm._compileMaterial(pm._blurMaterial);r.setRenderTarget(null);yield r;t.dispose()}
+ENV=pm.fromEquirectangular(HDRTEX).texture;pm.dispose();CORE=r}
+export const coreNow=()=>({R:core(),env:ENV});
 export function renderer(canvas,scene,cam){const R=core();scene.environment=ENV;const ctx=canvas.getContext('2d');let pr=1;
 const blit=(s,c)=>{const w=canvas.width,h=canvas.height;if(!w||!h)return;if(TEXQ.length)fillTex();const C=R.domElement;
 if(C.width<w||C.height<h)R.setSize(Math.max(C.width,w),Math.max(C.height,h),false);const H=C.height;

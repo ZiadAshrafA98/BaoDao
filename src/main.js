@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {build,buildAsync,setGate,stageScene,renderer,fit,preload,shadowSpan} from './kit3d.js';
+import {build,buildAsync,setGate,stageScene,renderer,fit,preload,shadowSpan,coreSteps,coreNow} from './kit3d.js';
 import {tick,blurSwap,seg,stagger,openWin,closeWin,wireWin,collapse,still} from './motion.js';
 import {createBag} from './bag3d.js';
 import {scrollToTarget} from './smooth.js';
@@ -80,7 +80,7 @@ const idleP=()=>new Promise(r=>{const f=()=>{const n=performance.now(),w=Math.ma
    hero's or the cards' scene could let a frame be drawn with two plates in it. One material, then one texture, per step,
    then one unseen draw with shadows so their shaders exist too; each step waits for a calm moment (bg) or the next frame */
 let CS=null;const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
-async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;let t0=performance.now();/* when someone is waiting, several steps share a frame (up to 10 ms) */const core=heroR.core,wait=bg?idleP:()=>performance.now()-t0<10?Promise.resolve():nextFrame().then(()=>{t0=performance.now()});if(!CS){CS=stageScene();CS.environment=heroS.environment}
+async function warmGPU(m,cam,bg){if(!gl||m.userData.warm)return m;let t0=performance.now();/* when someone is waiting, several steps share a frame (up to 10 ms) */const {R:core,env}=coreNow(),wait=bg?idleP:()=>performance.now()-t0<10?Promise.resolve():nextFrame().then(()=>{t0=performance.now()});if(!CS){CS=stageScene();CS.environment=env}
 const meshes=[],tx=new Set();m.traverse(o=>{if(o.isMesh)meshes.push(o);if(o.material)for(const x of [].concat(o.material))for(const k in x){const v=x[k];if(v&&v.isTexture)tx.add(v)}});
 const groups=new Map();for(const o of meshes){const k=[].concat(o.material).map(x=>x.uuid).join()+(o.isInstancedMesh?'i':'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}
 const vis=meshes.map(o=>o.visible),par=m.parent;
@@ -121,7 +121,7 @@ function writeZh(el,t,anim){const sv=zhSvg(t);if(!sv){el.textContent=t;return}el
 const gs=[...el.querySelectorAll('svg g')],st=gs.flatMap(g=>[...g.querySelectorAll('.zs')]),n=st.length,T=Math.min(1250,320+n*70),D=Math.min(420,T*.5),step=n>1?(T-D)/(n-1):0;let k=0;
 gs.forEach(g=>{const ps=[...g.querySelectorAll('.zs')];let last=0;ps.forEach(p=>{last=k*step;p.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:D,delay:last,easing:'cubic-bezier(.55,.1,.35,1)',fill:'backwards'});k++});
 g.querySelector('.zf').animate([{opacity:0},{opacity:1}],{duration:380,delay:last+D*.6,easing:'ease-out',fill:'backwards'})})}
-function paintPick(d,anim){writeZh($('#heroZh'),d.zh,anim);$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').textContent=d.price.toLocaleString('en-US')+' EGP';const tg=$('#heroTag');if(tg){tg.className='hpicks'+(d.isNew?' new':d.rec?'':' none');tg.innerHTML=d.isNew?'New':(CHEF.match(/<svg.*<\/svg>/)||[''])[0]+'Chef’s pick'}}
+function paintPick(d,anim){writeZh($('#heroZh'),d.zh,anim);$('#heroName').textContent=d.en;$('#heroHook').textContent=d.hook;$('#heroPrice').textContent=nf(d.price)+' EGP';const tg=$('#heroTag');if(tg){tg.className='hpicks'+(d.isNew?' new':d.rec?'':' none');tg.innerHTML=d.isNew?'New':(CHEF.match(/<svg.*<\/svg>/)||[''])[0]+'Chef’s pick'}}
 let pickT=0;
 function setPick(id,dir){const d=byId[id];document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
 const zh=$('#heroZh'),els=[$('#heroTag'),$('#heroName'),$('#heroHook'),$('#heroPrice')];if(!dir||still){paintPick(d,false);return}const t=++pickT,x=24*dir;
@@ -137,12 +137,19 @@ let dR,dS,dCam,dModel,dish={rot:0,hold:0},explodeT=0,explodeTo=0;
 const ex={from:0,t0:0,ms:900};const inOut=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 function explodeTowards(to){ex.from=explodeT;ex.t0=performance.now();explodeTo=to}
 const labelsEl=()=>document.getElementById('labels');
+/* the scenes are cheap and made at once. The hero's renderer needs the graphics context, which is made in steps (coreSteps) */
 function initGL(){
 heroS=stageScene();heroCam=new THREE.PerspectiveCamera(28,1,.1,50);heroCam.position.set(0,3.3,5.2);heroCam.lookAt(0,.08,0);heroCam.userData={base:heroCam.position.clone(),target:new THREE.Vector3(0,.08,0),minAspect:1.55};
-heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);{/* compile the shadow and lit programs now, inside the start-up block, not on the first visible frame */const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);heroR.render(heroS,heroCam);heroS.remove(w);w.geometry.dispose();w.material.dispose()}spinner(document.getElementById('heroCanvas'),hero);
-new ResizeObserver(()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1);heroR.draw()}).observe(document.getElementById('heroStage'));
 cardS=stageScene();cardCam=new THREE.PerspectiveCamera(27,CW/CH,.1,50);cardCam.position.set(0,3.5,5.5);cardCam.lookAt(0,.2,0);
 dS=stageScene();dCam=new THREE.PerspectiveCamera(30,1,.1,50);dCam.userData.minAspect=1.2}
+async function initHero(){heroR=renderer(document.getElementById('heroCanvas'),heroS,heroCam);spinner(document.getElementById('heroCanvas'),hero);
+/* the lit and ground shaders compile in the background with a stand-in box, then one unseen draw makes the shadow's */
+const w=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial());w.castShadow=w.receiveShadow=true;heroS.add(w);
+try{if(heroR.compileAsync)await heroR.compileAsync(heroS,heroCam);await nextFrame()}catch(e){}
+const size=()=>{fit(heroR,heroCam,document.getElementById('heroStage'));const d=heroCam.position.distanceTo(heroCam.userData.target);shadowSpan(heroS,Math.tan(THREE.MathUtils.degToRad(heroCam.fov/2))*d*heroCam.aspect*1.2+1)};
+heroR.shadowMap.needsUpdate=true;size();heroS.remove(w);w.geometry.dispose();w.material.dispose();
+/* with no plate yet there is nothing to draw, and a draw would rush the textures still being worked out */
+new ResizeObserver(()=>{size();if(heroModel)heroR.draw()}).observe(document.getElementById('heroStage'));await nextFrame()}
 /* the menu cards' and the dish window's renderers each cost a graphics context and an environment map: they are made
    when first needed (or in an idle moment), not in the start-up block with the hero's */
 function ensureCardR(){if(cardR)return;const oc=document.createElement('canvas');oc.width=CW;oc.height=CH;cardR=renderer(oc,cardS,cardCam);cardR.setPixelRatio(1);cardR.setSize(CW,CH,false)}
@@ -182,7 +189,8 @@ lab.style.transform='translate('+Math.round(Math.min(W-lab.offsetWidth-8,(p.x*.5
 /* ---------- app ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const egp=n=>n.toLocaleString('en-US')+' EGP';
+/* 1009 -> 1,009; the browser's own formatter took 40 ms to start up on a phone */const nf=n=>String(n).replace(/\B(?=(\d{3})+$)/g,',');
+const egp=n=>nf(n)+' EGP';
 /* the chef's tag: a small toque, drawn in the same line weight as the site's other icons */
 const CHEF='<div class="rec chef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 16.5v3.2h9v-3.2"/><path d="M7.5 16.5C5 16 3.6 14.1 4 12c.4-2.1 2.5-3.4 4.4-2.9C8.9 6.9 10.3 5.6 12 5.6s3.1 1.3 3.6 3.5c1.9-.5 4 .8 4.4 2.9.4 2.1-1 4-3.5 4.5z"/><path d="M7.5 16.5h9"/></svg>Chef recommends</div>';
 /* spice: an explicit word with chili marks, never bare dots */
@@ -249,7 +257,7 @@ const st=$('#heroStage');st.addEventListener('pointerdown',()=>st.classList.add(
 /* the bar's 饱到 is written in once the hero's own big 饱到 has scrolled up under the bar, and unwritten, last stroke first, on the way back.
    Its box never changes size, so nothing in the bar moves */
 {const bz=$('.brand .zh'),sv=zhSvg('饱到');if(bz&&sv){bz.innerHTML='<span class="vh">饱到</span>'+sv;const svg=bz.querySelector('svg'),vb=svg.viewBox.baseVal;if(vb&&vb.height)bz.style.width=svg.style.width=(1.2*vb.width/vb.height).toFixed(3)+'em';const ps=[...bz.querySelectorAll('.zs')],n=ps.length;
-ps.forEach((p,i)=>{p.removeAttribute('pathLength');let L=1;try{L=Math.ceil(p.getTotalLength())+2}catch(e){}p.style.setProperty('--L',L);p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)});bz.style.setProperty('--fd',(n*55+260)+'ms');
+nextFrame().then(()=>ps.forEach((p,i)=>{p.removeAttribute('pathLength');let L=1;try{L=Math.ceil(p.getTotalLength())+2}catch(e){}p.style.setProperty('--L',L);p.style.setProperty('--i',i);p.style.setProperty('--j',n-1-i)}));bz.style.setProperty('--fd',(n*55+260)+'ms');
 /* plain scroll check (no observer to go stale): on once the hero's own 饱到 has gone up under the bar */
 /* going down it is written once the hero's 饱到 is fully under the bar; going up it is already unwriting while the hero's is still
    ~120px off, so the bar is clear by the time the big one shows (phones keep it right under the bar, met only in the last few pixels) */
@@ -347,7 +355,7 @@ function warmCards(){if(warming||!gl||!warmOK)return;const live=cards.filter(c=>
 idleP().then(()=>{if(!cardR){ensureCardR();warming=0;return warmCards()}modelForAsync('card',next.id,'',true).then(m=>prep(cardR,cardS,cardCam,m)).then(m=>{if(!next.model){next.model=m;next.dirty=true}},e=>console.error(e)).finally(()=>{warming=0;warmCards()})})}
 const watch=el=>{const c=cards.find(c=>c.el===el);if(c){c.dirty=true;io.observe(el)}},unwatch=el=>{io.unobserve(el);const c=cards.find(c=>c.el===el);if(c)c.vis=false};
 /* every card keeps the same row sizes whichever cards share its row, so filtering never resizes what is inside a card */
-const nat=new Map();let natW=0,tmax=[];
+const nat=new Map();let natW=0,tmax=[];/* under the intro nobody sees the cards yet: measuring them waits a frame, so it is not one long block with the rest of the start */let rowsLater=document.documentElement.classList.contains('intro');
 function lockRows(g){const w=g.clientWidth,cs=[...g.children].filter(e=>e.classList.contains('card')&&!e._leaving);
 if(!cs.length)return;if(getComputedStyle(g).gridTemplateColumns.split(' ').length<2){g.style.gridAutoRows='';tmax=[];natW=0;return}
 if(w!==natW){nat.clear();tmax=[];natW=w}
@@ -371,7 +379,7 @@ const lv=el._leaving;lv.onfinish=()=>{if(el._leaving!==lv)return;el._leaving=nul
 /* a card coming back starts clean: no leftover fade or move from an earlier change can keep it hidden */
 for(const el of keep){if(el._leaving||!el.isConnected){el._leaving=null;el.getAnimations().forEach(x=>x.cancel());el.removeAttribute('style')}g.appendChild(el);watch(el)}
 let em=g.querySelector('.empty');if(!ds.length&&!em){em=document.createElement('p');em.className='empty';em.textContent='No dishes match all of these. Try turning one off.';g.appendChild(em);if(anim)em.animate([{opacity:0},{opacity:1}],{duration:300,delay:140,fill:'backwards'})}else if(ds.length&&em)em.remove();
-document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));warmCards();lockRows(g);
+document.querySelectorAll('#grid .cadd').forEach(el=>paintCadd(el,false));warmCards();if(rowsLater){rowsLater=false;nextFrame().then(()=>lockRows(g))}else lockRows(g);
 if(!anim)return;hold(800);
 /* the rest glide from where they were; newcomers rise in once the space is there */
 for(const el of keep){const a=before.get(el),b=el.getBoundingClientRect();if(a){const dx=a.left-b.left,dy=a.top-b.top;if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:560,easing:EASE_GRID})}
@@ -635,12 +643,12 @@ const intro=document.documentElement.classList.contains('intro');
 filters();addEventListener("resize",()=>filters(false));
 /* the 3D is set up straight away, before 饱到 starts being written, and the first plate is built in small slices while it
    is written (the strokes keep drawing smoothly), so everything is ready when the logo settles and the page rises */
-if(gl){try{initGL();new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));
-/* the first plate is built in 10 ms slices (6 elsewhere): the intro's strokes still draw smoothly and a phone has it ready sooner */modelForAsync('hero','yuxiang','',false,10).then(m=>warmGPU(m,heroCam,false))
+if(gl){try{initGL();const heroUp=coreSteps(nextFrame).then(nextFrame).then(initHero);new IntersectionObserver(es=>heroVisible=es[0].isIntersecting).observe($('#heroStage'));
+/* the first plate is built in 10 ms slices (6 elsewhere): the intro's strokes still draw smoothly and a phone has it ready sooner */heroUp.then(()=>modelForAsync('hero','yuxiang','',false,10)).then(m=>warmGPU(m,heroCam,false))
 .then(()=>window.__introGate||0)
 /* the plate's first draw (its textures go to the graphics card, its shadow shaders are made) is a long frame: it is held until
    饱到 has finished filling in and is gliding up into the header, a move the browser runs on its own, so that frame is never seen */
-.then(()=>new Promise(r=>setTimeout(r,intro?420:0))).then(()=>{setHero('yuxiang');requestAnimationFrame(loop)}).catch(err=>{console.error(err);gl=false;$('#heroStage').style.display='none'});
+.then(()=>new Promise(r=>setTimeout(r,intro?420:0))).then(()=>{/* a dish picked before the first plate was ready keeps its place */if(!heroModel&&!heroWant)setHero('yuxiang');requestAnimationFrame(loop)}).catch(err=>{console.error(err);gl=false;$('#heroStage').style.display='none'});
 (window.__introBuild||Promise.resolve()).then(()=>setTimeout(()=>hero.wait=0,80))}catch(err){console.error(err);gl=false;$('#heroStage').style.display='none'}}
 else{$('#heroStage').innerHTML='<img alt="" src="'+byId.yuxiang.photo+'" style="height:100%;border-radius:28px">';setPick('yuxiang')}
 grid(true);save();{/* in-page links scroll smoothly without writing #menu into the address bar, so a refresh never jumps back to a section */

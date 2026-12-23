@@ -15,9 +15,11 @@ export function tick(el, val) {
 }
 
 /* ---------- words melt into the next through a soft blur, in place ---------- */
+/* true until the intro lets the page show: nothing is seen yet, so nothing needs measuring (each read cost a whole page layout) */
+function covered(){const c=document.documentElement.classList;return c.contains('intro')&&!c.contains('i-nav')&&!document.querySelector('dialog[open]')}
 export function blurSwap(el, txt) {
   if (!el) return; const cur = el.dataset.t ?? el.textContent; if (cur === txt) return; el.dataset.t = txt;
-  if (still || !el.offsetParent) { el.textContent = txt; return }
+  if(still||covered()||!el.offsetParent) { el.textContent = txt; return }
   el.querySelectorAll('.bs-out').forEach(x => x.remove());
   const old = el.querySelector('.bs-in'), out = document.createElement('span'); out.className = 'bs-out'; out.textContent = cur;
   if (old) { out.style.opacity = getComputedStyle(old).opacity; out.style.filter = getComputedStyle(old).filter }
@@ -34,7 +36,7 @@ export function seg(el, animate) {
   /* the highlight is measured from its option; when the switch changes size (window resized, font arrives, scrollbar appears,
      or it was measured while hidden) it is measured again in place, without sliding */
   if (!el._ro && window.ResizeObserver) { let w = -1; el._ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; seg(el, false) } }); el._ro.observe(el) }
-  const on = el.querySelector('button[aria-pressed="true"]'); if (!on || !el.offsetParent) return;
+  const on = el.querySelector('button[aria-pressed="true"]'); if(!on||covered()||!el.offsetParent) return;
   if (!animate) el.classList.add('no-anim');
   th.style.width = on.offsetWidth + 'px'; th.style.transform = 'translateX(' + on.offsetLeft + 'px)';
   if (!animate) { void th.offsetWidth; el.classList.remove('no-anim') }

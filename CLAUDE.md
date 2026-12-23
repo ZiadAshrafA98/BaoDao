@@ -312,3 +312,10 @@ The design is on the "Bao Dao deep linking" canvas artifact.
 - Photos: `d.photo` is `-square.webp` (1000 px), `d.th` is `-th.webp` (176 px) for anything shown small. Make both for a new dish.
 - A card's photo loads when someone reaches for its 3D/Photo switch (`needPhoto`). Card plate pictures load about 700 px before the card (`picIO`).
 - Top bar logo and tab icon: `logo-sm.webp`. `logo.png` stays for the bag sticker and the home screen icon.
+
+## Start-up in small steps (Dec 2026)
+- On a simulated slow phone the longest freeze went from about 745 ms to 245 ms, and total busy time halved.
+- `coreSteps()` (kit3d.js) makes the graphics context, lighting picture, its shaders and the reflections one step per frame, waiting while shaders compile. `core()` finishes whatever is left at once, so a dish opened early still works. `initHero()` (main.js) follows, then the first plate is built.
+- The PMREM shaders must be compiled with a render target set, or three.js makes them twice. This uses private names of three r160: check it when upgrading three.
+- Lighting picture: `src/hdri.js`, packed by `tools/hdr.py`, unpacked by `hdrG()`. It was an EXR; the light is the same and no EXR decoder ships.
+- Under the intro (`covered()` in motion.js) `seg()` and `blurSwap()` measure nothing, and `lockRows()` waits a frame: each read made the browser lay out the whole page again. Do not add layout reads to the start-up block.
